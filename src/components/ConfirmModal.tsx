@@ -1,0 +1,50 @@
+import { Modal } from './Modal'
+
+export interface ConfirmModalProps {
+  title: string
+  message: string
+  confirmLabel: string
+  /** true = acción destructiva (rojo); false = acción primaria (indigo). */
+  danger?: boolean
+  /** true mientras la acción está en curso: deshabilita ambos botones. */
+  busy?: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+/** Confirmación explícita sobre modal (eliminar/archivar, transferir capitanía, quitar). */
+export function ConfirmModal({
+  title,
+  message,
+  confirmLabel,
+  danger = false,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
+  return (
+    <Modal title={title} onClose={onCancel}>
+      <p className="mb-4 text-sm text-gray-700">{message}</p>
+      <div className="flex justify-end gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="h-11 rounded-md border border-gray-300 bg-white px-4 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          className={`h-11 rounded-md px-4 font-semibold text-white disabled:opacity-60 ${
+            danger ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'
+          }`}
+        >
+          {busy ? 'Procesando…' : confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  )
+}
