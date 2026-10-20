@@ -1,0 +1,110 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../context/AuthProvider'
+import { routes } from '../router'
+import { ApiError } from '../services/api'
+import { logout, refresh } from '../services/auth'
+import { getTeam, listTeams } from '../services/teams'
+import { makeAccessToken, makeTeamDetail, secondTeamSummary, teamSummary } from '../test/teams-fixtures'
+
+vi.mock('../services/auth', () => ({
+  login: vi.fn(),
+  register: vi.fn(),
+  refresh: vi.fn(),
+  logout: vi.fn(),
+}))
+
+vi.mock('../services/teams', () => ({
+  listTeams: vi.fn(),
+  getTeam: vi.fn(),
+  createTeam: vi.fn(),
+  updateTeam: vi.fn(),
+  archiveTeam: vi.fn(),
+  addMember: vi.fn(),
+  changeRole: vi.fn(),
+  removeMember: vi.fn(),
+}))
+
+function renderTeamsList() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/teams'] })
+  return render(
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>,
+  )
+}
+
+describe('TeamsList (Mis equipos)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(refresh).mockResolvedValue({ accessToken: makeAccessToken() })
+  })
+
+  it('muestra el estado de carga mientras la API responde', async () => {
+    vi.mocked(listTeams).mockReturnValue(new Promise(() => undefined))
+    renderTeamsList()
+
+    expect(await screen.findByRole('status', { name: 'Cargando tus equipos' })).toBeInTheDocument()
+  })
+
+  it('estado vacío: mensaje + CTA "Crear equipo" que navega a /teams/new (AC-F3)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams).mockResolvedValue([])
+    renderTeamsList()
+
+    expect(
+      await screen.findByText('Todavía no formás parte de ningún equipo'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('link', { name: 'Crear equipo' })[0])
+
+    expect(await screen.findByRole('heading', { name: 'Crear equipo' })).toBeInTheDocument()
+  })
+
+  it('estado de error: banner con message del body + Reintentar re-consulta (AC-F3)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams)
+      .mockRejectedValueOnce(new ApiError('Sin conexión con el servidor', 503))
+      .mockResolvedValueOnce([])
+    renderTeamsList()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Sin conexión con el servidor')
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(listTeams).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText('Todavía no formás parte de ningún equipo')).toBeInTheDocument()
+  })
+
+  it('éxito: tarjetas con nombre, deporte, nº miembros y rol propio; tap → detalle (AC-F3)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams).mockResolvedValue([teamSummary, secondTeamSummary])
+    vi.mocked(getTeam).mockResolvedValue(makeTeamDetail())
+    renderTeamsList()
+
+    expect(await screen.findByText('Los Pumas')).toBeInTheDocument()
+    expect(screen.getByText('Fútbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Rápidos')).toBeInTheDocument()
+    expect(screen.getByText('Básquetbol · 5 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Capitán')).toBeInTheDocument()
+    expect(screen.getByText('Jugador')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Logo de Rápidos' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: /Los Pumas/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Los Pumas' })).toBeInTheDocument()
+    expect(getTeam).toHaveBeenCalledWith(makeAccessToken(), 'team-1', expect.anything())
+  })
+
+  it('401: limpia la sesión y el guard redirige al login (AC-F9)', async () => {
+    vi.mocked(listTeams).mockRejectedValue(new ApiError('Sesión inválida o expirada', 401))
+    vi.mocked(logout).mockResolvedValue(undefined)
+    renderTeamsList()
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(logout).toHaveBeenCalledTimes(1)
+  })
+})
