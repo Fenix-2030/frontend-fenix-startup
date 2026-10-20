@@ -1,17 +1,26 @@
 import { formatErrorMessage } from '../utils/format'
 
+/** Error de validación por campo, tal como lo serializa el BE (envelope de error). */
+export interface ApiFieldError {
+  field: string
+  message: string
+}
+
 export class ApiError extends Error {
   readonly status?: number
+  readonly errors: readonly ApiFieldError[]
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, errors: readonly ApiFieldError[] = []) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.errors = errors
   }
 }
 
 interface ApiErrorBody {
   message?: unknown
+  errors?: unknown
 }
 
 export function getApiBaseUrl(): string {
@@ -26,16 +35,46 @@ function isAbortError(error: unknown): error is DOMException {
   return error instanceof DOMException && error.name === 'AbortError'
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
+function isApiFieldError(value: unknown): value is ApiFieldError {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { field?: unknown }).field === 'string' &&
+    typeof (value as { message?: unknown }).message === 'string'
+  )
+}
+
+async function parseErrorBody(response: Response): Promise<{ message: string; errors: ApiFieldError[] }> {
   try {
     const body = (await response.json()) as ApiErrorBody
-    if (typeof body?.message === 'string' && body.message.trim() !== '') {
-      return body.message
-    }
+    const message =
+      typeof body?.message === 'string' && body.message.trim() !== ''
+        ? body.message
+        : `Petición fallida: ${response.status} ${response.statusText}`
+    const errors = Array.isArray(body?.errors) ? body.errors.filter(isApiFieldError) : []
+    return { message, errors }
   } catch {
     // cuerpo no JSON o vacío: se usa el fallback con status
   }
-  return `Petición fallida: ${response.status} ${response.statusText}`
+  return { message: `Petición fallida: ${response.status} ${response.statusText}`, errors: [] }
+}
+
+async function parseSuccessBody<T>(response: Response): Promise<T> {
+  // 204 No Content (o 200 con body vacío) no tiene JSON que parsear.
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  const text = await response.text()
+  if (!text) {
+    return undefined as T
+  }
+
+  try {
+    return JSON.parse(text) as T
+  } catch (error) {
+    throw new ApiError(formatErrorMessage(error))
+  }
 }
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -57,22 +96,49 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
   }
 
   if (!response.ok) {
-    throw new ApiError(await parseErrorMessage(response), response.status)
+    const { message, errors } = await parseErrorBody(response)
+    throw new ApiError(message, response.status, errors)
   }
 
-  // 204 No Content (o 200 con body vacío) no tiene JSON que parsear.
-  if (response.status === 204) {
-    return undefined as T
+  return parseSuccessBody<T>(response)
+}
+
+export interface ApiPostOptions {
+  signal?: AbortSignal
+  /** 'include' para llamadas auth: el refresh viaja en cookie httpOnly. */
+  credentials?: RequestCredentials
+}
+
+export async function apiPost<T>(path: string, body?: unknown, options: ApiPostOptions = {}): Promise<T> {
+  const baseUrl = getApiBaseUrl()
+  const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
+
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
   }
 
-  const text = await response.text()
-  if (!text) {
-    return undefined as T
-  }
-
+  let response: Response
   try {
-    return JSON.parse(text) as T
+    response = await fetch(url, {
+      method: 'POST',
+      signal: options.signal,
+      credentials: options.credentials ?? 'same-origin',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
   } catch (error) {
+    // Un abort deliberado (unmount) no es un error de red: se re-lanza tal cual.
+    if (options.signal?.aborted || isAbortError(error)) {
+      throw error
+    }
     throw new ApiError(formatErrorMessage(error))
   }
+
+  if (!response.ok) {
+    const { message, errors } = await parseErrorBody(response)
+    throw new ApiError(message, response.status, errors)
+  }
+
+  return parseSuccessBody<T>(response)
 }
