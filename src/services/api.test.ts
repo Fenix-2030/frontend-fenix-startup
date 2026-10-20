@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiGet, apiPost, getApiBaseUrl } from './api'
+import { ApiError, apiDelete, apiGet, apiPatch, apiPost, getApiBaseUrl } from './api'
 
 describe('getApiBaseUrl', () => {
   afterEach(() => {
@@ -41,10 +41,13 @@ describe('apiGet', () => {
     const data = await apiGet<{ status: string }>('/health')
 
     expect(data).toEqual({ status: 'ok' })
-    expect(fetchMock).toHaveBeenCalledWith(url, {
-      signal: undefined,
-      headers: { Accept: 'application/json' },
-    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      url,
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      }),
+    )
   })
 
   it('agrega la barra inicial al path si falta', async () => {
@@ -127,7 +130,7 @@ describe('apiGet', () => {
     const controller = new AbortController()
     controller.abort()
 
-    await expect(apiGet('/health', controller.signal)).rejects.toBeInstanceOf(TypeError)
+    await expect(apiGet('/health', { signal: controller.signal })).rejects.toBeInstanceOf(TypeError)
   })
 
   it('lanza ApiError con el mensaje cuando fetch rechaza con Error', async () => {
@@ -298,6 +301,167 @@ describe('apiPost', () => {
 
     await expect(apiPost('/api/auth/login', {}, { signal: controller.signal })).rejects.toMatchObject({
       name: 'AbortError',
+    })
+  })
+})
+
+describe('authToken (endpoints protegidos)', () => {
+  const baseUrl = 'https://api.fenix.example'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', baseUrl)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('envía Authorization Bearer cuando se pasa authToken', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => JSON.stringify({ status: 'success', data: { teams: [] } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await apiGet('/api/teams', { authToken: 'at-123' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/teams`,
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Accept: 'application/json', Authorization: 'Bearer at-123' },
+      }),
+    )
+  })
+
+  it('no envía Authorization si authToken es vacío', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => '{}',
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await apiGet('/api/teams', { authToken: '' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/teams`,
+      expect.objectContaining({ headers: { Accept: 'application/json' } }),
+    )
+  })
+})
+
+describe('apiPatch', () => {
+  const baseUrl = 'https://api.fenix.example'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', baseUrl)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('envía PATCH con body JSON y authToken', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      text: async () => JSON.stringify({ status: 'success', data: { id: 't-1' } }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const body = { name: 'Nuevo nombre' }
+    const data = await apiPatch<{ status: string; data: { id: string } }>('/api/teams/t-1', body, {
+      authToken: 'at-1',
+    })
+
+    expect(data).toEqual({ status: 'success', data: { id: 't-1' } })
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/teams/t-1`,
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer at-1',
+        },
+        body: JSON.stringify(body),
+      }),
+    )
+  })
+
+  it('lanza ApiError con el message del body en errores', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        statusText: 'Forbidden',
+        json: async () => ({ status: 'error', message: 'Solo el capitán puede realizar esta acción' }),
+      }),
+    )
+
+    await expect(apiPatch('/api/teams/t-1', { name: 'X' })).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 403,
+      message: 'Solo el capitán puede realizar esta acción',
+    })
+  })
+})
+
+describe('apiDelete', () => {
+  const baseUrl = 'https://api.fenix.example'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', baseUrl)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('envía DELETE y resuelve undefined en 204 sin body', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      statusText: 'No Content',
+      text: async () => '',
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(apiDelete('/api/teams/t-1', { authToken: 'at-1' })).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/teams/t-1`,
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: { Accept: 'application/json', Authorization: 'Bearer at-1' },
+        body: undefined,
+      }),
+    )
+  })
+
+  it('lanza ApiError con el message del body en errores', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        statusText: 'Conflict',
+        json: async () => ({ status: 'error', message: 'Transferí la capitanía o eliminá el equipo' }),
+      }),
+    )
+
+    await expect(apiDelete('/api/teams/t-1/members/usr-1')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 409,
+      message: 'Transferí la capitanía o eliminá el equipo',
     })
   })
 })

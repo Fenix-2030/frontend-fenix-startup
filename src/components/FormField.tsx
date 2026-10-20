@@ -8,6 +8,8 @@ export interface FormFieldProps {
   value: string
   onChange: (value: string) => void
   autoComplete?: string
+  placeholder?: string
+  maxLength?: number
   /** Mensaje de error por campo: se muestra bajo el input en red-600. */
   error?: string
   /** Hint visible solo cuando no hay error. */
@@ -23,6 +25,8 @@ export function FormField({
   value,
   onChange,
   autoComplete,
+  placeholder,
+  maxLength,
   error,
   hint,
   disabled = false,
@@ -43,6 +47,8 @@ export function FormField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete={autoComplete}
+        placeholder={placeholder}
+        maxLength={maxLength}
         disabled={disabled}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}

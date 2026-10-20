@@ -7,6 +7,11 @@ export const PASSWORD_MAX_LENGTH = 72
 export const NAME_MIN_LENGTH = 2
 export const NAME_MAX_LENGTH = 100
 
+// Límites del contrato de equipos (SCRUM-15): name 1–60 (trim), logoUrl ≤2048 http(s).
+export const TEAM_NAME_MIN_LENGTH = 1
+export const TEAM_NAME_MAX_LENGTH = 60
+export const LOGO_URL_MAX_LENGTH = 2048
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function normalizeEmail(raw: string): string {
@@ -57,4 +62,37 @@ export function toFieldErrors(
     }
   }
   return result
+}
+
+/** Nombre de equipo (contrato SCRUM-15): 1–60 caracteres tras trim. */
+export function validateTeamName(raw: string): string | null {
+  const name = raw.trim()
+  if (name.length === 0) {
+    return 'Ingresá el nombre del equipo'
+  }
+  if (name.length < TEAM_NAME_MIN_LENGTH || name.length > TEAM_NAME_MAX_LENGTH) {
+    return 'El nombre debe tener entre 1 y 60 caracteres'
+  }
+  return null
+}
+
+/** logoUrl opcional (contrato SCRUM-15): vacío = sin logo; si viene, http(s) ≤2048. */
+export function validateLogoUrl(raw: string): string | null {
+  const value = raw.trim()
+  if (value.length === 0) {
+    return null
+  }
+  if (value.length > LOGO_URL_MAX_LENGTH) {
+    return 'La URL del logo debe tener hasta 2048 caracteres'
+  }
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return 'La URL del logo debe ser http:// o https://'
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return 'La URL del logo debe ser http:// o https://'
+  }
+  return null
 }

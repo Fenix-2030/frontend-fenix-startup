@@ -1,0 +1,158 @@
+import { apiDelete, apiGet, apiPatch, apiPost } from './api'
+
+/**
+ * Cliente de equipos y membresías (SCRUM-22 FE) — consume el wire-contract
+ * congelado en SCRUM-15 (arbitraje de Code Review, PR #3):
+ * - Prefijo real: `/api/teams` (mismo prefijo que auth).
+ * - Todos los endpoints requieren access token JWT (Authorization: Bearer).
+ * - Éxitos con envelope `{ status: 'success', data }`; se consume SIEMPRE `data`.
+ * - Errores `{ status: 'error', message, errors? }` → ApiError (status/message/errors).
+ */
+
+/** Enums de serialización REAL (wire), exactos al contrato. */
+export type Sport = 'futbol' | 'basquetbol' | 'otro'
+export type Role = 'capitan' | 'jugador'
+
+export interface TeamSummary {
+  id: string
+  name: string
+  sport: Sport
+  logoUrl: string | null
+  memberCount: number
+  myRole: Role
+  createdAt: string
+}
+
+export interface MemberUser {
+  id: string
+  email: string
+  name: string
+}
+
+export interface MemberView {
+  userId: string
+  role: Role
+  joinedAt: string
+  user: MemberUser
+}
+
+export interface TeamDetail {
+  id: string
+  name: string
+  sport: Sport
+  logoUrl: string | null
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+  members: MemberView[]
+}
+
+export interface CreateTeamPayload {
+  name: string
+  sport: Sport
+  logoUrl: string | null
+}
+
+export interface UpdateTeamPayload {
+  name?: string
+  sport?: Sport
+  logoUrl?: string | null
+}
+
+interface ApiEnvelope<T> {
+  status: 'success'
+  data: T
+}
+
+interface TeamsListData {
+  teams: TeamSummary[]
+}
+
+function teamPath(teamId: string): string {
+  return `/api/teams/${encodeURIComponent(teamId)}`
+}
+
+/** GET /api/teams — mis equipos (excluye archivados por default). */
+export async function listTeams(accessToken: string, signal?: AbortSignal): Promise<TeamSummary[]> {
+  const envelope = await apiGet<ApiEnvelope<TeamsListData>>('/api/teams', {
+    authToken: accessToken,
+    signal,
+  })
+  return envelope.data.teams
+}
+
+/** GET /api/teams/:teamId — detalle con miembros (404 si no soy miembro). */
+export async function getTeam(
+  accessToken: string,
+  teamId: string,
+  signal?: AbortSignal,
+): Promise<TeamDetail> {
+  const envelope = await apiGet<ApiEnvelope<TeamDetail>>(teamPath(teamId), {
+    authToken: accessToken,
+    signal,
+  })
+  return envelope.data
+}
+
+/** POST /api/teams — crear equipo (el creador queda como capitán) → 201 TeamDetail. */
+export async function createTeam(accessToken: string, payload: CreateTeamPayload): Promise<TeamDetail> {
+  const envelope = await apiPost<ApiEnvelope<TeamDetail>>('/api/teams', payload, {
+    authToken: accessToken,
+  })
+  return envelope.data
+}
+
+/** PATCH /api/teams/:teamId — editar (solo capitán) → 200 TeamDetail. */
+export async function updateTeam(
+  accessToken: string,
+  teamId: string,
+  payload: UpdateTeamPayload,
+): Promise<TeamDetail> {
+  const envelope = await apiPatch<ApiEnvelope<TeamDetail>>(teamPath(teamId), payload, {
+    authToken: accessToken,
+  })
+  return envelope.data
+}
+
+/** DELETE /api/teams/:teamId — archivar (soft-delete, solo capitán) → 204. */
+export async function archiveTeam(accessToken: string, teamId: string): Promise<void> {
+  await apiDelete(teamPath(teamId), { authToken: accessToken })
+}
+
+/** POST /api/teams/:teamId/members — agregar por email (solo capitán) → 201 MemberView. */
+export async function addMember(
+  accessToken: string,
+  teamId: string,
+  email: string,
+): Promise<MemberView> {
+  const envelope = await apiPost<ApiEnvelope<MemberView>>(`${teamPath(teamId)}/members`, { email }, {
+    authToken: accessToken,
+  })
+  return envelope.data
+}
+
+/** PATCH /api/teams/:teamId/members/:userId — cambiar rol (solo capitán) → 200 TeamDetail. */
+export async function changeRole(
+  accessToken: string,
+  teamId: string,
+  userId: string,
+  role: Role,
+): Promise<TeamDetail> {
+  const envelope = await apiPatch<ApiEnvelope<TeamDetail>>(
+    `${teamPath(teamId)}/members/${encodeURIComponent(userId)}`,
+    { role },
+    { authToken: accessToken },
+  )
+  return envelope.data
+}
+
+/** DELETE /api/teams/:teamId/members/:userId — quitar miembro (solo capitán) → 204. */
+export async function removeMember(
+  accessToken: string,
+  teamId: string,
+  userId: string,
+): Promise<void> {
+  await apiDelete(`${teamPath(teamId)}/members/${encodeURIComponent(userId)}`, {
+    authToken: accessToken,
+  })
+}
