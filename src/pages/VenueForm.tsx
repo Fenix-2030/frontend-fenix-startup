@@ -517,8 +517,11 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
                 Atrás
               </button>
             ) : null}
+            {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
+                dentro del mismo clic (en navegadores eso dispara el submit al pasar al paso 4). */}
             {!isFinalStep ? (
               <button
+                key="next"
                 type="button"
                 onClick={goNext}
                 disabled={nextDisabled}
@@ -528,6 +531,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
               </button>
             ) : (
               <button
+                key="confirm"
                 type="submit"
                 disabled={submitting || hasBlock}
                 className="h-11 flex-1 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"

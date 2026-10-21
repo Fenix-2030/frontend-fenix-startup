@@ -198,6 +198,27 @@ describe('VenueForm (multi-paso)', () => {
     expect(screen.getByText('0 de 5 fotos')).toBeInTheDocument()
   })
 
+  it('el botón Confirmar es un nodo distinto de Siguiente (evita submit en el clic que llega al paso 4)', async () => {
+    // En navegadores reales, si React reusa el <button> y le cambia type button→submit
+    // dentro del mismo clic, el form se envía saltándose el paso de confirmación.
+    // jsdom no reproduce ese submit, así que se fija la causa: nodos distintos.
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm()
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep3(user)
+
+    const next = screen.getByRole('button', { name: 'Siguiente' })
+    await user.click(next)
+
+    const confirm = screen.getByRole('button', { name: 'Confirmar registro' })
+    expect(confirm).not.toBe(next)
+    expect(next).not.toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('paso 3: no permite agregar la misma URL dos veces', async () => {
     const user = userEvent.setup()
     renderForm()
