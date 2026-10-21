@@ -77,43 +77,29 @@ async function parseSuccessBody<T>(response: Response): Promise<T> {
   }
 }
 
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const baseUrl = getApiBaseUrl()
-  const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
-
-  let response: Response
-  try {
-    response = await fetch(url, {
-      signal,
-      headers: { Accept: 'application/json' },
-    })
-  } catch (error) {
-    // Un abort deliberado (unmount) no es un error de red: se re-lanza tal cual.
-    if (signal?.aborted || isAbortError(error)) {
-      throw error
-    }
-    throw new ApiError(formatErrorMessage(error))
-  }
-
-  if (!response.ok) {
-    const { message, errors } = await parseErrorBody(response)
-    throw new ApiError(message, response.status, errors)
-  }
-
-  return parseSuccessBody<T>(response)
-}
-
-export interface ApiPostOptions {
+export interface ApiRequestOptions {
   signal?: AbortSignal
   /** 'include' para llamadas auth: el refresh viaja en cookie httpOnly. */
   credentials?: RequestCredentials
+  /** Access token JWT en memoria: se envía como `Authorization: Bearer <token>`. */
+  authToken?: string
 }
 
-export async function apiPost<T>(path: string, body?: unknown, options: ApiPostOptions = {}): Promise<T> {
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+
+async function apiRequest<T>(
+  method: HttpMethod,
+  path: string,
+  body: unknown,
+  options: ApiRequestOptions,
+): Promise<T> {
   const baseUrl = getApiBaseUrl()
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
 
   const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.authToken) {
+    headers['Authorization'] = `Bearer ${options.authToken}`
+  }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
@@ -121,7 +107,7 @@ export async function apiPost<T>(path: string, body?: unknown, options: ApiPostO
   let response: Response
   try {
     response = await fetch(url, {
-      method: 'POST',
+      method,
       signal: options.signal,
       credentials: options.credentials ?? 'same-origin',
       headers,
@@ -141,4 +127,20 @@ export async function apiPost<T>(path: string, body?: unknown, options: ApiPostO
   }
 
   return parseSuccessBody<T>(response)
+}
+
+export function apiGet<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  return apiRequest<T>('GET', path, undefined, options)
+}
+
+export function apiPost<T>(path: string, body?: unknown, options: ApiRequestOptions = {}): Promise<T> {
+  return apiRequest<T>('POST', path, body, options)
+}
+
+export function apiPatch<T>(path: string, body: unknown, options: ApiRequestOptions = {}): Promise<T> {
+  return apiRequest<T>('PATCH', path, body, options)
+}
+
+export function apiDelete<T = void>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  return apiRequest<T>('DELETE', path, undefined, options)
 }

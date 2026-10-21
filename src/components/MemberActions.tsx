@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+
+export interface MemberActionsProps {
+  /** Nombre del miembro (para el aria-label del menú). */
+  memberName: string
+  /** El capitán NO puede cambiarse ni quitarse a sí mismo (deshabilitado + tooltip). */
+  isSelf: boolean
+  onPromote: () => void
+  onRemove: () => void
+}
+
+const SELF_TOOLTIP = 'No podés cambiarte ni quitarte a vos mismo'
+
+const itemClasses = (disabled: boolean) =>
+  `block w-full px-3 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+    disabled ? 'text-gray-400' : 'text-gray-700 hover:bg-gray-100'
+  }`
+
+/** Acciones del capitán por miembro: botones inline en desktop, menú kebab en mobile. */
+export function MemberActions({ memberName, isSelf, onPromote, onRemove }: MemberActionsProps) {
+  const [open, setOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    function onDocClick(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [open])
+
+  // S5: soporte de teclado del menú — Escape cierra y devuelve el foco al
+  // kebab; flechas ciclan entre los menuitems habilitados.
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setOpen(false)
+      toggleRef.current?.focus()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return
+    }
+    event.preventDefault()
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
+        [],
+    )
+    if (items.length === 0) {
+      return
+    }
+    const index = items.indexOf(document.activeElement as HTMLButtonElement)
+    const delta = event.key === 'ArrowDown' ? 1 : -1
+    const next = items[(index + delta + items.length) % items.length]
+    next.focus()
+  }
+
+  function promote() {
+    setOpen(false)
+    onPromote()
+  }
+
+  function remove() {
+    setOpen(false)
+    onRemove()
+  }
+
+  return (
+    <div ref={menuRef} className="relative">
+      {/* Desktop: botones inline */}
+      <div className="hidden items-center gap-2 sm:flex">
+        <span title={isSelf ? SELF_TOOLTIP : undefined}>
+          <button
+            type="button"
+            disabled={isSelf}
+            onClick={promote}
+            className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Hacer capitán
+          </button>
+        </span>
+        <span title={isSelf ? SELF_TOOLTIP : undefined}>
+          <button
+            type="button"
+            disabled={isSelf}
+            onClick={remove}
+            className="h-9 rounded-md border border-red-200 bg-white px-3 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Quitar
+          </button>
+        </span>
+      </div>
+      {/* Mobile: menú kebab */}
+      <div className="sm:hidden">
+        <button
+          ref={toggleRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={`Opciones de ${memberName}`}
+          onClick={() => setOpen(!open)}
+          className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+        >
+          <span aria-hidden="true">⋮</span>
+        </button>
+        {open ? (
+          <div
+            role="menu"
+            onKeyDown={onMenuKeyDown}
+            className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-gray-200 bg-white py-1 shadow-md"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isSelf}
+              title={isSelf ? SELF_TOOLTIP : undefined}
+              onClick={promote}
+              className={itemClasses(isSelf)}
+            >
+              Hacer capitán
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isSelf}
+              title={isSelf ? SELF_TOOLTIP : undefined}
+              onClick={remove}
+              className={itemClasses(isSelf)}
+            >
+              Quitar
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
