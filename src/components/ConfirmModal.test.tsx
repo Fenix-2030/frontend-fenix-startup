@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ConfirmModal } from './ConfirmModal'
@@ -54,5 +54,28 @@ describe('ConfirmModal', () => {
     )
     expect(screen.getByRole('button', { name: 'Procesando…' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+  })
+
+  it('S2 busy: Escape, overlay y ✕ NO descartan el modal con la mutación en curso', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    render(
+      <ConfirmModal
+        title="Eliminar equipo"
+        message="El equipo se archivará y no aparecerá en tu lista."
+        confirmLabel="Eliminar"
+        busy
+        onConfirm={() => undefined}
+        onCancel={onCancel}
+      />,
+    )
+
+    await user.keyboard('{Escape}')
+    expect(onCancel).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement)
+    expect(onCancel).not.toHaveBeenCalled()
+
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeDisabled()
   })
 })

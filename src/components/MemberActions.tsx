@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 
 export interface MemberActionsProps {
   /** Nombre del miembro (para el aria-label del menú). */
@@ -20,6 +21,7 @@ const itemClasses = (disabled: boolean) =>
 export function MemberActions({ memberName, isSelf, onPromote, onRemove }: MemberActionsProps) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) {
@@ -33,6 +35,32 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
     document.addEventListener('mousedown', onDocClick)
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [open])
+
+  // S5: soporte de teclado del menú — Escape cierra y devuelve el foco al
+  // kebab; flechas ciclan entre los menuitems habilitados.
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setOpen(false)
+      toggleRef.current?.focus()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return
+    }
+    event.preventDefault()
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
+        [],
+    )
+    if (items.length === 0) {
+      return
+    }
+    const index = items.indexOf(document.activeElement as HTMLButtonElement)
+    const delta = event.key === 'ArrowDown' ? 1 : -1
+    const next = items[(index + delta + items.length) % items.length]
+    next.focus()
+  }
 
   function promote() {
     setOpen(false)
@@ -72,6 +100,7 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
       {/* Mobile: menú kebab */}
       <div className="sm:hidden">
         <button
+          ref={toggleRef}
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}
@@ -84,6 +113,7 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
         {open ? (
           <div
             role="menu"
+            onKeyDown={onMenuKeyDown}
             className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-gray-200 bg-white py-1 shadow-md"
           >
             <button

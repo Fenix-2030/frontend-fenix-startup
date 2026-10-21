@@ -350,4 +350,61 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(logout).toHaveBeenCalledTimes(1)
   })
+
+  it('AC-F9 401 al agregar miembro: limpia sesión y redirige al login (B1)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(addMember).mockRejectedValue(new ApiError('Sesión inválida o expirada', 401))
+    vi.mocked(logout).mockResolvedValue(undefined)
+    renderDetail('capitan')
+
+    await user.click(await screen.findByRole('button', { name: 'Agregar jugador' }))
+    await user.type(screen.getByLabelText('Email del jugador'), 'bob@example.com')
+    await user.click(screen.getByRole('button', { name: 'Agregar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('AC-F9 401 al editar equipo: limpia sesión y redirige al login (B1)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateTeam).mockRejectedValue(new ApiError('Sesión inválida o expirada', 401))
+    vi.mocked(logout).mockResolvedValue(undefined)
+    renderDetail('capitan')
+
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.type(screen.getByLabelText('Nombre del equipo'), 'X')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
+    expect(logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('S1: error de acción del capitán cierra el confirm y muestra el banner', async () => {
+    const user = userEvent.setup()
+    vi.mocked(removeMember).mockRejectedValue(new ApiError('No se pudo quitar al miembro', 403))
+    renderDetail('capitan')
+
+    await screen.findByText('bob@example.com')
+    const bobRow = memberRow('bob@example.com')
+    await user.click(within(bobRow).getByRole('button', { name: 'Quitar' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
+    await user.click(within(dialog).getByRole('button', { name: 'Quitar' }))
+
+    // El confirm se cierra para que el error quede visible (no detrás del overlay z-50).
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByText('No se pudo quitar al miembro')).toBeInTheDocument()
+  })
+
+  it('S3: equipo archivado muestra badge y oculta TODAS las acciones del capitán', async () => {
+    renderDetail('capitan', makeTeamDetail({ archived: true }))
+
+    expect(await screen.findByText('Equipo archivado')).toBeInTheDocument()
+    expect(screen.getByText('ana@example.com')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
+  })
 })

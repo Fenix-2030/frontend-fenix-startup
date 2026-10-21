@@ -20,7 +20,8 @@ export function TeamAvatar({ name, sport, logoUrl, className = '' }: TeamAvatarP
       />
     )
   }
-  const initial = name.trim().charAt(0).toUpperCase() || '?'
+  // Array.from itera por code points: no parte surrogate pairs (p. ej. emoji inicial).
+  const initial = (Array.from(name.trim())[0] ?? '?').toUpperCase()
   return (
     <span
       aria-hidden="true"

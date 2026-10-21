@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Modal } from './Modal'
 
@@ -69,5 +70,82 @@ describe('Modal', () => {
     expect(closeButton).toHaveFocus()
     fireEvent.click(closeButton)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closeDisabled: Escape, overlay y ✕ NO cierran', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(
+      <Modal title="Título" onClose={onClose} closeDisabled>
+        <p>contenido</p>
+      </Modal>,
+    )
+
+    await user.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement)
+    expect(onClose).not.toHaveBeenCalled()
+
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeDisabled()
+  })
+
+  it('Tab/Shift+Tab ciclan el foco dentro del diálogo (focus trap)', async () => {
+    const user = userEvent.setup()
+    render(
+      <Modal title="Título" onClose={() => undefined}>
+        <button type="button">Uno</button>
+        <button type="button">Dos</button>
+      </Modal>,
+    )
+    const dos = screen.getByRole('button', { name: 'Dos' })
+    const cerrar = screen.getByRole('button', { name: 'Cerrar' })
+
+    dos.focus()
+    await user.keyboard('{Tab}')
+    expect(cerrar).toHaveFocus()
+
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(dos).toHaveFocus()
+  })
+
+  it('restaura el foco al elemento previo al desmontar', () => {
+    const { unmount } = render(
+      <Modal title="Título" onClose={() => undefined}>
+        <p>contenido</p>
+      </Modal>,
+    )
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus()
+
+    unmount()
+
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('S4: re-render del padre con nueva onClose NO roba el foco del modal', async () => {
+    const user = userEvent.setup()
+    function Harness() {
+      const [, force] = useState(0)
+      return (
+        <div>
+          <button type="button" onClick={() => force((value) => value + 1)}>
+            Re-render
+          </button>
+          <Modal title="Título" onClose={() => undefined}>
+            <input aria-label="campo" />
+          </Modal>
+        </div>
+      )
+    }
+    render(<Harness />)
+
+    const input = screen.getByLabelText('campo')
+    input.focus()
+    await user.click(screen.getByRole('button', { name: 'Re-render' }))
+
+    // El click mueve el foco al botón exterior; el re-render del padre NO debe
+    // devolver el foco al botón Cerrar del modal (regresión S4).
+    expect(screen.getByRole('button', { name: 'Re-render' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Cerrar' })).not.toHaveFocus()
   })
 })

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Modal } from './Modal'
+import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { addMember } from '../services/teams'
 import { normalizeEmail, validateEmail } from '../utils/validation'
@@ -19,6 +20,7 @@ export function AddMemberModal({ accessToken, teamId, onClose, onAdded }: AddMem
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const logoutOn401 = useLogoutOn401()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,6 +43,10 @@ export function AddMemberModal({ accessToken, teamId, onClose, onAdded }: AddMem
       onAdded()
       onClose()
     } catch (error) {
+      // AC-F9: 401 limpia la sesión y RequireAuth redirige al login.
+      if (logoutOn401(error)) {
+        return
+      }
       if (error instanceof ApiError) {
         if (error.errors.length > 0) {
           const first = error.errors.find((item) => item.field === 'email')

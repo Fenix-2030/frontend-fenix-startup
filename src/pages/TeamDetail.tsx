@@ -94,12 +94,16 @@ export function TeamDetail() {
       ? (state.detail.members.find((member) => member.user.id === myUserId)?.role ?? null)
       : null
   const isCaptain = myRole === 'capitan'
+  const isArchived = state.status === 'ready' && state.detail.archived
 
   function runAction(action: () => Promise<void>): void {
     setActionError(null)
     setActionBusy(true)
     void action()
       .catch((error: unknown) => {
+        // S1: cerrar el confirm en fallo — si queda abierto, el banner de error
+        // queda detrás del overlay z-50 y la acción parece un no-op.
+        setConfirm(null)
         if (!logoutOn401(error)) {
           setActionError(
             error instanceof ApiError ? error.message : 'No pudimos completar la acción. Reintentá.',
@@ -247,8 +251,13 @@ export function TeamDetail() {
                       {ROLE_LABELS[myRole]}
                     </span>
                   ) : null}
+                  {isArchived ? (
+                    <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                      Equipo archivado
+                    </span>
+                  ) : null}
                 </div>
-                {isCaptain ? (
+                {isCaptain && !isArchived ? (
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                     <button
                       type="button"
@@ -299,7 +308,7 @@ export function TeamDetail() {
                         >
                           {ROLE_LABELS[member.role]}
                         </span>
-                        {isCaptain ? (
+                        {isCaptain && !isArchived ? (
                           <MemberActions
                             memberName={member.user.name}
                             isSelf={isSelf}

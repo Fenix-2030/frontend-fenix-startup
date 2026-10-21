@@ -61,4 +61,29 @@ describe('MemberActions', () => {
     expect(screen.getByRole('menuitem', { name: 'Hacer capitán' })).toBeDisabled()
     expect(screen.getByRole('menuitem', { name: 'Quitar' })).toBeDisabled()
   })
+
+  it('S5 mobile kebab: flechas ciclan entre menuitems y Escape cierra devolviendo el foco', async () => {
+    const user = userEvent.setup()
+    renderActions(false)
+
+    const kebab = screen.getByRole('button', { name: 'Opciones de Bob' })
+    await user.click(kebab)
+
+    const promote = screen.getByRole('menuitem', { name: 'Hacer capitán' })
+    const remove = screen.getByRole('menuitem', { name: 'Quitar' })
+    promote.focus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(remove).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+    expect(promote).toHaveFocus()
+
+    await user.keyboard('{ArrowUp}')
+    expect(remove).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(kebab).toHaveFocus()
+  })
 })

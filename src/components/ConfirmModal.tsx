@@ -22,8 +22,11 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  // S2: con la mutación en vuelo el modal no debe descartarse por Escape,
+  // overlay ni botón ✕ (la acción seguiría corriendo y luego navegaría solo).
+  const handleClose = busy ? () => undefined : onCancel
   return (
-    <Modal title={title} onClose={onCancel}>
+    <Modal title={title} onClose={handleClose} closeDisabled={busy}>
       <p className="mb-4 text-sm text-gray-700">{message}</p>
       <div className="flex justify-end gap-3">
         <button

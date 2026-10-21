@@ -30,4 +30,9 @@ describe('TeamAvatar', () => {
     render(<TeamAvatar name="   " sport="futbol" />)
     expect(screen.getByText('?')).toBeInTheDocument()
   })
+
+  it('S6: nombre con emoji inicial no parte surrogate pairs', () => {
+    render(<TeamAvatar name="⚽ Estrellas" sport="futbol" />)
+    expect(screen.getByText('⚽')).toBeInTheDocument()
+  })
 })

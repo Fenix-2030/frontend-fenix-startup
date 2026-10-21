@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Modal } from './Modal'
 import { FormField } from './FormField'
 import { SPORT_OPTIONS } from '../constants/teams'
+import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { updateTeam } from '../services/teams'
 import type { Sport, TeamDetail } from '../services/teams'
@@ -33,6 +34,7 @@ export function EditTeamModal({ accessToken, team, onClose, onSaved }: EditTeamM
   const [busy, setBusy] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
+  const logoutOn401 = useLogoutOn401()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -66,6 +68,10 @@ export function EditTeamModal({ accessToken, team, onClose, onSaved }: EditTeamM
       onSaved(detail)
       onClose()
     } catch (error) {
+      // AC-F9: 401 limpia la sesión y RequireAuth redirige al login.
+      if (logoutOn401(error)) {
+        return
+      }
       if (error instanceof ApiError) {
         if (error.errors.length > 0) {
           setFieldErrors(toFieldErrors(error.errors, EDIT_FIELDS))
