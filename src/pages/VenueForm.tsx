@@ -84,6 +84,9 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [photoUrl, setPhotoUrl] = useState('')
   const [photoError, setPhotoError] = useState<string | null>(null)
+  // Pedido de foco: se crea un objeto nuevo SOLO cuando llega un set nuevo de errores
+  // (submit del cliente o respuesta del BE). Así tipear en un campo no mueve el foco.
+  const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null)
 
   const isCreate = mode === 'create'
   const hasBlock = blockedNotice !== null && blockedNotice !== undefined && blockedNotice !== ''
@@ -159,11 +162,25 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
     return {}
   }
 
+  function requestFocus(errors: Record<string, string>): void {
+    const target = focusErrorForStep(errors)
+    if (target) {
+      setFocusRequest({ target })
+    }
+  }
+
   function goNext(): void {
     const errors = stepFieldErrors()
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setGeneralError(null)
+      requestFocus(errors)
+      return
+    }
+    // Una URL escrita sin pulsar "Agregar" se agrega sola; si es inválida, no se avanza.
+    if (step === PHOTOS_STEP && !commitPendingPhoto()) {
+      setGeneralError(null)
+      setFocusRequest({ target: 'photo-url' })
       return
     }
     setFieldErrors({})
@@ -177,21 +194,32 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
     setStep((current) => Math.max(current - 1, 0))
   }
 
-  function addPhoto(): void {
+  /** Agrega la URL escrita. Devuelve false si quedó un error de validación (inválida/duplicada). */
+  function addPhoto(): boolean {
+    const url = photoUrl.trim()
     const error = validatePhotoUrl(photoUrl)
     if (error) {
       setPhotoError(error)
-      return
+      return false
     }
-    if (values.photos.includes(photoUrl.trim())) {
+    if (values.photos.includes(url)) {
       setPhotoError('Esa foto ya está agregada')
-      return
+      return false
     }
     setPhotoError(null)
     if (values.photos.length < VENUE_PHOTOS_MAX) {
-      setValues((current) => ({ ...current, photos: [...current.photos, photoUrl.trim()] }))
+      setValues((current) => ({ ...current, photos: [...current.photos, url] }))
       setPhotoUrl('')
     }
+    return true
+  }
+
+  /** true si se puede avanzar: no hay URL pendiente, no hay cupo (el input no se muestra) o se agregó. */
+  function commitPendingPhoto(): boolean {
+    if (photoUrl.trim() === '' || values.photos.length >= VENUE_PHOTOS_MAX) {
+      return true
+    }
+    return addPhoto()
   }
 
   function removePhoto(index: number): void {
@@ -221,6 +249,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
         const apiErrors = toFieldErrors(error.errors, VENUE_FIELDS)
         if (Object.keys(apiErrors).length > 0) {
           setFieldErrors(apiErrors)
+          requestFocus(apiErrors)
           setStep(firstErrorStep(error.errors))
         } else {
           setGeneralError(error.message)
@@ -233,13 +262,14 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
     }
   }
 
-  // Foco en el primer campo con error tras una validación fallida o un salto de paso por errores del BE.
+  // Foco en el primer campo con error tras una validación fallida o un salto de paso por
+  // errores del BE. Depende solo del pedido de foco, nunca de fieldErrors: así, al tipear
+  // en un campo (que descarta su error) el foco no salta a otro campo con error.
   useEffect(() => {
-    const target = focusErrorForStep(fieldErrors)
-    if (target) {
-      document.getElementById(target)?.focus()
+    if (focusRequest) {
+      document.getElementById(focusRequest.target)?.focus()
     }
-  }, [step, fieldErrors])
+  }, [focusRequest])
 
   const isFinalStep = step === VENUE_FORM_STEPS.length - 1
   const liveErrors = stepFieldErrors()

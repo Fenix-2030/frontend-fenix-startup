@@ -43,7 +43,10 @@ export function Stepper({ steps, current }: StepperProps) {
                   index + 1
                 )}
               </span>
-              <span className="sr-only">{label}</span>
+              <span className="sr-only">
+                {label}
+                {isDone ? ' (completado)' : ''}
+              </span>
               {index < steps.length - 1 ? (
                 <span
                   aria-hidden="true"

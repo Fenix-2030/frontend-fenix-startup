@@ -31,4 +31,14 @@ describe('Stepper', () => {
     expect(items[2]).toHaveTextContent('3')
     expect(items[3]).toHaveTextContent('4')
   })
+
+  it('agrega "(completado)" para lectores de pantalla solo en los pasos completados', () => {
+    render(<Stepper steps={STEPS} current={2} />)
+
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Nombre y deportes (completado)')
+    expect(items[1]).toHaveTextContent('Ubicación (completado)')
+    expect(items[2]).not.toHaveTextContent('(completado)')
+    expect(items[3]).not.toHaveTextContent('(completado)')
+  })
 })

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { Spinner } from '../components/Spinner'
 import { SportChips } from '../components/SportChips'
 import { VenueImage } from '../components/VenueImage'
@@ -12,8 +13,17 @@ import { archiveVenue, getVenue } from '../services/venues'
 import { decodeJwtSubject } from '../utils/jwt'
 import type { VenueDetail as VenueDetailType } from '../services/venues'
 
+/**
+ * Wrapper con `key={venueId}`: al navegar de una cancha a otra con el componente montado
+ * se remonta la vista (vuelve a "cargando", sin restos de la cancha anterior ni de su
+ * modal/errores); las respuestas tardías de la anterior las descarta el AbortController.
+ */
 export function VenueDetail() {
   const { venueId } = useParams()
+  return <VenueDetailView key={venueId} venueId={venueId} />
+}
+
+function VenueDetailView({ venueId }: { venueId: string | undefined }) {
   const { user, accessToken } = useAuth()
   const logoutOn401 = useLogoutOn401()
   const { showToast } = useToast()
@@ -80,6 +90,8 @@ export function VenueDetail() {
       if (logoutOn401(error)) {
         return
       }
+      // Como en equipos: se cierra el modal en fallo; el banner de error queda visible.
+      setArchiveOpen(false)
       setArchiveError(error instanceof ApiError ? error.message : 'No pudimos archivar la cancha.')
       setArchiving(false)
     }
@@ -232,40 +244,26 @@ export function VenueDetail() {
                 </div>
               ) : null}
 
-              {archiveOpen ? (
-                <div className="rounded-md border border-red-200 bg-red-50 p-3">
-                  <p role="alert" className="text-sm text-red-800">
-                    La cancha se archivará y no aparecerá en los listados.
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleArchive()}
-                      disabled={archiving}
-                      className="h-11 rounded-md bg-red-600 px-4 font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-                    >
-                      {archiving ? 'Archivando…' : 'Confirmar archivo'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setArchiveOpen(false)}
-                      disabled={archiving}
-                      className="h-11 rounded-md border border-gray-300 bg-white px-4 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                  {archiveError ? (
-                    <p role="alert" className="mt-2 text-sm text-red-600">
-                      {archiveError}
-                    </p>
-                  ) : null}
-                </div>
+              {archiveError ? (
+                <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+                  {archiveError}
+                </p>
               ) : null}
             </div>
           ) : null}
         </div>
       </div>
+      {archiveOpen ? (
+        <ConfirmModal
+          title="Archivar cancha"
+          message="La cancha se archivará y no aparecerá en los listados."
+          confirmLabel="Archivar"
+          danger
+          busy={archiving}
+          onConfirm={() => void handleArchive()}
+          onCancel={() => setArchiveOpen(false)}
+        />
+      ) : null}
     </main>
   )
 }

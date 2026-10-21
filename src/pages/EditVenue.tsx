@@ -8,6 +8,7 @@ import { useToast } from '../context/toast-context'
 import { ApiError } from '../services/api'
 import { getVenue, updateVenue } from '../services/venues'
 import type { VenueDetail, VenueUpdatePayload } from '../services/venues'
+import { decodeJwtSubject } from '../utils/jwt'
 import { parseLatLng } from '../utils/venueValidation'
 import { VenueForm } from './VenueForm'
 import type { VenueFormValues } from './VenueForm'
@@ -22,7 +23,7 @@ function samePhotos(a: VenueDetail['photos'], b: VenueFormValues['photos']): boo
 
 export function EditVenue() {
   const { venueId } = useParams()
-  const { accessToken } = useAuth()
+  const { user, accessToken } = useAuth()
   const logoutOn401 = useLogoutOn401()
   const { showToast } = useToast()
   const navigate = useNavigate()
@@ -82,6 +83,24 @@ export function EditVenue() {
     )
   }
 
+  // Identidad: user del login o, tras boot por refresh (user null), el sub del JWT.
+  const myUserId = user?.id ?? decodeJwtSubject(accessToken ?? '')
+  if (myUserId === null || myUserId !== venue.owner.id) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
+        <p role="alert" className="text-center text-base text-gray-700">
+          Solo el dueño de la cancha puede editarla
+        </p>
+        <Link
+          to={venueDetailPath(venue.id)}
+          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          Volver al detalle
+        </Link>
+      </main>
+    )
+  }
+
   async function handleSubmit(values: VenueFormValues): Promise<void> {
     if (accessToken === null || venue === null) {
       return
@@ -105,10 +124,9 @@ export function EditVenue() {
       payload.address = address
     }
     const latLng = parseLatLng(values.lat, values.lng)
-    if ((latLng.lat ?? null) !== current.lat) {
+    // Si cambia lat o lng se mandan SIEMPRE los dos (el BE valida el par junto).
+    if ((latLng.lat ?? null) !== current.lat || (latLng.lng ?? null) !== current.lng) {
       payload.lat = latLng.lat ?? null
-    }
-    if ((latLng.lng ?? null) !== current.lng) {
       payload.lng = latLng.lng ?? null
     }
     if (!samePhotos(current.photos, values.photos)) {
