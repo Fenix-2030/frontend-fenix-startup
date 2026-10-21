@@ -159,6 +159,60 @@ describe('VenueForm (multi-paso)', () => {
     expect(screen.getByText('0 de 5 fotos')).toBeInTheDocument()
   })
 
+  it('paso 1: Enter en el nombre no envía el formulario ni avanza', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm()
+
+    await user.type(screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles{Enter}')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Nombre de la cancha')).toBeInTheDocument()
+  })
+
+  it('paso 3: Enter en la URL agrega la foto y NO envía el formulario (salto del paso 4)', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm()
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg{Enter}')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByText('1 de 5 fotos')).toBeInTheDocument()
+    expect(screen.getByLabelText('URL de la foto')).toHaveValue('')
+  })
+
+  it('paso 3: Enter con la URL vacía no envía el formulario', async () => {
+    const user = userEvent.setup()
+    const { onSubmit } = renderForm()
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    await user.type(screen.getByLabelText('URL de la foto'), '{Enter}')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByText('0 de 5 fotos')).toBeInTheDocument()
+  })
+
+  it('paso 3: no permite agregar la misma URL dos veces', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    await fillStep3(user)
+    await fillStep3(user)
+
+    expect(screen.getByText('Esa foto ya está agregada')).toBeInTheDocument()
+    expect(screen.getByText('1 de 5 fotos')).toBeInTheDocument()
+  })
+
   it('paso 3: oculta el input al llegar a 5 fotos', async () => {
     const user = userEvent.setup()
     renderForm()

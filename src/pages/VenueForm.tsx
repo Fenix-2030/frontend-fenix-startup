@@ -32,6 +32,7 @@ export interface VenueFormValues {
 }
 
 const VENUE_FORM_STEPS = ['Nombre y deportes', 'Ubicación', 'Fotos', 'Confirmar'] as const
+const PHOTOS_STEP = 2
 
 export interface VenueFormProps {
   mode: 'create' | 'edit'
@@ -182,6 +183,10 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
       setPhotoError(error)
       return
     }
+    if (values.photos.includes(photoUrl.trim())) {
+      setPhotoError('Esa foto ya está agregada')
+      return
+    }
     setPhotoError(null)
     if (values.photos.length < VENUE_PHOTOS_MAX) {
       setValues((current) => ({ ...current, photos: [...current.photos, photoUrl.trim()] }))
@@ -195,6 +200,14 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
 
   async function handleConfirm(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
+    // Enter en un input dispara el submit implícito del form: solo el paso final
+    // envía. En el paso de fotos, Enter equivale a "Agregar"; en el resto, no hace nada.
+    if (step !== VENUE_FORM_STEPS.length - 1) {
+      if (step === PHOTOS_STEP && photoUrl.trim() !== '') {
+        addPhoto()
+      }
+      return
+    }
     if (submitting || hasBlock) {
       return
     }
@@ -387,7 +400,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
             </div>
           ) : null}
 
-          {step === 2 ? (
+          {step === PHOTOS_STEP ? (
             <div className="space-y-4">
               <p className="text-sm text-gray-500">La subida directa de fotos llega pronto.</p>
               {values.photos.length > 0 ? (
