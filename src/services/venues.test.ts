@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { archiveVenue, createVenue, getVenue, listVenues, updateVenue } from './venues'
+import type { VenueCreatePayload } from './venues'
+
+const baseUrl = 'https://api.fenix.example'
+
+function jsonResponse(data: unknown, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: status === 200 ? 'OK' : 'Error',
+    text: async () => JSON.stringify(data),
+  }
+}
+
+describe('venues service', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', baseUrl)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('createVenue hace POST con Bearer y body exacto, y desempaqueta el envelope', async () => {
+    const detail = {
+      id: 'v-1',
+      name: 'Cancha Los Robles',
+      sports: ['futbol'],
+      city: 'Córdoba',
+      address: 'Av. Siempre Viva 742',
+      photos: [],
+      lat: null,
+      lng: null,
+      archived: false,
+      createdAt: '2026-10-20T00:00:00.000Z',
+      updatedAt: '2026-10-20T00:00:00.000Z',
+      owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+    }
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const payload: VenueCreatePayload = {
+      name: 'Cancha Los Robles',
+      sports: ['futbol'],
+      city: 'Córdoba',
+      address: 'Av. Siempre Viva 742',
+    }
+    const result = await createVenue(payload, 'at-1')
+
+    expect(result).toEqual(detail)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues`,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer at-1' }),
+        body: JSON.stringify(payload),
+      }),
+    )
+  })
+
+  it('listVenues arma la query con los filtros presentes (city/sport/limit/offset)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: 'success', data: { venues: [], total: 0, limit: 20, offset: 0 } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listVenues({ city: 'Córdoba', sport: 'futbol', limit: 20, offset: 0 }, 'at-1')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues?city=C%C3%B3rdoba&sport=futbol&limit=20&offset=0`,
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+
+  it('listVenues omite los filtros vacíos y los que no se pasan', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: 'success', data: { venues: [], total: 0, limit: 20, offset: 0 } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listVenues({ city: '  ', sport: undefined }, 'at-1')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues`,
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+
+  it('listVenues reenvía la señal de aborto', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: 'success', data: { venues: [], total: 0, limit: 20, offset: 0 } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const controller = new AbortController()
+
+    await listVenues({}, 'at-1', controller.signal)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues`,
+      expect.objectContaining({ signal: controller.signal }),
+    )
+  })
+
+  it('getVenue hace GET con Bearer y desempaqueta el envelope', async () => {
+    const detail = {
+      id: 'v-1',
+      name: 'Cancha Los Robles',
+      sports: ['futbol'],
+      city: 'Córdoba',
+      address: 'Av. Siempre Viva 742',
+      photos: [],
+      lat: null,
+      lng: null,
+      archived: false,
+      createdAt: '2026-10-20T00:00:00.000Z',
+      updatedAt: '2026-10-20T00:00:00.000Z',
+      owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+    }
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await getVenue('v-1', 'at-1')
+
+    expect(result).toEqual(detail)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues/v-1`,
+      expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ Authorization: 'Bearer at-1' }) }),
+    )
+  })
+
+  it('updateVenue hace PATCH con el payload parcial', async () => {
+    const detail = {
+      id: 'v-1',
+      name: 'Nuevo nombre',
+      sports: ['futbol'],
+      city: 'Rosario',
+      address: 'Av. Siempre Viva 742',
+      photos: [],
+      lat: null,
+      lng: null,
+      archived: false,
+      createdAt: '2026-10-20T00:00:00.000Z',
+      updatedAt: '2026-10-20T01:00:00.000Z',
+      owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+    }
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const payload = { name: 'Nuevo nombre', city: 'Rosario' }
+    const result = await updateVenue('v-1', payload, 'at-1')
+
+    expect(result).toEqual(detail)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues/v-1`,
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify(payload) }),
+    )
+  })
+
+  it('updateVenue acepta lat/lng null para limpiar', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        status: 'success',
+        data: {
+          id: 'v-1',
+          name: 'x',
+          sports: [],
+          city: 'x',
+          address: 'xxxxx',
+          photos: [],
+          lat: null,
+          lng: null,
+          archived: false,
+          createdAt: '2026-10-20T00:00:00.000Z',
+          updatedAt: '2026-10-20T00:00:00.000Z',
+          owner: { id: 'usr-1', email: 'a@a.com', nombre: 'A' },
+        },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await updateVenue('v-1', { lat: null, lng: null }, 'at-1')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues/v-1`,
+      expect.objectContaining({ body: JSON.stringify({ lat: null, lng: null }) }),
+    )
+  })
+
+  it('archiveVenue hace DELETE y resuelve para 204', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, statusText: 'No Content', text: async () => '' })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(archiveVenue('v-1', 'at-1')).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues/v-1`,
+      expect.objectContaining({ method: 'DELETE', headers: expect.objectContaining({ Authorization: 'Bearer at-1' }) }),
+    )
+  })
+
+  it('propaga el ApiError con message y errors[] del envelope de error', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: async () => ({
+        status: 'error',
+        message: 'Datos de cancha inválidos',
+        errors: [{ field: 'name', message: 'El nombre es obligatorio' }],
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createVenue({ name: '', sports: [], city: '', address: '' }, 'at-1')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 400,
+      message: 'Datos de cancha inválidos',
+      errors: [{ field: 'name', message: 'El nombre es obligatorio' }],
+    })
+  })
+})

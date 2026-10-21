@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Spinner } from '../components/Spinner'
+import { ROUTES, venueDetailPath } from '../constants/routes'
+import { useAuth } from '../context/auth-context'
+import { useLogoutOn401 } from '../hooks/useLogoutOn401'
+import { useToast } from '../context/toast-context'
+import { ApiError } from '../services/api'
+import { getVenue, updateVenue } from '../services/venues'
+import type { VenueDetail, VenueUpdatePayload } from '../services/venues'
+import { parseLatLng } from '../utils/venueValidation'
+import { VenueForm } from './VenueForm'
+import type { VenueFormValues } from './VenueForm'
+
+function sameSports(a: VenueDetail['sports'], b: VenueFormValues['sports']): boolean {
+  return a.length === b.length && a.every((sport, index) => sport === b[index])
+}
+
+function samePhotos(a: VenueDetail['photos'], b: VenueFormValues['photos']): boolean {
+  return a.length === b.length && a.every((photo, index) => photo === b[index])
+}
+
+export function EditVenue() {
+  const { venueId } = useParams()
+  const { accessToken } = useAuth()
+  const logoutOn401 = useLogoutOn401()
+  const { showToast } = useToast()
+  const navigate = useNavigate()
+  const [venue, setVenue] = useState<VenueDetail | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (venueId === undefined || accessToken === null) {
+      return undefined
+    }
+    const controller = new AbortController()
+    getVenue(venueId, accessToken, controller.signal)
+      .then(setVenue)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return
+        }
+        if (logoutOn401(error)) {
+          return
+        }
+        if (error instanceof ApiError && error.status === 404) {
+          setLoadError('No encontramos esta cancha')
+          return
+        }
+        setLoadError(error instanceof ApiError ? error.message : 'No pudimos cargar la cancha.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      })
+    return () => controller.abort()
+  }, [venueId, accessToken, logoutOn401])
+
+  if (loading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+        <Spinner label="Cargando cancha" />
+      </main>
+    )
+  }
+
+  if (loadError !== null || venue === null) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
+        <p role="alert" className="text-center text-base text-gray-700">
+          {loadError ?? 'No encontramos esta cancha'}
+        </p>
+        <Link
+          to={ROUTES.venues}
+          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          Volver a canchas
+        </Link>
+      </main>
+    )
+  }
+
+  async function handleSubmit(values: VenueFormValues): Promise<void> {
+    if (accessToken === null || venue === null) {
+      return
+    }
+    const current = venue
+    // PATCH parcial: solo campos cambiados (lat/lng aceptan null para limpiar).
+    const payload: VenueUpdatePayload = {}
+    const name = values.name.trim()
+    if (name !== current.name) {
+      payload.name = name
+    }
+    if (!sameSports(current.sports, values.sports)) {
+      payload.sports = values.sports
+    }
+    const city = values.city.trim()
+    if (city !== current.city) {
+      payload.city = city
+    }
+    const address = values.address.trim()
+    if (address !== current.address) {
+      payload.address = address
+    }
+    const latLng = parseLatLng(values.lat, values.lng)
+    if ((latLng.lat ?? null) !== current.lat) {
+      payload.lat = latLng.lat ?? null
+    }
+    if ((latLng.lng ?? null) !== current.lng) {
+      payload.lng = latLng.lng ?? null
+    }
+    if (!samePhotos(current.photos, values.photos)) {
+      payload.photos = values.photos
+    }
+
+    if (Object.keys(payload).length === 0) {
+      showToast('No hubo cambios para guardar')
+      navigate(venueDetailPath(current.id))
+      return
+    }
+
+    try {
+      const updated = await updateVenue(current.id, payload, accessToken)
+      showToast('Cambios guardados')
+      navigate(venueDetailPath(updated.id))
+    } catch (error) {
+      if (logoutOn401(error)) {
+        return
+      }
+      // 400/403/409: banner con el message del body (409 → "La cancha está archivada").
+      throw error
+    }
+  }
+
+  return (
+    <VenueForm
+      mode="edit"
+      blockedNotice={venue.archived ? 'La cancha está archivada y no se puede editar.' : null}
+      initialValues={{
+        name: venue.name,
+        sports: venue.sports,
+        address: venue.address,
+        city: venue.city,
+        lat: venue.lat?.toString() ?? '',
+        lng: venue.lng?.toString() ?? '',
+        photos: venue.photos,
+      }}
+      onSubmit={handleSubmit}
+    />
+  )
+}

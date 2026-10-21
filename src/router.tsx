@@ -1,41 +1,33 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom'
+import type { ReactElement } from 'react'
 import { RequireAuth } from './components/RequireAuth'
 import { ROUTES } from './constants/routes'
+import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
+import { NewVenue } from './pages/NewVenue'
 import { Register } from './pages/Register'
 import { TeamDetail } from './pages/TeamDetail'
 import { TeamsList } from './pages/TeamsList'
 import { TeamsNew } from './pages/TeamsNew'
+import { VenueDetail } from './pages/VenueDetail'
+import { Venues } from './pages/Venues'
+
+function protectedRoute(path: string, page: ReactElement) {
+  return { path, element: <RequireAuth>{page}</RequireAuth> }
+}
 
 export const routes = [
   { path: ROUTES.home, element: <Home /> },
   { path: ROUTES.login, element: <Login /> },
   { path: ROUTES.register, element: <Register /> },
-  {
-    path: ROUTES.teams,
-    element: (
-      <RequireAuth>
-        <TeamsList />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: ROUTES.teamsNew,
-    element: (
-      <RequireAuth>
-        <TeamsNew />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: ROUTES.teamDetail,
-    element: (
-      <RequireAuth>
-        <TeamDetail />
-      </RequireAuth>
-    ),
-  },
+  protectedRoute(ROUTES.teams, <TeamsList />),
+  protectedRoute(ROUTES.teamsNew, <TeamsNew />),
+  protectedRoute(ROUTES.teamDetail, <TeamDetail />),
+  protectedRoute(ROUTES.venues, <Venues />),
+  protectedRoute(ROUTES.venuesNew, <NewVenue />),
+  protectedRoute(ROUTES.venueDetail, <VenueDetail />),
+  protectedRoute(ROUTES.venueEdit, <EditVenue />),
   { path: '*', element: <Navigate to={ROUTES.home} replace /> },
 ]
 
