@@ -4,9 +4,11 @@ export interface StepperProps {
   current: number
 }
 
-/** Indicador de progreso del formulario multi-paso. En mobile muestra solo
- * los círculos (el título del paso activo vive en el heading del formulario);
- * en sm+ muestra también la etiqueta de cada paso. */
+/** Indicador de progreso del formulario multi-paso. Muestra solo los círculos
+ * en todos los anchos: el nombre del paso activo vive en el heading del
+ * formulario ("Paso N de 4: …"), y las 4 etiquetas en fila no caben en la
+ * tarjeta de 480px (desbordaban el borde en desktop). Las etiquetas quedan
+ * sr-only para lectores de pantalla. */
 export function Stepper({ steps, current }: StepperProps) {
   return (
     <nav aria-label="Progreso del formulario">
@@ -41,13 +43,7 @@ export function Stepper({ steps, current }: StepperProps) {
                   index + 1
                 )}
               </span>
-              <span
-                className={`ml-2 hidden text-sm sm:block ${
-                  isCurrent ? 'font-semibold text-indigo-600' : 'font-medium text-gray-500'
-                }`}
-              >
-                {label}
-              </span>
+              <span className="sr-only">{label}</span>
               {index < steps.length - 1 ? (
                 <span
                   aria-hidden="true"
