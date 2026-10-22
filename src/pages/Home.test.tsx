@@ -56,6 +56,30 @@ describe('Home', () => {
     await waitFor(() => expect(captured?.status).toBe('ready'))
     expect(screen.getByRole('link', { name: 'Iniciá sesión' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
+  })
+
+  it('mientras status es loading no muestra accesos ni login', () => {
+    vi.mocked(refresh).mockReturnValue(new Promise(() => {}))
+    renderHome()
+
+    expect(captured?.status).toBe('loading')
+    expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Iniciá sesión' })).not.toBeInTheDocument()
+  })
+
+  it('con sesión: Mis equipos y Canchas apuntan a /teams y /venues y se puede navegar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    renderHome()
+
+    const teams = await screen.findByRole('link', { name: 'Mis equipos' })
+    expect(teams).toHaveAttribute('href', '/teams')
+    expect(screen.getByRole('link', { name: 'Canchas' })).toHaveAttribute('href', '/venues')
+    await user.click(teams)
+    expect(await screen.findByRole('heading', { name: 'Mis equipos' })).toBeInTheDocument()
   })
 
   it('con sesión: saludo con el nombre y Cerrar sesión limpia el estado (FE-01/FE-06)', async () => {
