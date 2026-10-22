@@ -5,6 +5,7 @@ import { SPORT_OPTIONS } from '../constants/teams'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import type { Sport } from '../services/teams'
+import { errorMessage } from '../utils/errors'
 import {
   TEAM_NAME_MAX_LENGTH,
   toFieldErrors,
@@ -116,10 +117,10 @@ export function TeamForm({
         if (error.errors.length > 0) {
           showErrors(toFieldErrors(error.errors, FORM_FIELDS))
         } else {
-          setGeneralError(error.message)
+          setGeneralError(errorMessage(error, fallbackError))
         }
       } else {
-        setGeneralError(fallbackError)
+        setGeneralError(errorMessage(error, fallbackError))
       }
     } finally {
       setBusy(false)

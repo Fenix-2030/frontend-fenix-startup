@@ -1,13 +1,3 @@
-export function formatErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message
-  }
-  if (typeof error === 'string') {
-    return error
-  }
-  return 'Error desconocido'
-}
-
 /** Fecha ISO del wire (joinedAt/createdAt) a formato legible es-AR; '—' si es inválida. */
 export function formatDate(iso: string): string {
   const date = new Date(iso)

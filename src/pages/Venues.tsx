@@ -9,9 +9,9 @@ import { SPORT_LABELS, SPORT_TOKENS } from '../constants/sports'
 import type { SportToken } from '../constants/sports'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
-import { ApiError } from '../services/api'
 import { listVenues } from '../services/venues'
 import type { VenueSummary } from '../services/venues'
+import { errorMessage } from '../utils/errors'
 
 const PAGE_SIZE = 20
 
@@ -62,7 +62,7 @@ export function Venues() {
         if (logoutOn401(error)) {
           return
         }
-        setLoadError(error instanceof ApiError ? error.message : 'No pudimos cargar las canchas.')
+        setLoadError(errorMessage(error, 'No pudimos cargar las canchas.'))
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -129,7 +129,7 @@ export function Venues() {
       if (controller.signal.aborted || logoutOn401(error)) {
         return
       }
-      setLoadError(error instanceof ApiError ? error.message : 'No pudimos cargar las canchas.')
+      setLoadError(errorMessage(error, 'No pudimos cargar las canchas.'))
     } finally {
       if (!controller.signal.aborted) {
         setLoadingMore(false)

@@ -6,10 +6,12 @@ import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { ApiError } from '../services/api'
 import { normalizeEmail, toFieldErrors, validateEmail, validateName, validatePassword } from '../utils/validation'
+import { errorMessage } from '../utils/errors'
 
 type FieldErrors = Partial<Record<'nombre' | 'email' | 'password', string>>
 
 const REGISTER_FIELDS = ['nombre', 'email', 'password'] as const
+const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Reintentá en unos minutos.'
 
 function focusFirstFieldError(errors: FieldErrors): void {
   const first = REGISTER_FIELDS.find((field) => errors[field])
@@ -72,10 +74,10 @@ export function Register() {
           setFieldErrors(apiErrors)
           focusFirstFieldError(apiErrors)
         } else {
-          setGeneralError(error.message)
+          setGeneralError(errorMessage(error, REGISTER_FALLBACK_ERROR))
         }
       } else {
-        setGeneralError('No pudimos crear tu cuenta. Reintentá en unos minutos.')
+        setGeneralError(errorMessage(error, REGISTER_FALLBACK_ERROR))
       }
     } finally {
       setSubmitting(false)

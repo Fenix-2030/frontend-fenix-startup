@@ -5,6 +5,9 @@ import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { addMember } from '../services/teams'
 import { normalizeEmail, validateEmail } from '../utils/validation'
+import { errorMessage } from '../utils/errors'
+
+const ADD_MEMBER_FALLBACK_ERROR = 'No pudimos agregar al jugador. Reintentá en unos minutos.'
 
 export interface AddMemberModalProps {
   accessToken: string
@@ -53,13 +56,13 @@ export function AddMemberModal({ accessToken, teamId, onClose, onAdded }: AddMem
           if (first) {
             setFieldError(first.message)
           } else {
-            setGeneralError(error.message)
+            setGeneralError(errorMessage(error, ADD_MEMBER_FALLBACK_ERROR))
           }
         } else {
-          setGeneralError(error.message)
+          setGeneralError(errorMessage(error, ADD_MEMBER_FALLBACK_ERROR))
         }
       } else {
-        setGeneralError('No pudimos agregar al jugador. Reintentá en unos minutos.')
+        setGeneralError(errorMessage(error, ADD_MEMBER_FALLBACK_ERROR))
       }
     } finally {
       setBusy(false)

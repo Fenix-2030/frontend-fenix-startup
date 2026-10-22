@@ -15,6 +15,7 @@ import { archiveTeam, changeRole, getTeam, removeMember } from '../services/team
 import type { MemberView, Role, TeamDetail } from '../services/teams'
 import { formatDate } from '../utils/format'
 import { decodeJwtSubject } from '../utils/jwt'
+import { errorMessage } from '../utils/errors'
 
 type DetailState =
   | { status: 'loading' }
@@ -81,7 +82,7 @@ export function TeamDetail() {
         }
         setState({
           status: 'error',
-          message: error instanceof ApiError ? error.message : GENERIC_ERROR,
+          message: errorMessage(error, GENERIC_ERROR),
         })
       })
     return () => controller.abort()
@@ -109,7 +110,7 @@ export function TeamDetail() {
         setConfirm(null)
         if (!logoutOn401(error)) {
           setActionError(
-            error instanceof ApiError ? error.message : 'No pudimos completar la acción. Reintentá.',
+            errorMessage(error, 'No pudimos completar la acción. Reintentá.'),
           )
         }
       })

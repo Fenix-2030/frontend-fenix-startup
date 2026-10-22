@@ -8,6 +8,7 @@ import { SPORT_LABELS, SPORT_TOKENS, VENUE_NAME_MAX_LENGTH, VENUE_PHOTOS_MAX } f
 import type { SportToken } from '../constants/sports'
 import { ApiError } from '../services/api'
 import { toFieldErrors } from '../utils/validation'
+import { errorMessage } from '../utils/errors'
 import {
   VENUE_FIELDS,
   firstErrorStep,
@@ -19,6 +20,8 @@ import {
   validateVenueName,
   validateVenueSports,
 } from '../utils/venueValidation'
+
+const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Reintentá en unos minutos.'
 
 export interface VenueFormValues {
   name: string
@@ -252,10 +255,10 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
           requestFocus(apiErrors)
           setStep(firstErrorStep(error.errors))
         } else {
-          setGeneralError(error.message)
+          setGeneralError(errorMessage(error, SAVE_FALLBACK_ERROR))
         }
       } else {
-        setGeneralError('No pudimos guardar la cancha. Reintentá en unos minutos.')
+        setGeneralError(errorMessage(error, SAVE_FALLBACK_ERROR))
       }
     } finally {
       setSubmitting(false)

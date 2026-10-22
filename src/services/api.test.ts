@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost, getApiBaseUrl } from './api'
+import {
+  ApiError,
+  INVALID_RESPONSE_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  getApiBaseUrl,
+  httpErrorMessage,
+} from './api'
 
 describe('getApiBaseUrl', () => {
   afterEach(() => {
@@ -14,6 +24,7 @@ describe('getApiBaseUrl', () => {
   it('lanza ApiError si VITE_API_URL no está configurada', () => {
     vi.stubEnv('VITE_API_URL', '')
     expect(() => getApiBaseUrl()).toThrow(ApiError)
+    expect(() => getApiBaseUrl()).toThrow(expect.objectContaining({ kind: 'config' }))
   })
 })
 
@@ -133,34 +144,85 @@ describe('apiGet', () => {
     await expect(apiGet('/health', { signal: controller.signal })).rejects.toBeInstanceOf(TypeError)
   })
 
-  it('lanza ApiError con el mensaje cuando fetch rechaza con Error', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+  it.each([
+    ['Chrome', 'Failed to fetch'],
+    ['Firefox', 'NetworkError when attempting to fetch resource.'],
+    ['Safari', 'Load failed'],
+  ])('TypeError de red (%s) → ApiError de red con mensaje en español', async (_browser, raw) => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError(raw)))
 
-    await expect(apiGet('/health')).rejects.toThrow('Failed to fetch')
+    const error = await apiGet('/health').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ kind: 'network', status: 0, message: NETWORK_ERROR_MESSAGE, errors: [] })
+    expect((error as ApiError).isNetworkError).toBe(true)
+    expect((error as ApiError).message).not.toContain(raw)
   })
 
-  it('lanza ApiError con el texto cuando fetch rechaza con string', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue('boom'))
+  it('cualquier otro rechazo de fetch (string / valor raro) también es error de red', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce('boom').mockRejectedValueOnce({}))
 
-    await expect(apiGet('/health')).rejects.toThrow('boom')
+    await expect(apiGet('/health')).rejects.toMatchObject({ kind: 'network', message: NETWORK_ERROR_MESSAGE })
+    await expect(apiGet('/health')).rejects.toMatchObject({ kind: 'network', message: NETWORK_ERROR_MESSAGE })
   })
 
-  it('lanza ApiError genérico cuando fetch rechaza con valor desconocido', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue({}))
+  it('502 con HTML del proxy → ApiError con status y mensaje amigable', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        statusText: 'Bad Gateway',
+        json: async () => JSON.parse('<html><body>502 Bad Gateway</body></html>') as unknown,
+      }),
+    )
 
-    await expect(apiGet('/health')).rejects.toThrow('Error desconocido')
+    const error = await apiGet('/health').catch((caught: unknown) => caught)
+
+    expect(error).toMatchObject({ name: 'ApiError', kind: 'http', status: 502, message: httpErrorMessage(502) })
+    expect((error as ApiError).message).toBe(
+      'El servidor no respondió correctamente (código 502). Intentá de nuevo en unos minutos.',
+    )
+    expect((error as ApiError).isNetworkError).toBe(false)
   })
 
-  it('lanza ApiError cuando la respuesta no es JSON válido', async () => {
+  it('error HTTP con JSON sin message usa el mensaje amigable con el código', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: false, status: 500, statusText: 'Internal Server Error', json: async () => ({}) }),
+    )
+
+    await expect(apiGet('/health')).rejects.toMatchObject({ status: 500, message: httpErrorMessage(500) })
+  })
+
+  it('503 con message JSON conserva el mensaje del servidor', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable',
+        json: async () => ({ status: 'error', message: 'Servicio en mantenimiento' }),
+      }),
+    )
+
+    await expect(apiGet('/health')).rejects.toMatchObject({ status: 503, message: 'Servicio en mantenimiento' })
+  })
+
+  it('respuesta exitosa que no es JSON válido → ApiError de parseo sin texto crudo del parser', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       statusText: 'OK',
-      text: async () => 'no es json',
+      text: async () => '<html>no es json</html>',
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(apiGet('/health')).rejects.toThrow('Unexpected token')
+    await expect(apiGet('/health')).rejects.toMatchObject({
+      kind: 'parse',
+      status: 200,
+      message: INVALID_RESPONSE_MESSAGE,
+    })
   })
 })
 
