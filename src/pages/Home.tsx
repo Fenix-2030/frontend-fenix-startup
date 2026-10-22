@@ -14,10 +14,30 @@ export function Home() {
         Plataforma para conectar equipos, canchas y partidos amistosos.
       </p>
       {status === 'ready' && authenticated ? (
-        <section aria-label="Sesión" className="flex flex-col items-center gap-3">
+        <section aria-label="Sesión" className="flex w-full max-w-sm flex-col items-center gap-4">
           <p className="text-lg font-medium text-slate-800">
             Hola, {user?.nombre ?? 'usuario'}
           </p>
+          <nav aria-label="Accesos principales" className="w-full">
+            <ul className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+              <li>
+                <Link
+                  to={ROUTES.teams}
+                  className="flex h-full min-h-11 items-center justify-center rounded-md bg-indigo-600 px-4 py-3 font-semibold text-white hover:bg-indigo-700 focus:outline-2 focus:outline-indigo-500"
+                >
+                  Mis equipos
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to={ROUTES.venues}
+                  className="flex h-full min-h-11 items-center justify-center rounded-md border border-indigo-300 bg-white px-4 py-3 font-semibold text-indigo-700 hover:bg-indigo-50 focus:outline-2 focus:outline-indigo-500"
+                >
+                  Canchas
+                </Link>
+              </li>
+            </ul>
+          </nav>
           <button
             type="button"
             onClick={() => {
