@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Modal } from './Modal'
 
@@ -120,6 +120,60 @@ describe('Modal', () => {
     unmount()
 
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('D2: si el disparador ya no está en el DOM, el foco va a returnFocusFallbackRef', () => {
+    function Harness({ showTrigger, showModal }: { showTrigger: boolean; showModal: boolean }) {
+      const fallback = useRef<HTMLHeadingElement>(null)
+      return (
+        <>
+          <h2 ref={fallback} tabIndex={-1}>
+            Destino
+          </h2>
+          {showTrigger ? <button type="button">Disparador</button> : null}
+          {showModal ? (
+            <Modal title="Título" onClose={() => undefined} returnFocusFallbackRef={fallback}>
+              <p>contenido</p>
+            </Modal>
+          ) : null}
+        </>
+      )
+    }
+    const { rerender } = render(<Harness showTrigger showModal={false} />)
+    screen.getByRole('button', { name: 'Disparador' }).focus()
+    rerender(<Harness showTrigger showModal />)
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus()
+
+    // Disparador y modal desaparecen en el mismo commit (p. ej. miembro quitado).
+    rerender(<Harness showTrigger={false} showModal={false} />)
+
+    expect(screen.getByRole('heading', { name: 'Destino' })).toHaveFocus()
+  })
+
+  it('D2: con el disparador aún montado, el fallback NO se usa', () => {
+    function Harness({ showModal }: { showModal: boolean }) {
+      const fallback = useRef<HTMLHeadingElement>(null)
+      return (
+        <>
+          <h2 ref={fallback} tabIndex={-1}>
+            Destino
+          </h2>
+          <button type="button">Disparador</button>
+          {showModal ? (
+            <Modal title="Título" onClose={() => undefined} returnFocusFallbackRef={fallback}>
+              <p>contenido</p>
+            </Modal>
+          ) : null}
+        </>
+      )
+    }
+    const { rerender } = render(<Harness showModal={false} />)
+    const trigger = screen.getByRole('button', { name: 'Disparador' })
+    trigger.focus()
+    rerender(<Harness showModal />)
+    rerender(<Harness showModal={false} />)
+
+    expect(trigger).toHaveFocus()
   })
 
   it('S4: re-render del padre con nueva onClose NO roba el foco del modal', async () => {

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -394,6 +394,125 @@ describe('TeamDetail (Detalle de equipo)', () => {
     // El confirm se cierra para que el error quede visible (no detrás del overlay z-50).
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await screen.findByText('No se pudo quitar al miembro')).toBeInTheDocument()
+  })
+
+  describe('D2 (SCRUM-44): retorno del foco al cerrar el confirm', () => {
+    async function abrirDesdeKebab(item: 'Quitar' | 'Hacer capitán') {
+      const user = userEvent.setup()
+      renderDetail('capitan')
+      await screen.findByText('bob@example.com')
+      const kebab = within(memberRow('bob@example.com')).getByRole('button', {
+        name: 'Opciones de Bob',
+      })
+      await user.click(kebab)
+      await user.click(screen.getByRole('menuitem', { name: item }))
+      return { user, kebab }
+    }
+
+    it('mobile kebab: Cancelar devuelve el foco al kebab del miembro', async () => {
+      const { user, kebab } = await abrirDesdeKebab('Quitar')
+      const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(kebab).toHaveFocus()
+    })
+
+    it('mobile kebab: Escape devuelve el foco al kebab del miembro', async () => {
+      const { user, kebab } = await abrirDesdeKebab('Hacer capitán')
+      await screen.findByRole('dialog', { name: 'Transferir capitanía' })
+
+      await user.keyboard('{Escape}')
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(kebab).toHaveFocus()
+    })
+
+    it('mobile kebab: confirmar con error devuelve el foco al kebab', async () => {
+      vi.mocked(removeMember).mockRejectedValue(new ApiError('No se pudo quitar al miembro', 403))
+      const { user, kebab } = await abrirDesdeKebab('Quitar')
+      const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
+
+      await user.click(within(dialog).getByRole('button', { name: 'Quitar' }))
+
+      expect(await screen.findByText('No se pudo quitar al miembro')).toBeInTheDocument()
+      expect(kebab).toHaveFocus()
+    })
+
+    it('mobile kebab: quitar con éxito lleva el foco al encabezado "Miembros"', async () => {
+      vi.mocked(removeMember).mockResolvedValue(undefined)
+      const { user } = await abrirDesdeKebab('Quitar')
+      const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
+
+      await user.click(within(dialog).getByRole('button', { name: 'Quitar' }))
+
+      await waitFor(() => expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument())
+      expect(screen.getByRole('heading', { name: 'Miembros' })).toHaveFocus()
+      expect(document.activeElement).not.toBe(document.body)
+    })
+
+    it('mobile kebab: transferir con éxito (ya sin acciones) lleva el foco al encabezado', async () => {
+      vi.mocked(changeRole).mockResolvedValue(
+        makeTeamDetail({
+          members: [
+            { ...captainMember, role: 'jugador' },
+            { ...playerMember, role: 'capitan' },
+          ],
+        }),
+      )
+      const { user } = await abrirDesdeKebab('Hacer capitán')
+      await screen.findByRole('dialog', { name: 'Transferir capitanía' })
+
+      await user.click(screen.getByRole('button', { name: 'Transferir' }))
+
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Opciones de Bob' })).not.toBeInTheDocument(),
+      )
+      expect(screen.getByRole('heading', { name: 'Miembros' })).toHaveFocus()
+    })
+
+    it('desktop inline: Cancelar devuelve el foco al botón que abrió el confirm', async () => {
+      const user = userEvent.setup()
+      renderDetail('capitan')
+      await screen.findByText('bob@example.com')
+      const quitar = within(memberRow('bob@example.com')).getByRole('button', { name: 'Quitar' })
+
+      await user.click(quitar)
+      const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+      expect(quitar).toHaveFocus()
+    })
+
+    it('desktop inline: Escape tras "Hacer capitán" devuelve el foco a ese botón', async () => {
+      const user = userEvent.setup()
+      renderDetail('capitan')
+      await screen.findByText('bob@example.com')
+      const promover = within(memberRow('bob@example.com')).getByRole('button', {
+        name: 'Hacer capitán',
+      })
+
+      await user.click(promover)
+      await screen.findByRole('dialog', { name: 'Transferir capitanía' })
+      await user.keyboard('{Escape}')
+
+      expect(promover).toHaveFocus()
+    })
+
+    it('desktop inline: quitar con éxito lleva el foco al encabezado "Miembros"', async () => {
+      const user = userEvent.setup()
+      vi.mocked(removeMember).mockResolvedValue(undefined)
+      renderDetail('capitan')
+      await screen.findByText('bob@example.com')
+
+      await user.click(within(memberRow('bob@example.com')).getByRole('button', { name: 'Quitar' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
+      await user.click(within(dialog).getByRole('button', { name: 'Quitar' }))
+
+      await waitFor(() => expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument())
+      expect(screen.getByRole('heading', { name: 'Miembros' })).toHaveFocus()
+    })
   })
 
   it('S3: equipo archivado muestra badge y oculta TODAS las acciones del capitán', async () => {

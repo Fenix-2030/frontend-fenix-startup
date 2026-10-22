@@ -108,6 +108,15 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
     onRemove()
   }
 
+  // D2 (SCRUM-44): al activar un menuitem el menú se desmonta junto con el
+  // item enfocado. Patrón WAI-ARIA "menu button": el foco vuelve al kebab
+  // ANTES de invocar la acción, así el modal que se abre lo registra como
+  // elemento previo y lo restaura al cerrarse (Cancelar/Escape/error).
+  function selectFromMenu(action: () => void) {
+    toggleRef.current?.focus()
+    action()
+  }
+
   return (
     <div ref={menuRef} className="relative">
       {/* Desktop: botones inline */}
@@ -158,7 +167,7 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
               role="menuitem"
               disabled={isSelf}
               title={isSelf ? SELF_TOOLTIP : undefined}
-              onClick={promote}
+              onClick={() => selectFromMenu(promote)}
               className={itemClasses(isSelf)}
             >
               Hacer capitán
@@ -168,7 +177,7 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
               role="menuitem"
               disabled={isSelf}
               title={isSelf ? SELF_TOOLTIP : undefined}
-              onClick={remove}
+              onClick={() => selectFromMenu(remove)}
               className={itemClasses(isSelf)}
             >
               Quitar

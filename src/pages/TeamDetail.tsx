@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AddMemberModal } from '../components/AddMemberModal'
 import { ConfirmModal } from '../components/ConfirmModal'
@@ -49,6 +49,9 @@ export function TeamDetail() {
   const [confirm, setConfirm] = useState<ConfirmState>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  // D2: destino estable del foco cuando el disparador del confirm desaparece
+  // (miembro quitado, o acciones ocultas tras transferir la capitanía).
+  const membersHeadingRef = useRef<HTMLHeadingElement>(null)
 
   // Identidad del usuario actual: user del login/registro o, tras un boot por
   // refresh (token sin user), el subject del access token JWT (userId).
@@ -176,6 +179,7 @@ export function TeamDetail() {
           busy={actionBusy}
           onConfirm={() => handlePromote(confirm.member)}
           onCancel={() => setConfirm(null)}
+          returnFocusFallbackRef={membersHeadingRef}
         />
       )
     }
@@ -188,6 +192,7 @@ export function TeamDetail() {
         busy={actionBusy}
         onConfirm={() => handleRemove(confirm.member)}
         onCancel={() => setConfirm(null)}
+        returnFocusFallbackRef={membersHeadingRef}
       />
     )
   })()
@@ -286,7 +291,13 @@ export function TeamDetail() {
             </header>
 
             <section aria-label="Miembros" className="mt-4 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 text-lg font-bold text-gray-900">Miembros</h2>
+              <h2
+                ref={membersHeadingRef}
+                tabIndex={-1}
+                className="mb-4 text-lg font-bold text-gray-900 focus:outline-2 focus:outline-indigo-600"
+              >
+                Miembros
+              </h2>
               {state.detail.members.length <= 1 && isCaptain ? (
                 <p className="mb-4 text-sm text-gray-500">
                   Todavía no hay otros miembros. Agregá jugadores para armar tu equipo.
