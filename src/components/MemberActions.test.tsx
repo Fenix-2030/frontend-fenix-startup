@@ -86,4 +86,57 @@ describe('MemberActions', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(kebab).toHaveFocus()
   })
+
+  describe('menú kebab (WAI-ARIA menu button)', () => {
+    async function openMenu(isSelf = false) {
+      const user = userEvent.setup()
+      renderActions(isSelf)
+      const toggle = screen.getByRole('button', { name: 'Opciones de Bob' })
+      await user.click(toggle)
+      return { user, toggle }
+    }
+
+    it('al abrir, el foco pasa al primer menuitem', async () => {
+      await openMenu()
+      expect(screen.getByRole('menuitem', { name: 'Hacer capitán' })).toHaveFocus()
+    })
+
+    it('las flechas funcionan de inmediato y hacen wrap', async () => {
+      const { user } = await openMenu()
+      await user.keyboard('{ArrowDown}')
+      expect(screen.getByRole('menuitem', { name: 'Quitar' })).toHaveFocus()
+      await user.keyboard('{ArrowDown}')
+      expect(screen.getByRole('menuitem', { name: 'Hacer capitán' })).toHaveFocus()
+      await user.keyboard('{ArrowUp}')
+      expect(screen.getByRole('menuitem', { name: 'Quitar' })).toHaveFocus()
+    })
+
+    it('Home/End van al primero y al último', async () => {
+      const { user } = await openMenu()
+      await user.keyboard('{End}')
+      expect(screen.getByRole('menuitem', { name: 'Quitar' })).toHaveFocus()
+      await user.keyboard('{Home}')
+      expect(screen.getByRole('menuitem', { name: 'Hacer capitán' })).toHaveFocus()
+    })
+
+    it('Escape cierra y devuelve el foco al kebab', async () => {
+      const { user, toggle } = await openMenu()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(toggle).toHaveFocus()
+    })
+
+    it('Tab cierra el menú', async () => {
+      const { user } = await openMenu()
+      await user.tab()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    })
+
+    it('isSelf: sin items habilitados el foco va al menú y no se rompe', async () => {
+      const { user } = await openMenu(true)
+      expect(screen.getByRole('menu')).toHaveFocus()
+      await user.keyboard('{ArrowDown}{End}')
+      expect(screen.getByRole('menu')).toHaveFocus()
+    })
+  })
 })

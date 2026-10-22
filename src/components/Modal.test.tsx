@@ -148,4 +148,41 @@ describe('Modal', () => {
     expect(screen.getByRole('button', { name: 'Re-render' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Cerrar' })).not.toHaveFocus()
   })
+
+  it('busy (nada enfocable): Tab/Shift+Tab no sacan el foco del diálogo', async () => {
+    const user = userEvent.setup()
+    render(
+      <div>
+        <button type="button">Afuera</button>
+        <Modal title="Título" onClose={() => undefined} closeDisabled>
+          <button type="button" disabled>
+            Guardar
+          </button>
+        </Modal>
+      </div>,
+    )
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAttribute('tabindex', '-1')
+    expect(dialog).toHaveFocus()
+
+    await user.tab()
+    expect(dialog).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(dialog).toHaveFocus()
+  })
+
+  it('busy: si el foco ya escapó al body, Tab lo devuelve al diálogo', async () => {
+    const user = userEvent.setup()
+    render(
+      <Modal title="Título" onClose={() => undefined} closeDisabled>
+        <p>contenido</p>
+      </Modal>,
+    )
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.body).toHaveFocus()
+
+    await user.tab()
+
+    expect(screen.getByRole('dialog')).toHaveFocus()
+  })
 })
