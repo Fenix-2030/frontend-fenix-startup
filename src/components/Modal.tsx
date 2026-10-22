@@ -1,11 +1,19 @@
 import { useEffect, useId, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 export interface ModalProps {
   title: string
   onClose: () => void
   /** true = cierre bloqueado (mutación en curso): ✕ deshabilitado y Escape/overlay no cierran. */
   closeDisabled?: boolean
+  /**
+   * Destino de foco alternativo al cerrar (SCRUM-44 D2). Se usa SOLO si el
+   * elemento que tenía el foco al abrir ya no está en el documento (p. ej. la
+   * fila del miembro quitado o las acciones que desaparecen tras transferir la
+   * capitanía); así el foco no cae en <body>. Debe ser enfocable (tabIndex=-1
+   * si no es interactivo).
+   */
+  returnFocusFallbackRef?: RefObject<HTMLElement | null>
   children: ReactNode
 }
 
@@ -23,12 +31,24 @@ const FOCUSABLE_SELECTOR = [
  * referenciado por aria-labelledby, foco inicial en el botón cerrar,
  * cierre con Escape o click en el overlay (bloqueable con closeDisabled),
  * focus trap (Tab/Shift+Tab ciclan dentro) y restauración del foco al
- * elemento previo al desmontar.
+ * elemento previo al desmontar (o a returnFocusFallbackRef si ese elemento
+ * ya no existe).
  */
-export function Modal({ title, onClose, closeDisabled = false, children }: ModalProps) {
+export function Modal({
+  title,
+  onClose,
+  closeDisabled = false,
+  returnFocusFallbackRef,
+  children,
+}: ModalProps) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  // Última versión de la prop, leída en el cleanup del efecto de montaje.
+  const fallbackRef = useRef(returnFocusFallbackRef)
+  useEffect(() => {
+    fallbackRef.current = returnFocusFallbackRef
+  }, [returnFocusFallbackRef])
 
   // Foco inicial + restauración: corren UNA vez (mount/unmount). El robo de
   // foco del input en cada re-render del padre (review S4) venía de que este
@@ -43,7 +63,14 @@ export function Modal({ title, onClose, closeDisabled = false, children }: Modal
       dialogRef.current?.focus()
     }
     return () => {
-      previouslyFocused?.focus()
+      // D2: si el disparador se desmontó mientras el modal estaba abierto,
+      // focus() sobre un nodo desconectado es un no-op y el foco quedaría en
+      // <body>; en ese caso se usa el destino alternativo provisto por el padre.
+      if (previouslyFocused?.isConnected) {
+        previouslyFocused.focus()
+        return
+      }
+      fallbackRef.current?.current?.focus()
     }
   }, [])
 

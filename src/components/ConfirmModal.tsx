@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { Modal } from './Modal'
 
 export interface ConfirmModalProps {
@@ -10,6 +11,8 @@ export interface ConfirmModalProps {
   busy?: boolean
   onConfirm: () => void
   onCancel: () => void
+  /** Ver Modal.returnFocusFallbackRef: destino de foco si el disparador ya no existe al cerrar. */
+  returnFocusFallbackRef?: RefObject<HTMLElement | null>
 }
 
 /** Confirmación explícita sobre modal (eliminar/archivar, transferir capitanía, quitar). */
@@ -21,12 +24,18 @@ export function ConfirmModal({
   busy = false,
   onConfirm,
   onCancel,
+  returnFocusFallbackRef,
 }: ConfirmModalProps) {
   // S2: con la mutación en vuelo el modal no debe descartarse por Escape,
   // overlay ni botón ✕ (la acción seguiría corriendo y luego navegaría solo).
   const handleClose = busy ? () => undefined : onCancel
   return (
-    <Modal title={title} onClose={handleClose} closeDisabled={busy}>
+    <Modal
+      title={title}
+      onClose={handleClose}
+      closeDisabled={busy}
+      returnFocusFallbackRef={returnFocusFallbackRef}
+    >
       <p className="mb-4 text-sm text-gray-700">{message}</p>
       <div className="flex justify-end gap-3">
         <button

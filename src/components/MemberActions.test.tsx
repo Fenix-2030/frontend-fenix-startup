@@ -62,6 +62,28 @@ describe('MemberActions', () => {
     expect(screen.getByRole('menuitem', { name: 'Quitar' })).toBeDisabled()
   })
 
+  it.each(['Hacer capitán', 'Quitar'])(
+    'D2 mobile kebab: al elegir "%s" el foco vuelve al kebab antes de invocar la acción',
+    async (item) => {
+      const user = userEvent.setup()
+      let focusedOnAction: Element | null = null
+      const capture = () => {
+        focusedOnAction = document.activeElement
+        return undefined
+      }
+      renderActions(false, capture, capture)
+
+      const kebab = screen.getByRole('button', { name: 'Opciones de Bob' })
+      await user.click(kebab)
+      await user.click(screen.getByRole('menuitem', { name: item }))
+
+      // El modal que abre el padre captura este elemento para restaurar el foco.
+      expect(focusedOnAction).toBe(kebab)
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(kebab).toHaveFocus()
+    },
+  )
+
   it('S5 mobile kebab: flechas ciclan entre menuitems y Escape cierra devolviendo el foco', async () => {
     const user = userEvent.setup()
     renderActions(false)
