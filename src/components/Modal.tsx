@@ -37,6 +37,11 @@ export function Modal({ title, onClose, closeDisabled = false, children }: Modal
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeRef.current?.focus()
+    // Con el botón ✕ deshabilitado (busy) no hay a dónde enfocar: el foco va al
+    // contenedor del diálogo (tabIndex=-1) para no escaparse al documento.
+    if (!dialogRef.current?.contains(document.activeElement)) {
+      dialogRef.current?.focus()
+    }
     return () => {
       previouslyFocused?.focus()
     }
@@ -59,6 +64,9 @@ export function Modal({ title, onClose, closeDisabled = false, children }: Modal
       }
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
       if (focusable.length === 0) {
+        // Nada enfocable (p. ej. busy): Tab no debe salir del diálogo.
+        event.preventDefault()
+        dialog.focus()
         return
       }
       const first = focusable[0]
@@ -88,7 +96,8 @@ export function Modal({ title, onClose, closeDisabled = false, children }: Modal
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm"
+        tabIndex={-1}
+        className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm focus:outline-none"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">

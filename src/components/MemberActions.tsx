@@ -36,6 +36,25 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [open])
 
+  function getItems(): HTMLButtonElement[] {
+    return Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
+        [],
+    )
+  }
+
+  // Patrón WAI-ARIA "menu button": al abrir, el foco va al primer menuitem.
+  useEffect(() => {
+    if (open) {
+      const first = getItems()[0]
+      if (first) {
+        first.focus()
+      } else {
+        menuRef.current?.querySelector<HTMLElement>('[role="menu"]')?.focus()
+      }
+    }
+  }, [open])
+
   // S5: soporte de teclado del menú — Escape cierra y devuelve el foco al
   // kebab; flechas ciclan entre los menuitems habilitados.
   function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -45,20 +64,37 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
       toggleRef.current?.focus()
       return
     }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+    if (event.key === 'Tab') {
+      // Tab cierra el menú; el foco vuelve al kebab y Tab sigue su curso natural.
+      setOpen(false)
+      toggleRef.current?.focus()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
       return
     }
     event.preventDefault()
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
-        [],
-    )
+    const items = getItems()
     if (items.length === 0) {
       return
     }
     const index = items.indexOf(document.activeElement as HTMLButtonElement)
-    const delta = event.key === 'ArrowDown' ? 1 : -1
-    const next = items[(index + delta + items.length) % items.length]
+    let next: HTMLButtonElement
+    if (event.key === 'Home') {
+      next = items[0]
+    } else if (event.key === 'End') {
+      next = items[items.length - 1]
+    } else {
+      const delta = event.key === 'ArrowDown' ? 1 : -1
+      next =
+        items[
+          index === -1
+            ? delta === 1
+              ? 0
+              : items.length - 1
+            : (index + delta + items.length) % items.length
+        ]
+    }
     next.focus()
   }
 
@@ -113,8 +149,9 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
         {open ? (
           <div
             role="menu"
+            tabIndex={-1}
             onKeyDown={onMenuKeyDown}
-            className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-gray-200 bg-white py-1 shadow-md"
+            className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-gray-200 bg-white py-1 shadow-md focus:outline-none"
           >
             <button
               type="button"
