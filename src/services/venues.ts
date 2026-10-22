@@ -106,7 +106,7 @@ export async function getVenue(
   accessToken: string,
   signal?: AbortSignal,
 ): Promise<VenueDetail> {
-  const envelope = await apiGet<VenueEnvelope<VenueDetail>>(`/api/venues/${venueId}`, {
+  const envelope = await apiGet<VenueEnvelope<VenueDetail>>(`/api/venues/${encodeURIComponent(venueId)}`, {
     ...AUTH_OPTIONS(accessToken),
     signal,
   })
@@ -119,7 +119,7 @@ export async function updateVenue(
   accessToken: string,
 ): Promise<VenueDetail> {
   const envelope = await apiPatch<VenueEnvelope<VenueDetail>>(
-    `/api/venues/${venueId}`,
+    `/api/venues/${encodeURIComponent(venueId)}`,
     payload,
     AUTH_OPTIONS(accessToken),
   )
@@ -128,5 +128,5 @@ export async function updateVenue(
 
 /** Soft-delete idempotente: 204 sin body. */
 export async function archiveVenue(venueId: string, accessToken: string): Promise<void> {
-  await apiDelete<void>(`/api/venues/${venueId}`, AUTH_OPTIONS(accessToken))
+  await apiDelete<void>(`/api/venues/${encodeURIComponent(venueId)}`, AUTH_OPTIONS(accessToken))
 }

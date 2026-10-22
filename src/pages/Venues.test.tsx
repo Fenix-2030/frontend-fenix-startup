@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -151,6 +151,90 @@ describe('Venues (listado, AC-F4)', () => {
     expect(listVenues).toHaveBeenLastCalledWith(
       { limit: 20, offset: 20 },
       'at-1',
+      expect.any(AbortSignal),
     )
+  })
+
+  it('descarta la respuesta tardía de "Cargar más" si mientras tanto cambió el filtro', async () => {
+    const user = userEvent.setup()
+    const page1 = Array.from({ length: 20 }, (_, i) => summary(`v-${i + 1}`, `Cancha ${i + 1}`, 'Córdoba'))
+    let resolveMore: (data: VenueListData) => void = () => undefined
+    const pendingMore = new Promise<VenueListData>((resolve) => {
+      resolveMore = resolve
+    })
+    vi.mocked(listVenues)
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+      .mockReturnValueOnce(pendingMore)
+      .mockResolvedValueOnce(pageData([summary('r-1', 'Cancha Rosario', 'Rosario')], 1, 0))
+    renderVenues()
+    await screen.findByRole('heading', { name: 'Cancha 1' })
+
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    const moreSignal = vi.mocked(listVenues).mock.calls[1][2]
+    await user.type(screen.getByLabelText('Ciudad'), 'Rosario')
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+    expect(await screen.findByRole('heading', { name: 'Cancha Rosario' })).toBeInTheDocument()
+    expect(moreSignal?.aborted).toBe(true)
+
+    await act(async () => {
+      resolveMore(pageData([summary('old-21', 'Cancha Vieja 21', 'Córdoba')], 40, 20))
+    })
+
+    expect(screen.queryByRole('heading', { name: 'Cancha Vieja 21' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
+  })
+
+  it('"Cargar más" vuelve a quedar disponible tras cambiar de filtro mientras cargaba', async () => {
+    const user = userEvent.setup()
+    const page1 = Array.from({ length: 20 }, (_, i) => summary(`v-${i + 1}`, `Cancha ${i + 1}`, 'Córdoba'))
+    vi.mocked(listVenues)
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+      .mockReturnValueOnce(new Promise<VenueListData>(() => undefined))
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+    renderVenues()
+    await screen.findByRole('heading', { name: 'Cancha 1' })
+
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    expect(screen.getByRole('button', { name: 'Cargando…' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Buscar' }))
+
+    expect(await screen.findByRole('button', { name: 'Cargar más' })).toBeEnabled()
+  })
+
+  it('"Cargar más" no queda deshabilitado si el token se refresca mientras cargaba', async () => {
+    const user = userEvent.setup()
+    const page1 = Array.from({ length: 20 }, (_, i) => summary(`v-${i + 1}`, `Cancha ${i + 1}`, 'Córdoba'))
+    vi.mocked(listVenues)
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+      .mockReturnValueOnce(new Promise<VenueListData>(() => undefined))
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+    const router = createMemoryRouter(routes, { initialEntries: ['/venues'] })
+    const auth = (accessToken: string) => ({
+      user: anaUser,
+      accessToken,
+      status: 'ready' as const,
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+    })
+    const { rerender } = render(
+      <AuthContext.Provider value={auth('at-1')}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>,
+    )
+    await screen.findByRole('heading', { name: 'Cancha 1' })
+
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    expect(screen.getByRole('button', { name: 'Cargando…' })).toBeDisabled()
+
+    // Refresh silencioso del access token con el "Cargar más" todavía en vuelo.
+    rerender(
+      <AuthContext.Provider value={auth('at-2')}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>,
+    )
+
+    expect(await screen.findByRole('button', { name: 'Cargar más' })).toBeEnabled()
   })
 })

@@ -353,4 +353,100 @@ describe('VenueForm (multi-paso)', () => {
     await user.click(screen.getByRole('button', { name: 'Atrás' }))
     expect(screen.getByText('Paso 1 de 4: Nombre y deportes')).toBeInTheDocument()
   })
+
+  it('foco: al tipear en un campo con error del BE el foco no salta a otro campo con error', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError('Datos de cancha inválidos', 400, [
+        { field: 'city', message: 'La ciudad es obligatoria' },
+        { field: 'address', message: 'La dirección es obligatoria' },
+      ]),
+    )
+    render(<VenueForm mode="create" onSubmit={onSubmit} />)
+    await reachConfirmStep(user)
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar registro' }))
+    expect(await screen.findByText('La ciudad es obligatoria')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ciudad')).toHaveFocus()
+
+    // El usuario pasa a la dirección (que también tiene error del BE) y tipea ahí.
+    await user.click(screen.getByLabelText('Dirección'))
+    await user.type(screen.getByLabelText('Dirección'), ' 1')
+
+    expect(screen.getByLabelText('Dirección')).toHaveFocus()
+    expect(screen.getByLabelText('Dirección')).toHaveValue('Av. Siempre Viva 742 1')
+  })
+
+  it('foco: un nuevo set de errores del BE vuelve a mover el foco al primer campo con error', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockRejectedValue(
+      new ApiError('Datos de cancha inválidos', 400, [{ field: 'city', message: 'La ciudad es obligatoria' }]),
+    )
+    render(<VenueForm mode="create" onSubmit={onSubmit} />)
+    await reachConfirmStep(user)
+    await user.click(screen.getByRole('button', { name: 'Confirmar registro' }))
+    expect(await screen.findByText('La ciudad es obligatoria')).toBeInTheDocument()
+
+    await user.click(screen.getByLabelText('Dirección'))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar registro' }))
+
+    expect(await screen.findByText('La ciudad es obligatoria')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ciudad')).toHaveFocus()
+  })
+
+  it('paso 3: "Siguiente" con una URL válida sin "Agregar" la agrega y avanza', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<VenueForm mode="create" onSubmit={onSubmit} />)
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/pendiente.jpg')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(screen.getByText('Paso 4 de 4: Confirmar')).toBeInTheDocument()
+    expect(screen.getByText('1 foto(s)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar registro' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ photos: ['https://cdn.example.com/pendiente.jpg'] }),
+    )
+  })
+
+  it('paso 3: "Siguiente" con una URL inválida sin "Agregar" muestra el error y NO avanza', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    await user.type(screen.getByLabelText('URL de la foto'), 'no-es-una-url')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(screen.getByText('Paso 3 de 4: Fotos')).toBeInTheDocument()
+    expect(screen.getByLabelText('URL de la foto')).toBeInvalid()
+    expect(screen.getByLabelText('URL de la foto')).toHaveFocus()
+    expect(screen.getByText('0 de 5 fotos')).toBeInTheDocument()
+  })
+
+  it('paso 3: "Siguiente" con una URL duplicada sin "Agregar" muestra el error y NO avanza', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await fillStep1(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep2(user)
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await fillStep3(user)
+
+    await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(screen.getByText('Esa foto ya está agregada')).toBeInTheDocument()
+    expect(screen.getByText('Paso 3 de 4: Fotos')).toBeInTheDocument()
+    expect(screen.getByText('1 de 5 fotos')).toBeInTheDocument()
+  })
 })

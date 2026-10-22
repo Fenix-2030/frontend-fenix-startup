@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
@@ -29,8 +29,13 @@ export function Venues() {
   const [draftSport, setDraftSport] = useState<'' | SportToken>('')
   const [appliedCity, setAppliedCity] = useState('')
   const [appliedSport, setAppliedSport] = useState<'' | SportToken>('')
+  // Request de "Cargar más" en vuelo: se aborta al recargar/cambiar filtros para que una
+  // respuesta tardía (otra página u otro filtro) no se mezcle con el listado actual.
+  const loadMoreRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
+    loadMoreRef.current?.abort()
+    loadMoreRef.current = null
     if (accessToken === null) {
       return undefined
     }
@@ -64,7 +69,14 @@ export function Venues() {
           setLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      // También se corta un "Cargar más" en vuelo (al desmontar o al re-ejecutarse el efecto,
+      // p. ej. por un refresh del token) y se libera el botón para que no quede deshabilitado.
+      loadMoreRef.current?.abort()
+      loadMoreRef.current = null
+      setLoadingMore(false)
+    }
   }, [accessToken, appliedCity, appliedSport, retryKey, logoutOn401])
 
   function handleFilterSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -83,6 +95,7 @@ export function Venues() {
   }
 
   function reload(): void {
+    setLoadingMore(false)
     setLoading(true)
     setLoadError(null)
     setRetryKey((key) => key + 1)
@@ -92,6 +105,8 @@ export function Venues() {
     if (accessToken === null || loadingMore) {
       return
     }
+    const controller = new AbortController()
+    loadMoreRef.current = controller
     setLoadingMore(true)
     try {
       const data = await listVenues(
@@ -102,17 +117,23 @@ export function Venues() {
           offset: nextOffset,
         },
         accessToken,
+        controller.signal,
       )
+      if (controller.signal.aborted) {
+        return
+      }
       setVenues((current) => [...current, ...data.venues])
       setTotal(data.total)
       setNextOffset(data.offset + data.venues.length)
     } catch (error) {
-      if (logoutOn401(error)) {
+      if (controller.signal.aborted || logoutOn401(error)) {
         return
       }
       setLoadError(error instanceof ApiError ? error.message : 'No pudimos cargar las canchas.')
     } finally {
-      setLoadingMore(false)
+      if (!controller.signal.aborted) {
+        setLoadingMore(false)
+      }
     }
   }
 

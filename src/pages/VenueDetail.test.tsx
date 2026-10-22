@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,7 +33,10 @@ const venueDetail: VenueDetail = {
   owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
 }
 
-function renderDetail(userId: string): { logout: ReturnType<typeof vi.fn> } {
+function renderDetail(userId: string): {
+  logout: ReturnType<typeof vi.fn>
+  router: ReturnType<typeof createMemoryRouter>
+} {
   const router = createMemoryRouter(routes, { initialEntries: ['/venues/v-1'] })
   const logout = vi.fn()
   const value: AuthContextValue = {
@@ -56,7 +59,7 @@ function renderDetail(userId: string): { logout: ReturnType<typeof vi.fn> } {
       </AuthContext.Provider>
     </ToastProvider>,
   )
-  return { logout }
+  return { logout, router }
 }
 
 describe('VenueDetail (AC-F5, AC-F7)', () => {
@@ -136,8 +139,9 @@ describe('VenueDetail (AC-F5, AC-F7)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Archivar' }))
 
-    expect(screen.getByText('La cancha se archivará y no aparecerá en los listados.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Confirmar archivo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Archivar cancha' })
+    expect(within(dialog).getByText('La cancha se archivará y no aparecerá en los listados.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Archivar' }))
 
     expect(archiveVenue).toHaveBeenCalledWith('v-1', 'at-1')
     expect(await screen.findByRole('heading', { name: 'Canchas' })).toBeInTheDocument()
@@ -151,10 +155,84 @@ describe('VenueDetail (AC-F5, AC-F7)', () => {
     renderDetail('usr-1')
 
     await user.click(await screen.findByRole('button', { name: 'Archivar' }))
-    await user.click(screen.getByRole('button', { name: 'Confirmar archivo' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archivar' }))
 
     expect(await screen.findByText('Solo el dueño de la cancha puede realizar esta acción')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Cancha Los Robles' })).toBeInTheDocument()
+  })
+
+  it('Cancelar cierra el modal sin archivar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Archivar' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(archiveVenue).not.toHaveBeenCalled()
+  })
+
+  it('con el archivo en curso el modal queda ocupado (botones deshabilitados)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    vi.mocked(archiveVenue).mockReturnValue(new Promise<void>(() => undefined))
+    renderDetail('usr-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Archivar' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archivar' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Procesando…' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+  })
+
+  it('al navegar a otra cancha con el componente montado vuelve a cargar y no muestra la anterior', async () => {
+    vi.mocked(getVenue).mockResolvedValueOnce(venueDetail)
+    const { router } = renderDetail('usr-1')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })).toBeInTheDocument()
+
+    let resolveSecond: (venue: VenueDetail) => void = () => undefined
+    vi.mocked(getVenue).mockReturnValueOnce(
+      new Promise<VenueDetail>((resolve) => {
+        resolveSecond = resolve
+      }),
+    )
+    await act(async () => {
+      await router.navigate('/venues/v-2')
+    })
+
+    expect(screen.getByRole('status', { name: 'Cargando cancha' })).toBeInTheDocument()
+    expect(screen.queryByText('Cancha Los Robles')).not.toBeInTheDocument()
+    expect(getVenue).toHaveBeenLastCalledWith('v-2', 'at-1', expect.any(AbortSignal))
+
+    await act(async () => {
+      resolveSecond({ ...venueDetail, id: 'v-2', name: 'Cancha Norte' })
+    })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cancha Norte' })).toBeInTheDocument()
+  })
+
+  it('ignora la respuesta tardía de la cancha anterior tras navegar a otra', async () => {
+    let resolveFirst: (venue: VenueDetail) => void = () => undefined
+    vi.mocked(getVenue).mockReturnValueOnce(
+      new Promise<VenueDetail>((resolve) => {
+        resolveFirst = resolve
+      }),
+    )
+    const { router } = renderDetail('usr-1')
+    vi.mocked(getVenue).mockResolvedValueOnce({ ...venueDetail, id: 'v-2', name: 'Cancha Norte' })
+    await act(async () => {
+      await router.navigate('/venues/v-2')
+    })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cancha Norte' })).toBeInTheDocument()
+
+    await act(async () => {
+      resolveFirst(venueDetail)
+    })
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Cancha Norte' })).toBeInTheDocument()
+    expect(screen.queryByText('Cancha Los Robles')).not.toBeInTheDocument()
   })
 })
 

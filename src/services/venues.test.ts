@@ -219,4 +219,22 @@ describe('venues service', () => {
       errors: [{ field: 'name', message: 'El nombre es obligatorio' }],
     })
   })
+
+  it('codifica el venueId con encodeURIComponent en getVenue/updateVenue/archiveVenue', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, statusText: 'No Content', text: async () => '' })
+    vi.stubGlobal('fetch', fetchMock)
+    const weirdId = 'a/b?c#d'
+    const encoded = encodeURIComponent(weirdId)
+
+    await getVenue(weirdId, 'at-1').catch(() => undefined)
+    await updateVenue(weirdId, { name: 'x' }, 'at-1').catch(() => undefined)
+    await archiveVenue(weirdId, 'at-1')
+
+    const urls = fetchMock.mock.calls.map((call) => call[0])
+    expect(urls).toEqual([
+      `${baseUrl}/api/venues/${encoded}`,
+      `${baseUrl}/api/venues/${encoded}`,
+      `${baseUrl}/api/venues/${encoded}`,
+    ])
+  })
 })

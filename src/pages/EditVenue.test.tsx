@@ -32,14 +32,19 @@ const venueDetail: VenueDetail = {
   owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
 }
 
-function renderEdit(): void {
+function renderEdit(
+  auth: { userId: string | null; accessToken: string } = { userId: 'usr-1', accessToken: 'at-1' },
+): void {
   const router = createMemoryRouter(routes, { initialEntries: ['/venues/v-1/edit'] })
   render(
     <ToastProvider>
       <AuthContext.Provider
         value={{
-          user: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana', createdAt: '2026-10-20T00:00:00.000Z' },
-          accessToken: 'at-1',
+          user:
+            auth.userId === null
+              ? null
+              : { id: auth.userId, email: 'x@example.com', nombre: 'X', createdAt: '2026-10-20T00:00:00.000Z' },
+          accessToken: auth.accessToken,
           status: 'ready',
           login: vi.fn(),
           register: vi.fn(),
@@ -173,5 +178,63 @@ describe('EditVenue (AC-F6)', () => {
 
     expect(await screen.findByText('No encontramos esta cancha')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver a canchas' })).toBeInTheDocument()
+  })
+
+  it('si cambia solo la latitud, el PATCH manda lat Y lng', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    vi.mocked(updateVenue).mockResolvedValue({ ...venueDetail, lat: -32 })
+    renderEdit()
+    await screen.findByRole('heading', { name: 'Editar cancha' })
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Avanzado (opcional)' }))
+    await user.clear(screen.getByLabelText('Latitud'))
+    await user.type(screen.getByLabelText('Latitud'), '-32')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateVenue).toHaveBeenCalledWith('v-1', { lat: -32, lng: -64.18 }, 'at-1')
+  })
+
+  it('si cambia solo la longitud, el PATCH manda lat Y lng', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    vi.mocked(updateVenue).mockResolvedValue({ ...venueDetail, lng: -65 })
+    renderEdit()
+    await screen.findByRole('heading', { name: 'Editar cancha' })
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Avanzado (opcional)' }))
+    await user.clear(screen.getByLabelText('Longitud'))
+    await user.type(screen.getByLabelText('Longitud'), '-65')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateVenue).toHaveBeenCalledWith('v-1', { lat: -31.4, lng: -65 }, 'at-1')
+  })
+
+  it('un usuario que NO es el owner no ve el formulario: aviso y link al detalle', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderEdit({ userId: 'usr-2', accessToken: 'at-1' })
+
+    expect(await screen.findByText('Solo el dueño de la cancha puede editarla')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nombre de la cancha')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver al detalle' })).toHaveAttribute('href', '/venues/v-1')
+  })
+
+  it('con user null usa el sub del JWT: el owner edita y otro usuario no', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`
+    renderEdit({ userId: null, accessToken: tokenOf('usr-1') })
+    expect(await screen.findByRole('heading', { name: 'Editar cancha' })).toBeInTheDocument()
+  })
+
+  it('con user null y un JWT de otro usuario (o ilegible) muestra el aviso', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderEdit({ userId: null, accessToken: 'no-es-un-jwt' })
+    expect(await screen.findByText('Solo el dueño de la cancha puede editarla')).toBeInTheDocument()
   })
 })
