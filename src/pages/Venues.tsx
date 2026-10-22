@@ -69,7 +69,14 @@ export function Venues() {
           setLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      // También se corta un "Cargar más" en vuelo (al desmontar o al re-ejecutarse el efecto,
+      // p. ej. por un refresh del token) y se libera el botón para que no quede deshabilitado.
+      loadMoreRef.current?.abort()
+      loadMoreRef.current = null
+      setLoadingMore(false)
+    }
   }, [accessToken, appliedCity, appliedSport, retryKey, logoutOn401])
 
   function handleFilterSubmit(event: FormEvent<HTMLFormElement>): void {

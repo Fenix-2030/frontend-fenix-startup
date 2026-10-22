@@ -201,4 +201,40 @@ describe('Venues (listado, AC-F4)', () => {
 
     expect(await screen.findByRole('button', { name: 'Cargar más' })).toBeEnabled()
   })
+
+  it('"Cargar más" no queda deshabilitado si el token se refresca mientras cargaba', async () => {
+    const user = userEvent.setup()
+    const page1 = Array.from({ length: 20 }, (_, i) => summary(`v-${i + 1}`, `Cancha ${i + 1}`, 'Córdoba'))
+    vi.mocked(listVenues)
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+      .mockReturnValueOnce(new Promise<VenueListData>(() => undefined))
+      .mockResolvedValueOnce(pageData(page1, 40, 0))
+    const router = createMemoryRouter(routes, { initialEntries: ['/venues'] })
+    const auth = (accessToken: string) => ({
+      user: anaUser,
+      accessToken,
+      status: 'ready' as const,
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+    })
+    const { rerender } = render(
+      <AuthContext.Provider value={auth('at-1')}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>,
+    )
+    await screen.findByRole('heading', { name: 'Cancha 1' })
+
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    expect(screen.getByRole('button', { name: 'Cargando…' })).toBeDisabled()
+
+    // Refresh silencioso del access token con el "Cargar más" todavía en vuelo.
+    rerender(
+      <AuthContext.Provider value={auth('at-2')}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>,
+    )
+
+    expect(await screen.findByRole('button', { name: 'Cargar más' })).toBeEnabled()
+  })
 })
