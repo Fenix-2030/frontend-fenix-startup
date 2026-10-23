@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { Modal } from './Modal'
+import { Button } from './ui/Button'
 
 export interface ConfirmModalProps {
   title: string
@@ -7,7 +8,7 @@ export interface ConfirmModalProps {
   confirmLabel: string
   /** Texto del botón que descarta el modal (default "Cancelar"). */
   cancelLabel?: string
-  /** true = acción destructiva (rojo); false = acción primaria (indigo). */
+  /** true = acción destructiva (cono); false = acción primaria (cancha). */
   danger?: boolean
   /** true mientras la acción está en curso: deshabilita ambos botones. */
   busy?: boolean
@@ -39,26 +40,14 @@ export function ConfirmModal({
       closeDisabled={busy}
       returnFocusFallbackRef={returnFocusFallbackRef}
     >
-      <p className="mb-4 text-sm text-gray-700">{message}</p>
-      <div className="flex justify-end gap-3">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy}
-          className="h-11 rounded-md border border-gray-300 bg-white px-4 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-        >
+      <p className="mb-5 text-base text-asfalto">{message}</p>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Button variant="quiet" onClick={onCancel} disabled={busy}>
           {cancelLabel}
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={busy}
-          className={`h-11 rounded-md px-4 font-semibold text-white disabled:opacity-60 ${
-            danger ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'
-          }`}
-        >
+        </Button>
+        <Button variant={danger ? 'dangerSolid' : 'primary'} onClick={onConfirm} disabled={busy}>
           {busy ? 'Procesando…' : confirmLabel}
-        </button>
+        </Button>
       </div>
     </Modal>
   )

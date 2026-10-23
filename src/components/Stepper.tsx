@@ -4,11 +4,12 @@ export interface StepperProps {
   current: number
 }
 
-/** Indicador de progreso del formulario multi-paso. Muestra solo los círculos
- * en todos los anchos: el nombre del paso activo vive en el heading del
- * formulario ("Paso N de 4: …"), y las 4 etiquetas en fila no caben en la
- * tarjeta de 480px (desbordaban el borde en desktop). Las etiquetas quedan
- * sr-only para lectores de pantalla. */
+/** Indicador de progreso del formulario multi-paso con look de línea de cancha:
+ * los pasos son marcas sobre una línea pintada (continua donde ya pasaste,
+ * punteada donde falta) y el paso activo es un círculo central. Muestra solo
+ * los círculos en todos los anchos: el nombre del paso activo vive en el
+ * heading del formulario ("Paso N de 4: …"); las etiquetas quedan sr-only
+ * para lectores de pantalla. */
 export function Stepper({ steps, current }: StepperProps) {
   return (
     <nav aria-label="Progreso del formulario">
@@ -23,12 +24,12 @@ export function Stepper({ steps, current }: StepperProps) {
               className={`flex items-center ${index < steps.length - 1 ? 'flex-1' : ''}`}
             >
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${
+                className={`flex shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
                   isDone
-                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    ? 'h-8 w-8 bg-cancha text-white'
                     : isCurrent
-                      ? 'border-indigo-600 bg-white text-indigo-600'
-                      : 'border-gray-300 bg-white text-gray-400'
+                      ? 'h-10 w-10 border-3 border-cancha bg-superficie text-base text-cancha'
+                      : 'h-8 w-8 border-2 border-tiza bg-superficie text-tiza'
                 }`}
               >
                 {isDone ? (
@@ -50,7 +51,7 @@ export function Stepper({ steps, current }: StepperProps) {
               {index < steps.length - 1 ? (
                 <span
                   aria-hidden="true"
-                  className={`mx-2 h-px flex-1 ${isDone ? 'bg-indigo-600' : 'bg-gray-300'}`}
+                  className={`mx-1.5 flex-1 ${isDone ? 'h-[3px] bg-cancha' : 'border-t-[3px] border-dashed border-borde'}`}
                 />
               ) : null}
             </li>

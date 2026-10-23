@@ -44,7 +44,7 @@ export function EditTeamModal({ accessToken, team, onClose, onSaved }: EditTeamM
         onSubmit={handleSubmit}
         submitLabel="Guardar cambios"
         submittingLabel="Guardando…"
-        fallbackError="No pudimos guardar los cambios. Reintentá en unos minutos."
+        fallbackError="No pudimos guardar los cambios. Intenta de nuevo en unos minutos."
         onCancel={onClose}
       />
     </Modal>

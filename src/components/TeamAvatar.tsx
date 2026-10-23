@@ -16,7 +16,7 @@ export function TeamAvatar({ name, sport, logoUrl, className = '' }: TeamAvatarP
       <img
         src={logoUrl}
         alt={`Logo de ${name}`}
-        className={`h-12 w-12 rounded-full border border-gray-200 bg-white object-cover ${className}`}
+        className={`h-12 w-12 shrink-0 rounded-full border-2 border-borde bg-superficie object-cover ${className}`}
       />
     )
   }
@@ -25,7 +25,7 @@ export function TeamAvatar({ name, sport, logoUrl, className = '' }: TeamAvatarP
   return (
     <span
       aria-hidden="true"
-      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-white ${SPORT_AVATAR_CLASSES[sport]} ${className}`}
+      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-extrabold text-white ${SPORT_AVATAR_CLASSES[sport]} ${className}`}
     >
       {initial}
     </span>

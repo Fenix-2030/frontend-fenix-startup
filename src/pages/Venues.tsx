@@ -4,6 +4,12 @@ import { Link } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
 import { SportChips } from '../components/SportChips'
 import { VenueImage } from '../components/VenueImage'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Label, Select } from '../components/ui/Field'
+import { CARD_CLASS, INPUT_CLASS, buttonClass } from '../components/ui/styles'
 import { ROUTES, venueDetailPath } from '../constants/routes'
 import { SPORT_LABELS, SPORT_TOKENS } from '../constants/sports'
 import type { SportToken } from '../constants/sports'
@@ -141,43 +147,42 @@ export function Venues() {
   const hasMore = nextOffset < total
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl bg-gray-50 px-4 py-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">Canchas</h1>
-        <Link
-          to={ROUTES.venuesNew}
-          className="h-11 rounded-md bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"
-        >
+    <Page
+      header={
+        <CourtHeader
+          back={{ to: ROUTES.home, label: 'Inicio' }}
+          title="Canchas"
+          subtitle="Encuentra dónde jugar o publica la cancha que administras."
+        />
+      }
+    >
+      <div className="mb-4 flex justify-end">
+        <Link to={ROUTES.venuesNew} className={buttonClass('primary')}>
           Registrar cancha
         </Link>
       </div>
 
       <form
         onSubmit={handleFilterSubmit}
-        className="mb-4 grid grid-cols-1 gap-2 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"
+        className={`mb-5 grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end ${CARD_CLASS}`}
       >
-        <div>
-          <label htmlFor="city-filter" className="block text-sm font-medium text-gray-700">
-            Ciudad
-          </label>
+        <div className="space-y-1.5">
+          <Label htmlFor="city-filter">Ciudad</Label>
           <input
             id="city-filter"
             type="text"
             value={draftCity}
             onChange={(event) => setDraftCity(event.target.value)}
-            className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600"
-            placeholder="Ej.: Córdoba"
+            className={INPUT_CLASS}
+            placeholder="Ej.: Santiago"
           />
         </div>
-        <div>
-          <label htmlFor="sport-filter" className="block text-sm font-medium text-gray-700">
-            Deporte
-          </label>
-          <select
+        <div className="space-y-1.5">
+          <Label htmlFor="sport-filter">Deporte</Label>
+          <Select
             id="sport-filter"
             value={draftSport}
             onChange={(event) => setDraftSport(event.target.value as '' | SportToken)}
-            className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600"
           >
             <option value="">Todos los deportes</option>
             {SPORT_TOKENS.map((sport) => (
@@ -185,65 +190,39 @@ export function Venues() {
                 {SPORT_LABELS[sport]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
-        <button
-          type="submit"
-          className="h-11 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-        >
-          Buscar
-        </button>
-        <button
-          type="button"
-          onClick={clearFilters}
-          disabled={!hasFilters && draftCity === '' && draftSport === ''}
-          className="h-11 rounded-md border border-gray-300 bg-white px-4 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-        >
-          Limpiar filtros
-        </button>
+        <div className="grid grid-cols-2 gap-3 sm:contents">
+          <Button type="submit">Buscar</Button>
+          <Button
+            variant="quiet"
+            onClick={clearFilters}
+            disabled={!hasFilters && draftCity === '' && draftSport === ''}
+          >
+            Limpiar filtros
+          </Button>
+        </div>
       </form>
 
       {loadError ? (
-        <div
-          role="alert"
-          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-        >
+        <Banner className="mb-4" onRetry={reload}>
           {loadError}
-          <button
-            type="button"
-            onClick={reload}
-            className="h-11 rounded-md border border-red-300 bg-white px-3 font-medium text-red-600 hover:bg-red-100"
-          >
-            Reintentar
-          </button>
-        </div>
+        </Banner>
       ) : null}
 
-      {loading ? (
-        <Spinner label="Cargando canchas" />
-      ) : null}
+      {loading ? <Spinner label="Cargando canchas" /> : null}
 
       {!loading && loadError === null && venues.length === 0 ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-8 text-center shadow-sm">
-          <p className="text-base text-gray-700">No hay canchas que coincidan</p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Link
-              to={ROUTES.venuesNew}
-              className="h-11 rounded-md bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"
-            >
-              Registrar cancha
-            </Link>
-            {hasFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="h-11 rounded-md border border-gray-300 bg-white px-4 font-medium text-gray-700 hover:bg-gray-50"
-              >
-                Limpiar filtros
-              </button>
-            ) : null}
-          </div>
-        </div>
+        <EmptyState title="No hay canchas que coincidan">
+          <Link to={ROUTES.venuesNew} className={buttonClass('primary')}>
+            Registrar cancha
+          </Link>
+          {hasFilters ? (
+            <Button variant="quiet" onClick={clearFilters}>
+              Limpiar filtros
+            </Button>
+          ) : null}
+        </EmptyState>
       ) : null}
 
       {!loading && venues.length > 0 ? (
@@ -252,19 +231,15 @@ export function Venues() {
             <li key={venue.id}>
               <Link
                 to={venueDetailPath(venue.id)}
-                className="block h-full rounded-lg border border-gray-200 bg-white shadow-sm transition hover:shadow-md"
+                className={`block h-full overflow-hidden hover:shadow-[0_2px_0_var(--color-tiza)] ${CARD_CLASS}`}
               >
-                <VenueImage
-                  src={venue.photos[0]}
-                  alt={`Foto de ${venue.name}`}
-                  className="h-40 w-full rounded-t-lg"
-                />
+                <VenueImage src={venue.photos[0]} alt={`Foto de ${venue.name}`} className="h-40 w-full" />
                 <div className="space-y-2 p-4">
-                  <h2 className="text-lg font-semibold text-gray-900">{venue.name}</h2>
-                  <SportChips sports={venue.sports} />
-                  <p className="text-sm text-gray-500">
+                  <h2 className="text-t3 titulo">{venue.name}</h2>
+                  <p className="text-sm text-tiza">
                     {venue.comuna ? `${venue.comuna.nombre} · ${venue.city}` : venue.city}
                   </p>
+                  <SportChips sports={venue.sports} />
                 </div>
               </Link>
             </li>
@@ -274,16 +249,11 @@ export function Venues() {
 
       {!loading && venues.length > 0 && hasMore ? (
         <div className="mt-6 flex justify-center">
-          <button
-            type="button"
-            onClick={() => void handleLoadMore()}
-            disabled={loadingMore}
-            className="h-11 rounded-md border border-gray-300 bg-white px-6 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-          >
+          <Button variant="secondary" onClick={() => void handleLoadMore()} disabled={loadingMore}>
             {loadingMore ? 'Cargando…' : 'Cargar más'}
-          </button>
+          </Button>
         </div>
       ) : null}
-    </main>
+    </Page>
   )
 }

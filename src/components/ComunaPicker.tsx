@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { useComunas } from '../hooks/useComunas'
 import { COMUNAS_MAX, normalizeComunaText } from '../services/comunas'
 import type { Comuna } from '../services/comunas'
+import { FIELD_ERROR_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, buttonClass } from './ui/styles'
 
 export interface ComunaPickerProps {
   /** id del input (combobox): los forms enfocan `#id` ante un error de validación. */
@@ -24,8 +25,6 @@ export interface ComunaPickerProps {
 export const MAX_COMUNAS_MESSAGE = `Máximo ${COMUNAS_MAX} comunas`
 export const COMUNAS_LOAD_ERROR = 'No pudimos cargar las comunas'
 
-const INPUT_CLASS =
-  'h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600 disabled:bg-gray-100'
 
 /**
  * Selector de comunas (SCRUM-48): combobox accesible (WAI-ARIA combobox +
@@ -220,13 +219,13 @@ export function ComunaPicker({
     .join(' ')
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="block text-sm font-medium text-gray-700">
+        <label htmlFor={id} className={LABEL_CLASS}>
           {label}
         </label>
         {single ? null : (
-          <span id={counterId} className="shrink-0 text-sm text-gray-500">
+          <span id={counterId} className="shrink-0 text-sm font-semibold text-tiza">
             <span aria-hidden="true">
               {value.length}/{max}
             </span>
@@ -241,7 +240,7 @@ export function ComunaPicker({
         <ul aria-label={single ? 'Comuna elegida' : 'Comunas elegidas'} className="flex flex-wrap gap-1.5">
           {value.map((comunaId) => (
             <li key={comunaId}>
-              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 py-0.5 pr-1 pl-2.5 text-sm font-medium text-indigo-700">
+              <span className="inline-flex max-w-full items-center rounded-full bg-losa pl-3 text-sm font-semibold text-asfalto">
                 <span className="break-words">{nameOf(comunaId)}</span>
                 <button
                   type="button"
@@ -251,9 +250,11 @@ export function ComunaPicker({
                     remove(comunaId)
                     inputRef.current?.focus()
                   }}
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-indigo-700 hover:bg-indigo-100 focus:outline-2 focus:outline-indigo-600 disabled:opacity-60"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-tiza hover:text-cono-texto disabled:opacity-60"
                 >
-                  <span aria-hidden="true">✕</span>
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.25" className="h-4 w-4">
+                    <path d="m6 6 8 8M14 6l-8 8" />
+                  </svg>
                 </button>
               </span>
             </li>
@@ -280,8 +281,8 @@ export function ComunaPicker({
           state.status === 'loading'
             ? 'Cargando comunas…'
             : single
-              ? 'Buscá la comuna'
-              : 'Buscá tu comuna'
+              ? 'Busca la comuna'
+              : 'Busca tu comuna'
         }
         onChange={(event) => {
           const nextQuery = event.target.value
@@ -308,7 +309,7 @@ export function ComunaPicker({
         // mousedown (opción, padding o scrollbar) no debe robar el foco del input:
         // si no, el blur cierra la lista antes del click.
         onMouseDown={(event) => event.preventDefault()}
-        className="max-h-60 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-sm"
+        className="max-h-60 overflow-y-auto rounded-cancha border border-tiza bg-superficie py-1 shadow-pintada"
       >
         {listOpen
           ? filtered.map((comuna, index) => {
@@ -329,14 +330,14 @@ export function ComunaPicker({
                     }
                   }}
                   className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-base ${
-                    active ? 'bg-indigo-50' : ''
-                  } ${optionDisabled ? 'cursor-not-allowed text-gray-400' : 'text-gray-900'} ${
-                    selected ? 'font-semibold text-indigo-700' : ''
+                    active ? 'bg-losa' : ''
+                  } ${optionDisabled ? 'cursor-not-allowed text-tiza' : 'text-asfalto'} ${
+                    selected ? 'font-bold text-cancha' : ''
                   }`}
                 >
                   <span>{comuna.nombre}</span>
                   {selected ? (
-                    <span aria-hidden="true" className="text-indigo-600">
+                    <span aria-hidden="true" className="font-extrabold text-cancha">
                       ✓
                     </span>
                   ) : null}
@@ -347,11 +348,11 @@ export function ComunaPicker({
       </ul>
 
       {open && ready && filtered.length === 0 ? (
-        <p className="text-sm text-gray-500">No encontramos comunas con ese nombre</p>
+        <p className={HINT_CLASS}>No encontramos comunas con ese nombre</p>
       ) : null}
 
       {state.status === 'loading' ? (
-        <p role="status" className="text-sm text-gray-500">
+        <p role="status" className={HINT_CLASS}>
           Cargando comunas…
         </p>
       ) : null}
@@ -359,7 +360,7 @@ export function ComunaPicker({
       {state.status === 'error' ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-cancha border-l-4 border-cono bg-superficie px-3 py-2 text-sm font-semibold text-cono-texto shadow-pintada"
         >
           <span>{COMUNAS_LOAD_ERROR}</span>
           <button
@@ -368,7 +369,7 @@ export function ComunaPicker({
             // aria-label explícito: el <label for={id}> no debe renombrar el botón.
             aria-label="Reintentar"
             onClick={retry}
-            className="rounded-md border border-red-300 bg-white px-3 py-1 font-medium text-red-700 hover:bg-red-100 focus:outline-2 focus:outline-indigo-600"
+            className={buttonClass('danger', { size: 'sm' })}
           >
             Reintentar
           </button>
@@ -376,12 +377,12 @@ export function ComunaPicker({
       ) : null}
 
       {error ? (
-        <p id={errorId} role="alert" className="text-sm text-red-600">
+        <p id={errorId} role="alert" className={FIELD_ERROR_CLASS}>
           {error}
         </p>
       ) : hint || atMax ? (
-        <p id={hintId} className="text-sm text-gray-500">
-          {atMax ? `Llegaste al máximo de ${max} comunas. Quitá una para elegir otra.` : hint}
+        <p id={hintId} className={HINT_CLASS}>
+          {atMax ? `Llegaste al máximo de ${max} comunas. Quita una para elegir otra.` : hint}
         </p>
       ) : null}
 

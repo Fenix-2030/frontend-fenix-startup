@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { venueDetailPath } from '../constants/routes'
+import { ROUTES, venueDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { useToast } from '../context/toast-context'
@@ -42,5 +42,5 @@ export function NewVenue() {
     }
   }
 
-  return <VenueForm mode="create" onSubmit={handleSubmit} />
+  return <VenueForm mode="create" back={{ to: ROUTES.venues, label: 'Canchas' }} onSubmit={handleSubmit} />
 }

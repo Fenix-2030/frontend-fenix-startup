@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { FieldError, Hint, Label } from './ui/Field'
+import { INPUT_CLASS, TEXTAREA_CLASS } from './ui/styles'
 
 export interface FormFieldProps {
   id: string
@@ -10,7 +12,7 @@ export interface FormFieldProps {
   autoComplete?: string
   placeholder?: string
   maxLength?: number
-  /** Mensaje de error por campo: se muestra bajo el input en red-600. */
+  /** Mensaje de error por campo: se muestra bajo el input (cono, role=alert). */
   error?: string
   /** Hint visible solo cuando no hay error. */
   hint?: string
@@ -19,8 +21,6 @@ export interface FormFieldProps {
   multiline?: boolean
 }
 
-const BASE_CLASS =
-  'w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600 disabled:bg-gray-100'
 
 export function FormField({
   id,
@@ -42,10 +42,8 @@ export function FormField({
   const describedBy = error ? errorId : hint ? hintId : undefined
 
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
-      </label>
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
       {multiline ? (
         <textarea
           id={id}
@@ -57,7 +55,7 @@ export function FormField({
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`min-h-24 py-2 ${BASE_CLASS}`}
+          className={TEXTAREA_CLASS}
         />
       ) : (
         <input
@@ -72,19 +70,11 @@ export function FormField({
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`h-11 ${BASE_CLASS}`}
+          className={INPUT_CLASS}
         />
       )}
-      {hint && !error ? (
-        <p id={hintId} className="text-sm text-gray-500">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={errorId} role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      ) : null}
+      {hint && !error ? <Hint id={hintId}>{hint}</Hint> : null}
+      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
     </div>
   )
 }

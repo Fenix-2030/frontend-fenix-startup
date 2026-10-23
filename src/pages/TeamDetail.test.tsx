@@ -44,7 +44,7 @@ vi.mock('../services/teams', () => ({
   removeMember: vi.fn(),
 }))
 
-const SELF_TOOLTIP = 'No podés cambiarte ni quitarte a vos mismo'
+const SELF_TOOLTIP = 'No puedes cambiarte ni quitarte a ti mismo'
 
 function renderDetail(as: 'capitan' | 'jugador' = 'capitan', detail?: TeamDetailType) {
   const token = makeAccessToken(as === 'capitan' ? CAPTAIN_ID : PLAYER_ID)
@@ -82,7 +82,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(await screen.findByRole('status', { name: 'Cargando equipo' })).toBeInTheDocument()
   })
 
-  it('AC-F9: 404 (no miembro) muestra "No tenés acceso a este equipo" sin crash', async () => {
+  it('AC-F9: 404 (no miembro) muestra "No tienes acceso a este equipo" sin crash', async () => {
     vi.mocked(refresh).mockResolvedValue({ accessToken: makeAccessToken() })
     vi.mocked(getTeam).mockRejectedValue(new ApiError('Equipo no encontrado', 404))
     const router = createMemoryRouter(routes, { initialEntries: ['/teams/team-1'] })
@@ -92,7 +92,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
       </AuthProvider>,
     )
 
-    expect(await screen.findByText('No tenés acceso a este equipo')).toBeInTheDocument()
+    expect(await screen.findByText('No tienes acceso a este equipo')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
   })
 
@@ -166,7 +166,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     renderDetail('capitan', makeTeamDetail({ members: [captainMember] }))
 
     expect(
-      await screen.findByText('Todavía no hay otros miembros. Agregá jugadores para armar tu equipo.'),
+      await screen.findByText('Todavía no hay otros miembros. Agrega jugadores para armar tu equipo.'),
     ).toBeInTheDocument()
   })
 

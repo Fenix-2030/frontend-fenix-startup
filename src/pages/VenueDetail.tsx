@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { Spinner } from '../components/Spinner'
 import { SportChips } from '../components/SportChips'
 import { VenueImage } from '../components/VenueImage'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
 import { ROUTES, venueEditPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
@@ -98,44 +103,40 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
     }
   }
 
+  const header = (title?: string, extra?: ReactNode) => (
+    <CourtHeader width="medium" back={{ to: ROUTES.venues, label: 'Canchas' }} title={title}>
+      {extra}
+    </CourtHeader>
+  )
+
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+      <Page width="medium" header={header()}>
         <Spinner label="Cargando cancha" />
-      </main>
+      </Page>
     )
   }
 
   if (notFound || (loadError === null && venue === null)) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-        <p role="alert" className="text-center text-base text-gray-700">
-          No encontramos esta cancha
-        </p>
-        <Link
-          to={ROUTES.venues}
-          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          Volver a canchas
-        </Link>
-      </main>
+      <Page width="medium" header={header()}>
+        <div className={`flex flex-col items-center gap-5 p-6 text-center ${CARD_CLASS}`}>
+          <p role="alert" className="text-t3 titulo">
+            No encontramos esta cancha
+          </p>
+          <Link to={ROUTES.venues} className={buttonClass('primary')}>
+            Volver a canchas
+          </Link>
+        </div>
+      </Page>
     )
   }
 
   if (loadError !== null || venue === null) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-        <p role="alert" className="text-center text-base text-red-600">
-          {loadError}
-        </p>
-        <button
-          type="button"
-          onClick={retry}
-          className="h-11 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-        >
-          Reintentar
-        </button>
-      </main>
+      <Page width="medium" header={header()}>
+        <Banner onRetry={retry}>{loadError}</Banner>
+      </Page>
     )
   }
 
@@ -144,121 +145,103 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
   const isOwner = myUserId !== null && myUserId === venue.owner.id
   const hasPhotos = venue.photos.length > 0
   const currentPhoto = hasPhotos ? venue.photos[Math.min(selectedPhoto, venue.photos.length - 1)] : undefined
+  const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3'
 
   return (
-    <main className="flex min-h-screen justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-2xl space-y-4">
-        <Link to={ROUTES.venues} className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
-          ← Volver a canchas
-        </Link>
-
+    <Page
+      width="medium"
+      header={header(
+        venue.name,
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <SportChips sports={venue.sports} />
+          {venue.archived ? <span className={chipClass('tiza')}>Archivada</span> : null}
+        </div>,
+      )}
+    >
+      <div className="space-y-4">
         {hasPhotos ? (
           <div className="space-y-2">
             <VenueImage
               src={currentPhoto}
               alt={`Foto de ${venue.name}`}
-              className="h-64 w-full rounded-lg border border-gray-200"
+              className="h-56 w-full rounded-cancha shadow-pintada sm:h-72"
             />
             {venue.photos.length > 1 ? (
-              <ul className="flex gap-2 overflow-x-auto pb-1">
-                {venue.photos.map((photo, index) => (
-                  <li key={photo} className="shrink-0">
-                    <button
-                      type="button"
-                      aria-label={`Ver foto ${index + 1}`}
-                      aria-pressed={index === Math.min(selectedPhoto, venue.photos.length - 1)}
-                      onClick={() => setSelectedPhoto(index)}
-                      className="block rounded-md border border-gray-200 focus:outline-2 focus:outline-indigo-600"
-                    >
-                      <VenueImage
-                        src={photo}
-                        alt=""
-                        className="h-16 w-24 rounded-md"
-                      />
-                    </button>
-                  </li>
-                ))}
+              <ul className="flex gap-2 overflow-x-auto p-1">
+                {venue.photos.map((photo, index) => {
+                  const selected = index === Math.min(selectedPhoto, venue.photos.length - 1)
+                  return (
+                    <li key={photo} className="shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Ver foto ${index + 1}`}
+                        aria-pressed={selected}
+                        onClick={() => setSelectedPhoto(index)}
+                        className={`block overflow-hidden rounded-cancha border-3 ${selected ? 'border-cancha' : 'border-transparent'}`}
+                      >
+                        <VenueImage src={photo} alt="" className="h-16 w-24" />
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             ) : null}
           </div>
         ) : (
-          <VenueImage
-            src={undefined}
-            alt={`Sin foto de ${venue.name}`}
-            className="h-40 w-full rounded-lg border border-gray-200"
-          />
+          <VenueImage src={undefined} alt={`Sin foto de ${venue.name}`} className="h-40 w-full rounded-cancha sm:h-48" />
         )}
 
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-900">{venue.name}</h1>
-            {venue.archived ? (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-                Archivada
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-2">
-            <SportChips sports={venue.sports} />
-          </div>
-          <dl className="mt-4 space-y-1 text-sm text-gray-700">
+        <div className={`px-4 py-1 sm:px-6 ${CARD_CLASS}`}>
+          <dl className="divide-y-2 divide-losa text-base">
             {venue.comuna ? (
-              <div>
-                <dt className="font-medium text-gray-500">Comuna</dt>
-                <dd>{venue.comuna.nombre}</dd>
+              <div className={rowClass}>
+                <dt className="text-tiza">Comuna</dt>
+                <dd className="min-w-0 text-right font-bold break-words">{venue.comuna.nombre}</dd>
               </div>
             ) : null}
-            <div>
-              <dt className="font-medium text-gray-500">Ciudad</dt>
-              <dd>{venue.city}</dd>
+            <div className={rowClass}>
+              <dt className="text-tiza">Ciudad</dt>
+              <dd className="min-w-0 text-right font-bold break-words">{venue.city}</dd>
             </div>
-            <div>
-              <dt className="font-medium text-gray-500">Dirección</dt>
-              <dd>{venue.address}</dd>
+            <div className={rowClass}>
+              <dt className="text-tiza">Dirección</dt>
+              <dd className="min-w-0 text-right font-bold break-words">{venue.address}</dd>
             </div>
             {venue.lat !== null && venue.lng !== null ? (
-              <div>
-                <dt className="font-medium text-gray-500">Coordenadas</dt>
-                <dd>
+              <div className={rowClass}>
+                <dt className="text-tiza">Coordenadas</dt>
+                <dd className="min-w-0 text-right font-bold break-words">
                   {venue.lat}, {venue.lng}
                 </dd>
               </div>
             ) : null}
           </dl>
-          <p className="mt-4 text-sm text-gray-500">Publicada por {venue.owner.nombre}</p>
-
-          {isOwner ? (
-            <div className="mt-4 space-y-3 border-t border-gray-200 pt-4">
-              {!venue.archived ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to={venueEditPath(venue.id)}
-                    className="rounded-md border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
-                  >
-                    Editar
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setArchiveOpen(true)
-                      setArchiveError(null)
-                    }}
-                    disabled={archiving}
-                    className="rounded-md border border-red-600 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
-                  >
-                    Archivar
-                  </button>
-                </div>
-              ) : null}
-
-              {archiveError ? (
-                <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-                  {archiveError}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          <p className="border-t-2 border-losa py-3 text-sm text-tiza">Publicada por {venue.owner.nombre}</p>
         </div>
+
+        {isOwner ? (
+          <div className="space-y-3">
+            {!venue.archived ? (
+              <div className="grid grid-cols-2 gap-2 sm:flex">
+                <Link to={venueEditPath(venue.id)} className={buttonClass('secondary')}>
+                  Editar
+                </Link>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setArchiveOpen(true)
+                    setArchiveError(null)
+                  }}
+                  disabled={archiving}
+                >
+                  Archivar
+                </Button>
+              </div>
+            ) : null}
+
+            {archiveError ? <Banner>{archiveError}</Banner> : null}
+          </div>
+        ) : null}
       </div>
       {archiveOpen ? (
         <ConfirmModal
@@ -271,6 +254,6 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
           onCancel={() => setArchiveOpen(false)}
         />
       ) : null}
-    </main>
+    </Page>
   )
 }

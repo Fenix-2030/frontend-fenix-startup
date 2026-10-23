@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { MemberActions } from './MemberActions'
 
-const SELF_TOOLTIP = 'No podés cambiarte ni quitarte a vos mismo'
+const SELF_TOOLTIP = 'No puedes cambiarte ni quitarte a ti mismo'
 
 function renderActions(isSelf = false, onPromote = () => undefined, onRemove = () => undefined) {
   return render(

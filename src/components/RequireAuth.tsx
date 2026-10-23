@@ -15,7 +15,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (status === 'loading') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+      <main className="flex min-h-screen items-center justify-center bg-losa p-4">
         <Spinner label="Cargando sesión" />
       </main>
     )

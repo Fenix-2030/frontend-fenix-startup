@@ -181,7 +181,7 @@ describe('apiGet', () => {
 
     expect(error).toMatchObject({ name: 'ApiError', kind: 'http', status: 502, message: httpErrorMessage(502) })
     expect((error as ApiError).message).toBe(
-      'El servidor no respondió correctamente (código 502). Intentá de nuevo en unos minutos.',
+      'El servidor no respondió correctamente (código 502). Intenta de nuevo en unos minutos.',
     )
     expect((error as ApiError).isNetworkError).toBe(false)
   })
@@ -516,14 +516,14 @@ describe('apiDelete', () => {
         ok: false,
         status: 409,
         statusText: 'Conflict',
-        json: async () => ({ status: 'error', message: 'Transferí la capitanía o eliminá el equipo' }),
+        json: async () => ({ status: 'error', message: 'Transfiere la capitanía o elimina el equipo' }),
       }),
     )
 
     await expect(apiDelete('/api/teams/t-1/members/usr-1')).rejects.toMatchObject({
       name: 'ApiError',
       status: 409,
-      message: 'Transferí la capitanía o eliminá el equipo',
+      message: 'Transfiere la capitanía o elimina el equipo',
     })
   })
 })

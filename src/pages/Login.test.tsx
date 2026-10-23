@@ -48,8 +48,8 @@ describe('Login', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    expect(await screen.findByText('Ingresá tu email')).toBeInTheDocument()
-    expect(screen.getByText('Ingresá tu contraseña')).toBeInTheDocument()
+    expect(await screen.findByText('Ingresa tu email')).toBeInTheDocument()
+    expect(screen.getByText('Ingresa tu contraseña')).toBeInTheDocument()
     expect(login).not.toHaveBeenCalled()
   })
 
@@ -122,11 +122,11 @@ describe('Login', () => {
     expect(login).toHaveBeenCalledWith({ email: 'ana@example.com', password: 'password123' })
   })
 
-  it('el link "Registrate" lleva a /registro', async () => {
+  it('el link "Regístrate" lleva a /registro', async () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(screen.getByRole('link', { name: 'Registrate' }))
+    await user.click(screen.getByRole('link', { name: 'Regístrate' }))
 
     expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument()
   })

@@ -7,6 +7,11 @@ import { EditTeamModal } from '../components/EditTeamModal'
 import { MemberActions } from '../components/MemberActions'
 import { Spinner } from '../components/Spinner'
 import { TeamAvatar } from '../components/TeamAvatar'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
+import type { ChipTone } from '../components/ui/styles'
 import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
 import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
@@ -29,12 +34,12 @@ type ConfirmState =
   | { kind: 'archive' }
   | null
 
-const ACCESS_DENIED_MESSAGE = 'No tenés acceso a este equipo'
-const GENERIC_ERROR = 'No pudimos cargar el equipo. Reintentá en unos minutos.'
+const ACCESS_DENIED_MESSAGE = 'No tienes acceso a este equipo'
+const GENERIC_ERROR = 'No pudimos cargar el equipo. Intenta de nuevo en unos minutos.'
 
-const roleBadgeClasses: Record<Role, string> = {
-  capitan: 'bg-indigo-50 text-indigo-700',
-  jugador: 'bg-gray-100 text-gray-700',
+const roleChipTone: Record<Role, ChipTone> = {
+  capitan: 'asfalto',
+  jugador: 'neutral',
 }
 
 /** Pantalla 3: "Detalle de equipo" — miembros, roles y acciones del capitán. */
@@ -111,7 +116,7 @@ export function TeamDetail() {
         setConfirm(null)
         if (!logoutOn401(error)) {
           setActionError(
-            errorMessage(error, 'No pudimos completar la acción. Reintentá.'),
+            errorMessage(error, 'No pudimos completar la acción. Intenta de nuevo.'),
           )
         }
       })
@@ -176,7 +181,7 @@ export function TeamDetail() {
       return (
         <ConfirmModal
           title="Transferir capitanía"
-          message={`El capitán actual pasará a jugador. ¿Confirmás que ${confirm.member.user.name} sea el nuevo capitán?`}
+          message={`El capitán actual pasará a jugador. ¿Confirmas que ${confirm.member.user.name} sea el nuevo capitán?`}
           confirmLabel="Transferir"
           busy={actionBusy}
           onConfirm={() => handlePromote(confirm.member)}
@@ -199,156 +204,118 @@ export function TeamDetail() {
     )
   })()
 
+  const ready = state.status === 'ready' ? state.detail : null
+
   return (
-    <main className="min-h-screen bg-gray-50 p-4">
-      <div className="mx-auto max-w-3xl">
-        <Link to={ROUTES.teams} className="mb-4 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700">
-          ← Mis equipos
-        </Link>
+    <Page
+      width="medium"
+      header={
+        <CourtHeader
+          width="medium"
+          back={{ to: ROUTES.teams, label: 'Mis equipos' }}
+          title={ready ? ready.name : undefined}
+        >
+          {ready ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <TeamAvatar name={ready.name} sport={ready.sport} logoUrl={ready.logoUrl} />
+              <p className="text-base text-borde">
+                {SPORT_LABELS[ready.sport]} · {ready.members.length}{' '}
+                {ready.members.length === 1 ? 'miembro' : 'miembros'}
+              </p>
+              {myRole ? (
+                <span className={myRole === 'capitan' ? chipClass('linea') : chipClass('neutral')}>{ROLE_LABELS[myRole]}</span>
+              ) : null}
+              {isArchived ? <span className={chipClass('tiza')}>Equipo archivado</span> : null}
+            </div>
+          ) : null}
+        </CourtHeader>
+      }
+    >
+      {actionError ? <Banner className="mb-4">{actionError}</Banner> : null}
 
-        {actionError ? (
-          <div
-            role="alert"
-            className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
+      {state.status === 'loading' ? <Spinner label="Cargando equipo" /> : null}
+
+      {state.status === 'error' ? (
+        <section aria-label="Error al cargar el equipo" className={`p-6 text-center ${CARD_CLASS}`}>
+          <p className="text-t3 titulo text-cono-texto">{state.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setState({ status: 'loading' })
+              setReloadKey((key) => key + 1)
+            }}
+            className={`mt-5 ${buttonClass('danger')}`}
           >
-            {actionError}
-          </div>
-        ) : null}
+            Reintentar
+          </button>
+        </section>
+      ) : null}
 
-        {state.status === 'loading' ? <Spinner label="Cargando equipo" /> : null}
-
-        {state.status === 'error' ? (
-          <section
-            aria-label="Error al cargar el equipo"
-            className="rounded-lg border border-red-200 bg-red-50 p-6 text-center"
-          >
-            <p className="font-medium text-red-700">{state.message}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setState({ status: 'loading' })
-                setReloadKey((key) => key + 1)
-              }}
-              className="mt-4 h-11 rounded-md border border-red-300 bg-white px-4 font-semibold text-red-700 hover:bg-red-100"
-            >
-              Reintentar
-            </button>
-          </section>
-        ) : null}
-
-        {state.status === 'ready' ? (
-          <section aria-label={`Equipo ${state.detail.name}`}>
-            <header className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-              <div className="flex flex-wrap items-center gap-4">
-                <TeamAvatar
-                  name={state.detail.name}
-                  sport={state.detail.sport}
-                  logoUrl={state.detail.logoUrl}
-                />
-                <div className="min-w-0 flex-1">
-                  <h1 className="truncate text-2xl font-bold text-gray-900">{state.detail.name}</h1>
-                  <p className="text-sm text-gray-500">
-                    {SPORT_LABELS[state.detail.sport]} · {state.detail.members.length}{' '}
-                    {state.detail.members.length === 1 ? 'miembro' : 'miembros'}
-                  </p>
-                  {myRole ? (
-                    <span
-                      className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${roleBadgeClasses[myRole]}`}
-                    >
-                      {ROLE_LABELS[myRole]}
-                    </span>
-                  ) : null}
-                  {isArchived ? (
-                    <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
-                      Equipo archivado
-                    </span>
-                  ) : null}
-                </div>
-                {isCaptain && !isArchived ? (
-                  <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                    <Link
-                      to={newMatchPath(state.detail.id)}
-                      className="inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-                    >
-                      Proponer partido
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setAddOpen(true)}
-                      className="h-11 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-                    >
-                      Agregar jugador
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditOpen(true)}
-                      className="h-11 rounded-md border border-gray-300 bg-white px-4 font-semibold text-gray-700 hover:bg-gray-50"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirm({ kind: 'archive' })}
-                      className="h-11 rounded-md border border-red-200 bg-white px-4 font-semibold text-red-600 hover:bg-red-50"
-                    >
-                      Eliminar equipo
-                    </button>
-                  </div>
-                ) : null}
+      {state.status === 'ready' ? (
+        <section aria-label={`Equipo ${state.detail.name}`} className="space-y-4">
+          {isCaptain && !isArchived ? (
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+              <Link to={newMatchPath(state.detail.id)} className={buttonClass('primary')}>
+                Proponer partido
+              </Link>
+              <Button variant="secondary" onClick={() => setAddOpen(true)}>
+                Agregar jugador
+              </Button>
+              <div className="grid grid-cols-2 gap-2 sm:contents">
+                <Button variant="quiet" onClick={() => setEditOpen(true)}>
+                  Editar
+                </Button>
+                <Button variant="danger" onClick={() => setConfirm({ kind: 'archive' })}>
+                  Eliminar equipo
+                </Button>
               </div>
-              {(state.detail.comunas ?? []).length > 0 ? (
-                <div className="mt-4">
-                  <ComunaChips comunas={state.detail.comunas} />
-                </div>
-              ) : null}
-            </header>
+            </div>
+          ) : null}
 
-            <section aria-label="Miembros" className="mt-4 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-              <h2
-                ref={membersHeadingRef}
-                tabIndex={-1}
-                className="mb-4 text-lg font-bold text-gray-900 focus:outline-2 focus:outline-indigo-600"
-              >
-                Miembros
-              </h2>
-              {state.detail.members.length <= 1 && isCaptain ? (
-                <p className="mb-4 text-sm text-gray-500">
-                  Todavía no hay otros miembros. Agregá jugadores para armar tu equipo.
-                </p>
-              ) : null}
-              <ul className="divide-y divide-gray-100">
-                {state.detail.members.map((member) => {
-                  const isSelf = myUserId !== null && member.user.id === myUserId
-                  return (
-                    <li key={member.userId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-gray-900">{member.user.name}</p>
-                        <p className="truncate text-sm text-gray-500">{member.user.email}</p>
-                        <p className="text-xs text-gray-400">Se unió el {formatDate(member.joinedAt)}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${roleBadgeClasses[member.role]}`}
-                        >
-                          {ROLE_LABELS[member.role]}
-                        </span>
-                        {isCaptain && !isArchived ? (
-                          <MemberActions
-                            memberName={member.user.name}
-                            isSelf={isSelf}
-                            onPromote={() => setConfirm({ kind: 'promote', member })}
-                            onRemove={() => setConfirm({ kind: 'remove', member })}
-                          />
-                        ) : null}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
+          {(state.detail.comunas ?? []).length > 0 ? (
+            <div className={`p-4 ${CARD_CLASS}`}>
+              <p className="mb-2 text-sm font-semibold text-tiza">Juega en</p>
+              <ComunaChips comunas={state.detail.comunas} />
+            </div>
+          ) : null}
+
+          <section aria-label="Miembros" className={`p-4 sm:p-6 ${CARD_CLASS}`}>
+            <h2 ref={membersHeadingRef} tabIndex={-1} className="mb-2 text-t3 titulo">
+              Miembros
+            </h2>
+            {state.detail.members.length <= 1 && isCaptain ? (
+              <p className="mb-2 text-base text-tiza">
+                Todavía no hay otros miembros. Agrega jugadores para armar tu equipo.
+              </p>
+            ) : null}
+            <ul className="divide-y-2 divide-losa">
+              {state.detail.members.map((member) => {
+                const isSelf = myUserId !== null && member.user.id === myUserId
+                return (
+                  <li key={member.userId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base font-bold">{member.user.name}</p>
+                      <p className="truncate text-sm text-tiza">{member.user.email}</p>
+                      <p className="text-sm text-tiza">Se unió el {formatDate(member.joinedAt)}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={chipClass(roleChipTone[member.role])}>{ROLE_LABELS[member.role]}</span>
+                      {isCaptain && !isArchived ? (
+                        <MemberActions
+                          memberName={member.user.name}
+                          isSelf={isSelf}
+                          onPromote={() => setConfirm({ kind: 'promote', member })}
+                          onRemove={() => setConfirm({ kind: 'remove', member })}
+                        />
+                      ) : null}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           </section>
-        ) : null}
-      </div>
+        </section>
+      ) : null}
 
       {addOpen ? (
         <AddMemberModal
@@ -367,6 +334,6 @@ export function TeamDetail() {
         />
       ) : null}
       {confirmModal}
-    </main>
+    </Page>
   )
 }

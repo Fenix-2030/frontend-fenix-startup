@@ -5,6 +5,11 @@ import { FormField } from '../components/FormField'
 import { SportChips } from '../components/SportChips'
 import { Stepper } from '../components/Stepper'
 import { VenueImage } from '../components/VenueImage'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { FieldError, Hint } from '../components/ui/Field'
+import { CARD_CLASS, LABEL_CLASS, buttonClass } from '../components/ui/styles'
 import { SPORT_LABELS, SPORT_TOKENS, VENUE_NAME_MAX_LENGTH, VENUE_PHOTOS_MAX } from '../constants/sports'
 import type { SportToken } from '../constants/sports'
 import { ApiError } from '../services/api'
@@ -25,9 +30,9 @@ import {
   validateVenueSports,
 } from '../utils/venueValidation'
 
-export const LEGACY_COMUNA_HINT = 'Agregá la comuna para que tu cancha aparezca en las sugerencias'
+export const LEGACY_COMUNA_HINT = 'Agrega la comuna para que tu cancha aparezca en las sugerencias'
 
-const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Reintentá en unos minutos.'
+const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Intenta de nuevo en unos minutos.'
 
 export interface VenueFormValues {
   name: string
@@ -48,12 +53,14 @@ const PHOTOS_STEP = 2
 export interface VenueFormProps {
   mode: 'create' | 'edit'
   initialValues?: Partial<VenueFormValues>
-  /** La página ejecuta la mutación; los ApiError (400 con errors[]) se mapean acá. */
+  /** La página ejecuta la mutación; los ApiError (400 con errors[]) se mapean aquí. */
   onSubmit: (values: VenueFormValues) => Promise<void>
   /** Aviso informativo que además deshabilita el guardado (p. ej. cancha archivada). */
   blockedNotice?: string | null
   /** Comuna actual de la cancha (edición): nombre visible antes de que cargue el catálogo. */
   initialComuna?: Comuna | null
+  /** Link de vuelta de la cabecera (listado al crear, detalle al editar). */
+  back?: { to: string; label: string }
 }
 
 const EMPTY_VALUES: VenueFormValues = {
@@ -88,7 +95,7 @@ function focusErrorForStep(errors: Record<string, string>): string | null {
   return null
 }
 
-export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initialComuna }: VenueFormProps) {
+export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initialComuna, back }: VenueFormProps) {
   const [values, setValues] = useState<VenueFormValues>(() => valuesOf(initialValues ?? {}))
   // Catálogo (caché de módulo compartida con el selector) para el nombre de la comuna en el resumen.
   const { state: comunasState } = useComunas()
@@ -311,34 +318,27 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
     [...catalog, ...knownComunas].find((comuna) => comuna.id === values.comunaId)?.nombre ?? values.comunaId
 
   return (
-    <main className="flex min-h-screen items-start justify-center bg-gray-50 p-4 sm:items-center">
-      <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-1 text-2xl font-bold text-gray-900">
-          {isCreate ? 'Registrar cancha' : 'Editar cancha'}
-        </h1>
-        <p className="mb-4 text-sm text-gray-500">
+    <Page
+      width="form"
+      overlap
+      header={
+        <CourtHeader width="form" overlap back={back} title={isCreate ? 'Registrar cancha' : 'Editar cancha'} />
+      }
+    >
+      <div className={`p-5 sm:p-6 ${CARD_CLASS}`}>
+        <p className="mb-4 text-base font-bold text-asfalto">
           Paso {step + 1} de {VENUE_FORM_STEPS.length}: {VENUE_FORM_STEPS[step]}
         </p>
         <Stepper steps={VENUE_FORM_STEPS} current={step} />
 
         {blockedNotice ? (
-          <div
-            role="alert"
-            className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-          >
+          <Banner tone="warning" role="alert" className="mt-4">
             {blockedNotice}
-          </div>
+          </Banner>
         ) : null}
-        {generalError ? (
-          <div
-            role="alert"
-            className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-          >
-            {generalError}
-          </div>
-        ) : null}
+        {generalError ? <Banner className="mt-4">{generalError}</Banner> : null}
 
-        <form onSubmit={handleConfirm} noValidate className="mt-4 space-y-4">
+        <form onSubmit={handleConfirm} noValidate className="mt-5 space-y-4">
           {step === 0 ? (
             <div className="space-y-4">
               <FormField
@@ -353,8 +353,8 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                 disabled={submitting}
               />
               <fieldset>
-                <legend className="block text-sm font-medium text-gray-700">Deportes</legend>
-                <p className="text-sm text-gray-500">Elegí entre 1 y 3 deportes</p>
+                <legend className={LABEL_CLASS}>Deportes</legend>
+                <Hint>Elige entre 1 y 3 deportes</Hint>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {SPORT_TOKENS.map((sport) => {
                     const selected = values.sports.includes(sport)
@@ -367,22 +367,18 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                         aria-pressed={selected}
                         disabled={disabledByLimit || submitting}
                         onClick={() => toggleSport(sport)}
-                        className={`h-11 rounded-md border px-4 text-sm font-medium focus:outline-2 focus:outline-indigo-600 ${
+                        className={`min-h-11 rounded-full border-2 px-4 text-base font-bold ${
                           selected
-                            ? 'border-indigo-600 bg-indigo-600 text-white'
-                            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                        } ${disabledByLimit ? 'cursor-not-allowed opacity-50' : ''}`}
+                            ? 'border-asfalto bg-asfalto text-white'
+                            : 'border-tiza bg-superficie text-asfalto hover:border-asfalto'
+                        } ${disabledByLimit ? 'cursor-not-allowed opacity-60' : ''}`}
                       >
                         {SPORT_LABELS[sport]}
                       </button>
                     )
                   })}
                 </div>
-                {errs.sports ? (
-                  <p role="alert" className="mt-1 text-sm text-red-600">
-                    {errs.sports}
-                  </p>
-                ) : null}
+                {errs.sports ? <FieldError className="mt-1.5">{errs.sports}</FieldError> : null}
               </fieldset>
             </div>
           ) : null}
@@ -409,9 +405,9 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                 disabled={submitting}
               />
               {comunaOptional && values.comunaId === '' ? (
-                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                <Banner tone="warning" role={null}>
                   {LEGACY_COMUNA_HINT}
-                </p>
+                </Banner>
               ) : null}
               <FormField
                 id="address"
@@ -425,20 +421,20 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                 error={errs.address}
                 disabled={submitting}
               />
-              <div className="rounded-md border border-gray-200">
+              <div className="rounded-cancha border-2 border-borde">
                 <button
                   type="button"
                   aria-expanded={advancedOpen}
                   onClick={() => setAdvancedOpen((open) => !open)}
-                  className="flex h-11 w-full items-center justify-between rounded-md px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="flex min-h-11 w-full items-center justify-between rounded-cancha px-3 text-base font-semibold text-asfalto hover:bg-losa"
                 >
                   Avanzado (opcional)
-                  <span aria-hidden="true" className="text-gray-400">
+                  <span aria-hidden="true" className="text-t3 font-bold text-tiza">
                     {advancedOpen ? '−' : '+'}
                   </span>
                 </button>
                 {advancedOpen ? (
-                  <div className="space-y-4 border-t border-gray-200 p-3">
+                  <div className="space-y-4 border-t-2 border-borde p-3">
                     <FormField
                       id="lat"
                       name="lat"
@@ -459,21 +455,17 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                       error={errs.lng}
                       disabled={submitting}
                     />
-                    {errs.latLng ? (
-                      <p role="alert" className="text-sm text-red-600">
-                        {errs.latLng}
-                      </p>
-                    ) : null}
+                    {errs.latLng ? <FieldError>{errs.latLng}</FieldError> : null}
                   </div>
                 ) : null}
               </div>
-              <p className="text-sm text-gray-500">El autocompletado de ubicación llega pronto.</p>
+              <Hint>El autocompletado de ubicación llega pronto.</Hint>
             </div>
           ) : null}
 
           {step === PHOTOS_STEP ? (
             <div className="space-y-4">
-              <p className="text-sm text-gray-500">La subida directa de fotos llega pronto.</p>
+              <Hint>La subida directa de fotos llega pronto.</Hint>
               {values.photos.length > 0 ? (
                 <ul aria-label="Fotos agregadas" className="grid grid-cols-2 gap-3">
                   {values.photos.map((photo, index) => (
@@ -481,14 +473,14 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                       <VenueImage
                         src={photo}
                         alt={`Foto ${index + 1} de la cancha`}
-                        className="h-24 w-full rounded-md border border-gray-200"
+                        className="h-24 w-full rounded-cancha"
                       />
                       <button
                         type="button"
                         aria-label={`Quitar foto ${index + 1}`}
                         disabled={submitting}
                         onClick={() => removePhoto(index)}
-                        className="text-sm font-medium text-red-600 hover:text-red-700 disabled:opacity-60"
+                        className="inline-flex min-h-11 items-center px-1 text-base font-bold text-cono-texto underline decoration-2 underline-offset-4 disabled:opacity-60"
                       >
                         Quitar
                       </button>
@@ -496,7 +488,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                   ))}
                 </ul>
               ) : null}
-              <p className="text-sm text-gray-500">
+              <p className="text-sm font-semibold text-tiza">
                 {values.photos.length} de {VENUE_PHOTOS_MAX} fotos
               </p>
               {values.photos.length < VENUE_PHOTOS_MAX ? (
@@ -520,60 +512,56 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                       type="button"
                       onClick={addPhoto}
                       disabled={submitting}
-                      className="mt-6 h-11 shrink-0 rounded-md border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                      className={`mt-[1.6875rem] shrink-0 ${buttonClass('secondary')}`}
                     >
                       Agregar
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-gray-500">Llegaste al máximo de {VENUE_PHOTOS_MAX} fotos.</p>
+                <Hint>Llegaste al máximo de {VENUE_PHOTOS_MAX} fotos.</Hint>
               )}
-              {errs.photos ? (
-                <p role="alert" className="text-sm text-red-600">
-                  {errs.photos}
-                </p>
-              ) : null}
+              {errs.photos ? <FieldError>{errs.photos}</FieldError> : null}
             </div>
           ) : null}
 
           {isFinalStep ? (
-            <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
-              <h2 className="text-sm font-semibold text-gray-900">Resumen</h2>
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="font-medium text-gray-500">Nombre</dt>
-                  <dd className="text-gray-900">{values.name.trim()}</dd>
+            <div className="rounded-cancha border-2 border-borde p-4">
+              <h2 className="mb-2 text-t3 titulo">Resumen</h2>
+              <dl className="divide-y-2 divide-losa text-base">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Nombre</dt>
+                  <dd className="min-w-0 text-right font-bold break-words">{values.name.trim()}</dd>
                 </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Deportes</dt>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Deportes</dt>
                   <dd>
                     <SportChips sports={values.sports} />
                   </dd>
                 </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Ciudad</dt>
-                  <dd className="text-gray-900">{values.city.trim()}</dd>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Ciudad</dt>
+                  <dd className="min-w-0 text-right font-bold break-words">{values.city.trim()}</dd>
                 </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Comuna</dt>
-                  <dd className="text-gray-900">{summaryComuna || '—'}</dd>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Comuna</dt>
+                  <dd className="min-w-0 text-right font-bold break-words">{summaryComuna || '—'}</dd>
                 </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Dirección</dt>
-                  <dd className="text-gray-900">{values.address.trim()}</dd>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Dirección</dt>
+                  <dd className="min-w-0 text-right font-bold break-words">{values.address.trim()}</dd>
                 </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Coordenadas</dt>
-                  <dd className="text-gray-900">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Coordenadas</dt>
+                  <dd className="min-w-0 text-right font-bold break-words">
                     {summaryLatLng.lat !== undefined && summaryLatLng.lng !== undefined
                       ? `${summaryLatLng.lat}, ${summaryLatLng.lng}`
                       : '—'}
                   </dd>
                 </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Fotos</dt>
-                  <dd className="text-gray-900">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <dt className="text-tiza">Fotos</dt>
+                  <dd className="min-w-0 text-right font-bold break-words">
                     {values.photos.length > 0 ? `${values.photos.length} foto(s)` : '—'}
                   </dd>
                 </div>
@@ -581,16 +569,11 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
             </div>
           ) : null}
 
-          <div className="sticky bottom-0 -mx-6 flex items-center gap-3 border-t border-gray-200 bg-white px-6 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+          <div className="sticky bottom-0 -mx-5 flex items-center gap-3 border-t-2 border-losa bg-superficie px-5 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
             {step > 0 ? (
-              <button
-                type="button"
-                onClick={goBack}
-                disabled={submitting}
-                className="h-11 rounded-md border border-gray-300 px-4 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-              >
+              <Button variant="quiet" onClick={goBack} disabled={submitting}>
                 Atrás
-              </button>
+              </Button>
             ) : null}
             {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
                 dentro del mismo clic (en navegadores eso dispara el submit al pasar al paso 4). */}
@@ -600,7 +583,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                 type="button"
                 onClick={goNext}
                 disabled={nextDisabled}
-                className="h-11 flex-1 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className={`flex-1 ${buttonClass('primary')}`}
               >
                 Siguiente
               </button>
@@ -609,7 +592,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                 key="confirm"
                 type="submit"
                 disabled={submitting || hasBlock}
-                className="h-11 flex-1 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className={`flex-1 ${buttonClass('primary')}`}
               >
                 {submitting
                   ? isCreate
@@ -623,6 +606,6 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
           </div>
         </form>
       </div>
-    </main>
+    </Page>
   )
 }

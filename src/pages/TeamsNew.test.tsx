@@ -73,7 +73,7 @@ describe('TeamsNew (Crear equipo)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
 
-    expect(await screen.findByText('Ingresá el nombre del equipo')).toBeInTheDocument()
+    expect(await screen.findByText('Ingresa el nombre del equipo')).toBeInTheDocument()
     expect(createTeam).not.toHaveBeenCalled()
   })
 
@@ -189,7 +189,7 @@ describe('TeamsNew (Crear equipo)', () => {
     expect(getMe).toHaveBeenCalledWith(makeAccessToken(), expect.anything())
     expect(screen.getByRole('button', { name: 'Quitar Ñuñoa' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quitar Providencia' })).toBeInTheDocument()
-    expect(screen.getByText(/Si no elegís ninguna, usamos esas/)).toBeInTheDocument()
+    expect(screen.getByText(/Si no eliges ninguna, usamos esas/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Nombre del equipo'), 'Los Pumas')
     await user.click(screen.getByRole('button', { name: 'Crear equipo' }))

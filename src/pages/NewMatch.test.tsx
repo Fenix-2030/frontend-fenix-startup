@@ -108,7 +108,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
   it('sin equipos que capitanee: mensaje y enlace a crear equipo', async () => {
     vi.mocked(listTeams).mockResolvedValue([secondTeamSummary])
     renderNew()
-    expect(await screen.findByText('Necesitás ser capitán de un equipo para proponer partidos')).toBeInTheDocument()
+    expect(await screen.findByText('Necesitas ser capitán de un equipo para proponer partidos')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Crear equipo' })).toHaveAttribute('href', '/teams/new')
     expect(screen.queryByRole('button', { name: 'Siguiente' })).not.toBeInTheDocument()
   })
@@ -133,7 +133,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     const { user } = renderNew()
     await screen.findByRole('radio', { name: 'Tigres' })
     await next(user)
-    expect(screen.getByText('Elegí el equipo que propone el partido')).toBeInTheDocument()
+    expect(screen.getByText('Elige el equipo que propone el partido')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Paso 1 de 4/ })).toBeInTheDocument()
   })
 
@@ -142,20 +142,20 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ comunas: [{ id: 'macul', nombre: 'Macul' }] }))
     const { user } = renderNew()
 
-    expect(await screen.findByText('Completá las comunas de Los Pumas')).toBeInTheDocument()
+    expect(await screen.findByText('Completa las comunas de Los Pumas')).toBeInTheDocument()
     await next(user)
-    expect(screen.getAllByText('Guardá las comunas del equipo para continuar').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Guarda las comunas del equipo para continuar').length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: /Paso 1 de 4/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Guardar comunas del equipo' }))
-    expect(screen.getByText('Elegí entre 1 y 5 comunas', { selector: '[role="alert"]' })).toBeInTheDocument()
+    expect(screen.getByText('Elige entre 1 y 5 comunas', { selector: '[role="alert"]' })).toBeInTheDocument()
     expect(updateTeam).not.toHaveBeenCalled()
 
     await pickComuna(user, 'Comunas del equipo', 'mac', 'Macul')
     await user.click(screen.getByRole('button', { name: 'Guardar comunas del equipo' }))
     expect(await screen.findByText('Comunas guardadas')).toBeInTheDocument()
     expect(updateTeam).toHaveBeenCalledWith('at-1', 'team-1', { comunaIds: ['macul'] })
-    expect(screen.queryByText('Completá las comunas de Los Pumas')).not.toBeInTheDocument()
+    expect(screen.queryByText('Completa las comunas de Los Pumas')).not.toBeInTheDocument()
 
     await next(user)
     expect(await screen.findByRole('heading', { name: /Paso 2 de 4/ })).toBeInTheDocument()
@@ -176,7 +176,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     vi.mocked(listRivals).mockResolvedValue(rivalsPage([], 0, 0, false))
     const { user } = renderNew()
     await toRivalStep(user).catch(() => undefined)
-    expect(await screen.findByText('Completá las comunas de Los Pumas')).toBeInTheDocument()
+    expect(await screen.findByText('Completa las comunas de Los Pumas')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Paso 1 de 4/ })).toHaveFocus()
   })
 
@@ -189,13 +189,13 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     expect(screen.getByRole('list', { name: 'Comunas de Leones' })).toHaveTextContent('Ñuñoa')
 
     await next(user)
-    expect(screen.getByText('Elegí un equipo rival')).toBeInTheDocument()
+    expect(screen.getByText('Elige un equipo rival')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: 'Cóndores' }))
     await user.click(screen.getByRole('radio', { name: 'Leones' }))
     expect(screen.getByRole('radio', { name: 'Leones' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Cóndores' })).not.toBeChecked()
-    expect(screen.queryByText('Elegí un equipo rival')).not.toBeInTheDocument()
+    expect(screen.queryByText('Elige un equipo rival')).not.toBeInTheDocument()
   })
 
   it('buscador: 1 letra muestra la pista y no busca; ≥2 letras busca con debounce', async () => {
@@ -205,7 +205,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     vi.mocked(listRivals).mockClear()
 
     await user.type(screen.getByLabelText('Buscar equipo por nombre'), 'L')
-    expect(screen.getByText('Escribí al menos 2 letras')).toBeInTheDocument()
+    expect(screen.getByText('Escribe al menos 2 letras')).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(listRivals).not.toHaveBeenCalled()
 
@@ -253,9 +253,9 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     expect(within(maipu).queryByText('En tus comunas')).not.toBeInTheDocument()
 
     await next(user)
-    expect(screen.getByText('Elegí una cancha')).toBeInTheDocument()
-    expect(screen.getByText('Elegí la fecha y hora de inicio')).toBeInTheDocument()
-    expect(screen.getByText('Elegí la fecha y hora de fin')).toBeInTheDocument()
+    expect(screen.getByText('Elige una cancha')).toBeInTheDocument()
+    expect(screen.getByText('Elige la fecha y hora de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Elige la fecha y hora de fin')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: 'Cancha Ñuñoa' }))
     fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: '2020-01-01T10:00' } })
@@ -341,14 +341,14 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
   it('400 rivalTeamId → vuelve al paso 2 con el error', async () => {
     vi.mocked(createMatch).mockRejectedValue(
       new ApiError('Datos de partido inválidos', 400, [
-        { field: 'rivalTeamId', message: 'No podés proponer un partido a un equipo que capitaneás' },
+        { field: 'rivalTeamId', message: 'No puedes proponer un partido a un equipo que capitaneas' },
       ]),
     )
     const { user } = renderNew()
     await toConfirmStep(user)
     await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
     expect(await screen.findByRole('heading', { name: /Paso 2 de 4/ })).toHaveFocus()
-    expect(await screen.findByText('No podés proponer un partido a un equipo que capitaneás')).toBeInTheDocument()
+    expect(await screen.findByText('No puedes proponer un partido a un equipo que capitaneas')).toBeInTheDocument()
   })
 
   it('400 sport → banner general en el paso 4', async () => {
@@ -430,7 +430,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       await toRivalStep(user)
       await screen.findByRole('radio', { name: 'Leones' })
       await user.type(screen.getByLabelText('Buscar equipo por nombre'), 'x')
-      expect(screen.getByText('Escribí al menos 2 letras')).toBeInTheDocument()
+      expect(screen.getByText('Escribe al menos 2 letras')).toBeInTheDocument()
       expect(screen.queryByRole('radio')).not.toBeInTheDocument()
       expect(screen.queryByText(/No encontramos/)).not.toBeInTheDocument()
     })

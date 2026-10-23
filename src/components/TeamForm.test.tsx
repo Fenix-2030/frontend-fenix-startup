@@ -148,7 +148,7 @@ describe('TeamForm', () => {
       await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
       await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
-      expect(screen.getByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+      expect(screen.getByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
       expect(screen.getByRole('combobox', { name: 'Comunas del equipo' })).toHaveFocus()
       expect(onSubmit).not.toHaveBeenCalled()
     })

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { CARD_CLASS, buttonClass } from '../components/ui/styles'
 import { ROUTES, venueDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
@@ -62,25 +64,24 @@ export function EditVenue() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+      <Page width="form" header={<CourtHeader width="form" back={{ to: ROUTES.venues, label: 'Canchas' }} />}>
         <Spinner label="Cargando cancha" />
-      </main>
+      </Page>
     )
   }
 
   if (loadError !== null || venue === null) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-        <p role="alert" className="text-center text-base text-gray-700">
-          {loadError ?? 'No encontramos esta cancha'}
-        </p>
-        <Link
-          to={ROUTES.venues}
-          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          Volver a canchas
-        </Link>
-      </main>
+      <Page width="form" header={<CourtHeader width="form" back={{ to: ROUTES.venues, label: 'Canchas' }} />}>
+        <div className={`flex flex-col items-center gap-5 p-6 text-center ${CARD_CLASS}`}>
+          <p role="alert" className="text-t3 titulo">
+            {loadError ?? 'No encontramos esta cancha'}
+          </p>
+          <Link to={ROUTES.venues} className={buttonClass('primary')}>
+            Volver a canchas
+          </Link>
+        </div>
+      </Page>
     )
   }
 
@@ -88,17 +89,16 @@ export function EditVenue() {
   const myUserId = user?.id ?? decodeJwtSubject(accessToken ?? '')
   if (myUserId === null || myUserId !== venue.owner.id) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-        <p role="alert" className="text-center text-base text-gray-700">
-          Solo el dueño de la cancha puede editarla
-        </p>
-        <Link
-          to={venueDetailPath(venue.id)}
-          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          Volver al detalle
-        </Link>
-      </main>
+      <Page width="form" header={<CourtHeader width="form" back={{ to: ROUTES.venues, label: 'Canchas' }} />}>
+        <div className={`flex flex-col items-center gap-5 p-6 text-center ${CARD_CLASS}`}>
+          <p role="alert" className="text-t3 titulo">
+            Solo el dueño de la cancha puede editarla
+          </p>
+          <Link to={venueDetailPath(venue.id)} className={buttonClass('primary')}>
+            Volver al detalle
+          </Link>
+        </div>
+      </Page>
     )
   }
 
@@ -160,6 +160,7 @@ export function EditVenue() {
   return (
     <VenueForm
       mode="edit"
+      back={{ to: venueDetailPath(venue.id), label: venue.name }}
       blockedNotice={venue.archived ? 'La cancha está archivada y no se puede editar.' : null}
       initialValues={{
         name: venue.name,

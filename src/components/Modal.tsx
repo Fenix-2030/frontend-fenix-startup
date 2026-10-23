@@ -115,7 +115,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-asfalto/70 p-4"
       onClick={closeDisabled ? undefined : onClose}
     >
       <div
@@ -124,11 +124,11 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-sm focus:outline-none"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-cancha bg-superficie p-5 shadow-pintada focus:outline-none sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-bold text-gray-900">
+          <h2 id={titleId} className="pt-2 text-t3 titulo text-asfalto">
             {title}
           </h2>
           <button
@@ -137,9 +137,11 @@ export function Modal({
             onClick={onClose}
             disabled={closeDisabled}
             aria-label="Cerrar"
-            className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-2 focus:outline-indigo-600 disabled:opacity-60"
+            className="-mt-1 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-cancha text-tiza hover:bg-losa hover:text-asfalto disabled:opacity-60"
           >
-            <span aria-hidden="true">✕</span>
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+              <path d="m5 5 10 10M15 5 5 15" />
+            </svg>
           </button>
         </div>
         {children}

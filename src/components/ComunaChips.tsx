@@ -6,7 +6,7 @@ export function ComunaChips({ comunas, label = 'Comunas' }: { comunas: readonly 
     <ul aria-label={label} className="flex flex-wrap gap-1.5">
       {comunas.map((comuna) => (
         <li key={comuna.id}>
-          <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+          <span className="inline-flex rounded-full bg-losa px-2.5 py-0.5 text-sm font-semibold text-asfalto">
             {comuna.nombre}
           </span>
         </li>

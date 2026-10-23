@@ -85,17 +85,17 @@ describe('/partidos (lista y bandeja)', () => {
   it('vacío de Recibidos', async () => {
     mockLists(() => Promise.resolve(matchPage([])))
     renderAt('/partidos')
-    expect(await screen.findByText('No tenés partidos pendientes de respuesta')).toBeInTheDocument()
+    expect(await screen.findByText('No tienes partidos pendientes de respuesta')).toBeInTheDocument()
   })
 
   it('pestañas con ?tab=: Próximos (scope=all, filtro por chips) y Enviados (scope=sent)', async () => {
     const user = userEvent.setup()
     mockLists(() => Promise.resolve(matchPage([])))
     const { router } = renderAt('/partidos')
-    await screen.findByText('No tenés partidos pendientes de respuesta')
+    await screen.findByText('No tienes partidos pendientes de respuesta')
 
     await user.click(screen.getByRole('tab', { name: 'Próximos' }))
-    expect(await screen.findByText('Todavía no tenés partidos')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tienes partidos')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Proponer partido' })).toHaveLength(2)
     expect(router.state.location.search).toBe('?tab=proximos')
     expect(listCalls().at(-1)).toEqual({ scope: 'all', limit: 20, offset: 0 })
@@ -106,7 +106,7 @@ describe('/partidos (lista y bandeja)', () => {
     expect(listCalls().at(-1)).toEqual({ scope: 'all', status: 'cancelado', limit: 20, offset: 0 })
     expect(router.state.location.search).toBe('?tab=proximos&estado=cancelado')
     await user.click(screen.getByRole('button', { name: 'Ver todos' }))
-    expect(await screen.findByText('Todavía no tenés partidos')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tienes partidos')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Enviados' }))
     expect(await screen.findByText('Todavía no propusiste partidos')).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('/partidos (lista y bandeja)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Error interno del servidor')
     fail = false
     await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-    expect(await screen.findByText('Todavía no tenés partidos')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tienes partidos')).toBeInTheDocument()
   })
 
   it('401 cierra la sesión', async () => {
@@ -195,7 +195,7 @@ describe('/partidos (lista y bandeja)', () => {
     await act(async () => {
       resolveMore?.(matchPage([makeMatch({ id: 'm-late' })], 2, 1))
     })
-    expect(await screen.findByText('Todavía no tenés partidos')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tienes partidos')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Halcones/ })).not.toBeInTheDocument()
   })
 })

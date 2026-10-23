@@ -59,9 +59,9 @@ describe('Register', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    expect(await screen.findByText('Ingresá tu nombre')).toBeInTheDocument()
-    expect(screen.getByText('Ingresá tu email')).toBeInTheDocument()
-    expect(screen.getByText('Ingresá tu contraseña')).toBeInTheDocument()
+    expect(await screen.findByText('Ingresa tu nombre')).toBeInTheDocument()
+    expect(screen.getByText('Ingresa tu email')).toBeInTheDocument()
+    expect(screen.getByText('Ingresa tu contraseña')).toBeInTheDocument()
     expect(register).not.toHaveBeenCalled()
   })
 
@@ -164,11 +164,11 @@ describe('Register', () => {
     })
   })
 
-  it('el link "Iniciá sesión" lleva a /login', async () => {
+  it('el link "Inicia sesión" lleva a /login', async () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(screen.getByRole('link', { name: 'Iniciá sesión' }))
+    await user.click(screen.getByRole('link', { name: 'Inicia sesión' }))
 
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
@@ -196,7 +196,7 @@ describe('Register', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    expect(await screen.findByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+    expect(await screen.findByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
     const combobox = screen.getByRole('combobox', { name: 'Comunas donde juegas' })
     expect(combobox).toHaveAttribute('aria-invalid', 'true')
     expect(combobox).toHaveFocus()
@@ -204,7 +204,7 @@ describe('Register', () => {
 
     // Elegir una comuna limpia el error.
     await pickComuna(user, 'Comunas donde juegas', 'provi', 'Providencia')
-    expect(screen.queryByText('Elegí entre 1 y 5 comunas')).not.toBeInTheDocument()
+    expect(screen.queryByText('Elige entre 1 y 5 comunas')).not.toBeInTheDocument()
   })
 
   it('AC-D1: con varias comunas envía comunaIds en el orden elegido', async () => {
@@ -277,7 +277,7 @@ describe('Register', () => {
     await user.type(screen.getByLabelText('Contraseña'), 'password123')
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    expect(await screen.findByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+    expect(await screen.findByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
     await waitFor(() => expect(retry).toHaveFocus())
     expect(register).not.toHaveBeenCalled()
   })

@@ -11,8 +11,8 @@ import {
 
 describe('validateEmail', () => {
   it('rechaza email vacío', () => {
-    expect(validateEmail('')).toBe('Ingresá tu email')
-    expect(validateEmail('   ')).toBe('Ingresá tu email')
+    expect(validateEmail('')).toBe('Ingresa tu email')
+    expect(validateEmail('   ')).toBe('Ingresa tu email')
   })
 
   it('rechaza formato inválido', () => {
@@ -33,7 +33,7 @@ describe('validateEmail', () => {
 
 describe('validatePassword', () => {
   it('rechaza contraseña vacía', () => {
-    expect(validatePassword('')).toBe('Ingresá tu contraseña')
+    expect(validatePassword('')).toBe('Ingresa tu contraseña')
   })
 
   it('rechaza menos de 8 caracteres', () => {
@@ -52,8 +52,8 @@ describe('validatePassword', () => {
 
 describe('validateName', () => {
   it('rechaza nombre vacío o solo espacios', () => {
-    expect(validateName('')).toBe('Ingresá tu nombre')
-    expect(validateName('   ')).toBe('Ingresá tu nombre')
+    expect(validateName('')).toBe('Ingresa tu nombre')
+    expect(validateName('   ')).toBe('Ingresa tu nombre')
   })
 
   it('rechaza nombres de menos de 2 caracteres', () => {
@@ -89,8 +89,8 @@ describe('toFieldErrors', () => {
 
 describe('validateTeamName', () => {
   it('rechaza nombre vacío o solo espacios', () => {
-    expect(validateTeamName('')).toBe('Ingresá el nombre del equipo')
-    expect(validateTeamName('   ')).toBe('Ingresá el nombre del equipo')
+    expect(validateTeamName('')).toBe('Ingresa el nombre del equipo')
+    expect(validateTeamName('   ')).toBe('Ingresa el nombre del equipo')
   })
 
   it('rechaza más de 60 caracteres', () => {

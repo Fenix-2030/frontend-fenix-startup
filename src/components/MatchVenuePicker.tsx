@@ -9,6 +9,7 @@ import type { VenueSummary } from '../services/venues'
 import { errorMessage } from '../utils/errors'
 import { Spinner } from './Spinner'
 import { VenueImage } from './VenueImage'
+import { FIELD_ERROR_CLASS, RADIO_CARD_CLASS, RADIO_INPUT_CLASS, buttonClass, chipClass } from './ui/styles'
 
 /** 10 por página: la lista va debajo del horario y no debe esconder el botón Siguiente. */
 export const MATCH_VENUES_PAGE_SIZE = 10
@@ -162,14 +163,10 @@ export function MatchVenuePicker({
       {current?.error ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-cancha border-l-4 border-cono bg-superficie px-3 py-2.5 text-sm font-semibold text-cono-texto shadow-pintada"
         >
           {current.error}
-          <button
-            type="button"
-            onClick={() => setRetryKey((value) => value + 1)}
-            className="h-11 rounded-md border border-red-300 bg-white px-3 font-medium text-red-600 hover:bg-red-100"
-          >
+          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className={buttonClass('danger', { size: 'sm' })}>
             Reintentar
           </button>
         </div>
@@ -178,16 +175,16 @@ export function MatchVenuePicker({
       {current === null ? <Spinner label="Cargando canchas" /> : null}
 
       {current !== null && current.error === null && current.venues.length === 0 ? (
-        <div className="rounded-md border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-700">
+        <div className="rounded-cancha border-2 border-dashed border-borde bg-superficie p-4 text-center text-base text-asfalto">
           <p>No hay canchas de {sportLabel} registradas</p>
           {/* En otra pestaña: no se pierde el avance de la propuesta. */}
           <Link
             to={ROUTES.venuesNew}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-block font-medium text-indigo-600 hover:text-indigo-700"
+            className={`mt-2 ${buttonClass('link')}`}
           >
-            Registrar cancha <span className="text-sm font-normal text-gray-500">(se abre en otra pestaña)</span>
+            Registrar cancha <span className="text-sm font-normal text-tiza no-underline">(se abre en otra pestaña)</span>
           </Link>
         </div>
       ) : null}
@@ -202,7 +199,7 @@ export function MatchVenuePicker({
               return (
                 <li
                   key={venue.id}
-                  className="relative flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 hover:bg-gray-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600"
+                  className={`items-start ${RADIO_CARD_CLASS}`}
                 >
                   <input
                     id={inputId}
@@ -213,30 +210,30 @@ export function MatchVenuePicker({
                     onChange={() => onSelect(venue)}
                     disabled={disabled}
                     aria-describedby={detailId}
-                    className="relative z-10 mt-3 h-5 w-5 shrink-0 accent-indigo-600 focus:outline-none"
+                    className={`mt-3 ${RADIO_INPUT_CLASS}`}
                   />
                   <span aria-hidden="true" className="shrink-0">
-                    <VenueImage src={venue.photos[0]} alt="" className="h-12 w-12 rounded-md" />
+                    <VenueImage src={venue.photos[0]} alt="" className="h-12 w-12 rounded-cancha" />
                   </span>
                   <div className="min-w-0 flex-1 space-y-1">
                     {/* El ::after del label cubre toda la card: clic en cualquier parte elige la cancha. */}
                     <label
                       htmlFor={inputId}
-                      className="block cursor-pointer font-semibold break-words text-gray-900 after:absolute after:inset-0 after:content-['']"
+                      className="block cursor-pointer text-base font-bold break-words text-asfalto after:absolute after:inset-0 after:content-['']"
                     >
                       {venue.name}
                     </label>
                     <div id={detailId} className="space-y-1">
-                      {venue === pinned ? <p className="text-sm font-medium text-indigo-700">Elegida</p> : null}
+                      {venue === pinned ? <p className="text-sm font-semibold text-cancha">Elegida</p> : null}
                       {venue.inTeamComunas === true ? (
-                        <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                        <span className={chipClass('pasto')}>
                           En tus comunas
                         </span>
                       ) : null}
-                      <p className="text-sm break-words text-gray-500">
+                      <p className="text-sm break-words text-tiza">
                         {venue.comuna ? `${venue.comuna.nombre} · ${venue.city}` : venue.city}
                       </p>
-                      <p className="text-sm break-words text-gray-500">{venue.address}</p>
+                      <p className="text-sm break-words text-tiza">{venue.address}</p>
                     </div>
                   </div>
                 </li>
@@ -247,7 +244,7 @@ export function MatchVenuePicker({
       ) : null}
 
       {error ? (
-        <p id={errorId} role="alert" className="text-sm text-red-600">
+        <p id={errorId} role="alert" className={FIELD_ERROR_CLASS}>
           {error}
         </p>
       ) : null}
@@ -258,7 +255,7 @@ export function MatchVenuePicker({
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore || disabled}
-            className="h-11 rounded-md border border-gray-300 bg-white px-6 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+            className={buttonClass('secondary')}
           >
             {loadingMore ? 'Cargando…' : 'Cargar más'}
           </button>
