@@ -19,7 +19,8 @@ export interface MatchVenuePickerProps {
   teamId: string
   sport: SportToken
   sportLabel: string
-  selectedId: string | null
+  /** Cancha elegida: se muestra (y queda marcada) aunque la página cargada no la incluya. */
+  selected: VenueSummary | null
   onSelect: (venue: VenueSummary) => void
   error?: string
   disabled?: boolean
@@ -51,7 +52,7 @@ export function MatchVenuePicker({
   teamId,
   sport,
   sportLabel,
-  selectedId,
+  selected,
   onSelect,
   error,
   disabled = false,
@@ -150,6 +151,11 @@ export function MatchVenuePicker({
   }
 
   const hasMore = current !== null && current.nextOffset < current.total
+  const results = current === null ? [] : current.venues
+  const selectedId = selected?.id ?? null
+  // P. ej. al volver con "Atrás" el listado se recarga desde la 1.ª página: el elegido va primero.
+  const pinned = selected !== null && !results.some((venue) => venue.id === selected.id) ? selected : null
+  const visible = pinned ? [pinned, ...results] : results
 
   return (
     <div className="space-y-3">
@@ -174,20 +180,23 @@ export function MatchVenuePicker({
       {current !== null && current.error === null && current.venues.length === 0 ? (
         <div className="rounded-md border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-700">
           <p>No hay canchas de {sportLabel} registradas</p>
+          {/* En otra pestaña: no se pierde el avance de la propuesta. */}
           <Link
             to={ROUTES.venuesNew}
+            target="_blank"
+            rel="noopener noreferrer"
             className="mt-2 inline-block font-medium text-indigo-600 hover:text-indigo-700"
           >
-            Registrar cancha
+            Registrar cancha <span className="text-sm font-normal text-gray-500">(se abre en otra pestaña)</span>
           </Link>
         </div>
       ) : null}
 
-      {current !== null && current.venues.length > 0 ? (
+      {visible.length > 0 ? (
         <fieldset aria-describedby={error ? errorId : undefined}>
           <legend className="sr-only">Cancha</legend>
           <ul className="space-y-2">
-            {current.venues.map((venue) => {
+            {visible.map((venue) => {
               const inputId = `venue-option-${venue.id}`
               const detailId = `venue-detail-${venue.id}`
               return (
@@ -218,6 +227,7 @@ export function MatchVenuePicker({
                       {venue.name}
                     </label>
                     <div id={detailId} className="space-y-1">
+                      {venue === pinned ? <p className="text-sm font-medium text-indigo-700">Elegida</p> : null}
                       {venue.inTeamComunas === true ? (
                         <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
                           En tus comunas

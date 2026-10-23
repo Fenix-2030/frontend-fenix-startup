@@ -21,7 +21,9 @@ import type { RivalTeam, TeamSummary } from '../services/teams'
 import type { VenueSummary } from '../services/venues'
 import { errorMessage } from '../utils/errors'
 import {
+  END_BEFORE_START_ERROR,
   MATCH_DEFAULT_DURATION_MINUTES,
+  START_PAST_ERROR,
   addMinutesToLocalInput,
   formatMatchRange,
   localInputToIso,
@@ -302,6 +304,16 @@ export function NewMatch() {
       return
     }
     setGeneralError(null)
+    // El usuario pudo quedarse en el resumen hasta que el inicio pasó: se revalida antes del POST.
+    const schedule = validateSchedule(startAt, endAt)
+    if (schedule.startAt || schedule.endAt) {
+      setFieldErrors(schedule)
+      setScheduleErrors(schedule)
+      setScheduleTouched({ startAt: true, endAt: true })
+      setStep(VENUE_STEP)
+      setFocusRequest({ target: schedule.startAt ? 'match-start' : 'match-end' })
+      return
+    }
     setFieldErrors({})
     setSubmitting(true)
     try {
@@ -314,7 +326,8 @@ export function NewMatch() {
         rivalTeamId: rival.id,
       })
       showToast('Propuesta enviada')
-      navigate(matchDetailPath(match.id))
+      // replace: "Atrás" desde el detalle no debe volver a un formulario ya enviado.
+      navigate(matchDetailPath(match.id), { replace: true })
     } catch (error) {
       setSubmitting(false)
       if (logoutOn401(error)) {
@@ -333,6 +346,13 @@ export function NewMatch() {
     const mapped: FieldErrors = {}
     let target: { step: number; focus: string } | null = null
     const general: string[] = []
+    // Los mensajes del BE para fechas son técnicos ("startAt debe ser una fecha ISO 8601…"):
+    // se muestran los propios del cliente (revalidando con la hora actual).
+    const schedule = validateSchedule(startAt, endAt)
+    const scheduleMessages: Partial<Record<string, string>> = {
+      startAt: schedule.startAt ?? START_PAST_ERROR,
+      endAt: schedule.endAt ?? END_BEFORE_START_ERROR,
+    }
     for (const item of error.errors) {
       const location = FIELD_STEPS[item.field]
       if (!location) {
@@ -341,7 +361,7 @@ export function NewMatch() {
       }
       const key = item.field === 'proposerTeamId' ? 'teamId' : (item.field as keyof FieldErrors)
       if (mapped[key] === undefined) {
-        mapped[key] = item.message
+        mapped[key] = scheduleMessages[item.field] ?? item.message
       }
       if (target === null || location.step < target.step) {
         target = location
@@ -531,7 +551,7 @@ export function NewMatch() {
                 accessToken={token}
                 teamId={team.id}
                 sportLabel={sportLabel}
-                selectedId={rival?.id ?? null}
+                selected={rival}
                 onSelect={(selected) => {
                   setRival(selected)
                   clearError('rivalTeamId')
@@ -604,7 +624,7 @@ export function NewMatch() {
                     teamId={team.id}
                     sport={team.sport}
                     sportLabel={sportLabel}
-                    selectedId={venue?.id ?? null}
+                    selected={venue}
                     onSelect={(selected) => {
                       setVenue(selected)
                       clearError('venueId')

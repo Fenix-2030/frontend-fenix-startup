@@ -317,6 +317,8 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       rivalTeamId: 'team-2',
     })
     await waitFor(() => expect(router.state.location.pathname).toBe('/partidos/m-new'))
+    // replace: "Atrás" desde el detalle no vuelve al formulario ya enviado.
+    expect(router.state.historyAction).toBe('REPLACE')
     expect(screen.getByRole('status')).toHaveTextContent('Propuesta enviada')
   })
 
@@ -330,7 +332,9 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     await toConfirmStep(user)
     await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
     expect(await screen.findByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
-    expect(screen.getByText('startAt debe ser una fecha ISO 8601 en el futuro')).toBeInTheDocument()
+    // Review: el mensaje técnico del BE no llega a la UI; se usa el propio en español.
+    expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
+    expect(screen.queryByText(/ISO 8601/)).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
   })
 
@@ -386,5 +390,75 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     const { user } = renderNew()
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByRole('radio', { name: 'Los Pumas' })).toBeChecked()
+  })
+
+  describe('review', () => {
+    it('el rival elegido sigue visible y marcado aunque la búsqueda ya no lo traiga', async () => {
+      const { user } = renderNew()
+      await toRivalStep(user)
+      await user.click(await screen.findByRole('radio', { name: 'Leones' }))
+      vi.mocked(listRivals).mockResolvedValue(rivalsPage([makeRival('team-3', 'Cóndores')]))
+      await user.type(screen.getByLabelText('Buscar equipo por nombre'), 'Có')
+      expect(await screen.findByText('Elegido (no aparece en esta búsqueda)')).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Leones' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Cóndores' })).not.toBeChecked()
+    })
+
+    it('al volver con "Atrás" desde el paso 3 el rival sigue marcado aunque la 1.ª página no lo traiga', async () => {
+      const { user } = renderNew()
+      await toVenueStep(user)
+      vi.mocked(listRivals).mockResolvedValue(rivalsPage([makeRival('team-3', 'Cóndores')], 30))
+      await user.click(screen.getByRole('button', { name: 'Atrás' }))
+      expect(await screen.findByRole('radio', { name: 'Cóndores' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Leones' })).toBeChecked()
+    })
+
+    it('la cancha elegida sigue visible y marcada tras "Atrás" y "Siguiente"', async () => {
+      const { user } = renderNew()
+      await toVenueStep(user)
+      await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+      vi.mocked(listVenues).mockResolvedValue(venuesPage([makeVenue('v-2', 'Cancha Maipú', false)], 15))
+      await user.click(screen.getByRole('button', { name: 'Atrás' }))
+      await next(user)
+      expect(await screen.findByRole('radio', { name: 'Cancha Maipú' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Cancha Ñuñoa' })).toBeChecked()
+      expect(screen.getByText('Elegida')).toBeInTheDocument()
+    })
+
+    it('con 1 letra se ocultan los resultados anteriores y solo queda la pista', async () => {
+      const { user } = renderNew()
+      await toRivalStep(user)
+      await screen.findByRole('radio', { name: 'Leones' })
+      await user.type(screen.getByLabelText('Buscar equipo por nombre'), 'x')
+      expect(screen.getByText('Escribí al menos 2 letras')).toBeInTheDocument()
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.queryByText(/No encontramos/)).not.toBeInTheDocument()
+    })
+
+    it('si el inicio pasó mientras estaba en el resumen, no envía y vuelve al paso 3', async () => {
+      const { user } = renderNew()
+      await toConfirmStep(user)
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime(new Date(2031, 2, 16))
+        await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+        expect(createMatch).not.toHaveBeenCalled()
+        expect(await screen.findByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
+        expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
+        await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('"Registrar cancha" (sin canchas) se abre en otra pestaña para no perder el avance', async () => {
+      vi.mocked(listVenues).mockResolvedValue(venuesPage([]))
+      const { user } = renderNew()
+      await toVenueStep(user)
+      const link = await screen.findByRole('link', { name: /Registrar cancha/ })
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+      expect(link).toHaveTextContent('se abre en otra pestaña')
+    })
   })
 })

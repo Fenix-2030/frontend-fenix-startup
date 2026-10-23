@@ -17,7 +17,8 @@ export interface RivalPickerProps {
   teamId: string
   /** Deporte legible del equipo proponente (para el estado vacío). */
   sportLabel: string
-  selectedId: string | null
+  /** Rival elegido: se muestra (y queda marcado) aunque la búsqueda actual no lo incluya. */
+  selected: RivalTeam | null
   onSelect: (rival: RivalTeam) => void
   /** El BE indicó `teamHasComunas=false`: el paso 1 debe pedir las comunas. */
   onTeamWithoutComunas: () => void
@@ -47,7 +48,7 @@ export function RivalPicker({
   accessToken,
   teamId,
   sportLabel,
-  selectedId,
+  selected,
   onSelect,
   onTeamWithoutComunas,
   error,
@@ -152,7 +153,13 @@ export function RivalPicker({
     }
   }
 
-  const hasMore = current !== null && current.nextOffset < current.total
+  // Con 1 letra no hay búsqueda válida: se ocultan los resultados anteriores (solo la pista).
+  const results = tooShort || current === null ? [] : current.teams
+  const selectedId = selected?.id ?? null
+  // El elegido siempre visible: si la página/búsqueda actual no lo trae, va primero.
+  const pinned = selected !== null && !results.some((rival) => rival.id === selected.id) ? selected : null
+  const visible = pinned ? [pinned, ...results] : results
+  const hasMore = !tooShort && current !== null && current.nextOffset < current.total
 
   return (
     <div className="space-y-3">
@@ -179,7 +186,7 @@ export function RivalPicker({
         ) : null}
       </div>
 
-      {current?.error ? (
+      {!tooShort && current?.error ? (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
@@ -195,9 +202,9 @@ export function RivalPicker({
         </div>
       ) : null}
 
-      {current === null ? <Spinner label="Cargando rivales" /> : null}
+      {!tooShort && current === null ? <Spinner label="Cargando rivales" /> : null}
 
-      {current !== null && current.error === null && current.teams.length === 0 ? (
+      {!tooShort && current !== null && current.error === null && current.teams.length === 0 ? (
         <p className="rounded-md border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-700">
           {search === ''
             ? `No encontramos equipos de ${sportLabel} para proponer`
@@ -205,11 +212,11 @@ export function RivalPicker({
         </p>
       ) : null}
 
-      {current !== null && current.teams.length > 0 ? (
+      {visible.length > 0 ? (
         <fieldset aria-describedby={error ? errorId : undefined}>
           <legend className="sr-only">Equipo rival</legend>
           <ul className="space-y-2">
-            {current.teams.map((rival) => {
+            {visible.map((rival) => {
               const inputId = `rival-option-${rival.id}`
               const detailId = `rival-detail-${rival.id}`
               return (
@@ -240,6 +247,9 @@ export function RivalPicker({
                       {rival.name}
                     </label>
                     <div id={detailId} className="space-y-1">
+                      {rival === pinned ? (
+                        <p className="text-sm font-medium text-indigo-700">Elegido (no aparece en esta búsqueda)</p>
+                      ) : null}
                       {rival.sharedComunas > 0 ? (
                         <p className="text-sm font-medium text-indigo-700">{sharedLabel(rival.sharedComunas)}</p>
                       ) : null}

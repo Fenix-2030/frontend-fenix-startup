@@ -91,6 +91,8 @@ describe('/partidos/:matchId (detalle)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Partido confirmado')
     expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument()
+    // Review: el botón usado desaparece; el foco va al título y no se pierde en <body>.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
   })
 
   it('"Rechazar" pide confirmación ("El rechazo es definitivo") y "Volver" no rechaza', async () => {
@@ -175,5 +177,29 @@ describe('/partidos/:matchId (detalle)', () => {
     vi.mocked(getMatch).mockRejectedValue(new ApiError('Sesión inválida', 401))
     const { logout } = renderDetail()
     await waitFor(() => expect(logout).toHaveBeenCalled())
+  })
+
+  it('404 en una acción → "No encontramos este partido" sin acciones', async () => {
+    vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
+    vi.mocked(acceptMatch).mockRejectedValue(new ApiError('Partido no encontrado', 404))
+    const { user } = renderDetail()
+    await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+    expect(await screen.findByText('No encontramos este partido')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument()
+  })
+
+  it('tras cancelar (204) no reaparece "Cancelar partido" mientras se relee el detalle', async () => {
+    vi.mocked(getMatch)
+      .mockResolvedValueOnce(makeMatchDetail({ viewer: OWNER }))
+      .mockReturnValueOnce(new Promise(() => {}))
+    vi.mocked(cancelMatch).mockResolvedValue(undefined)
+    const { user } = renderDetail()
+    await user.click(await screen.findByRole('button', { name: 'Cancelar partido' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar partido' }))
+    expect(await screen.findByText('Cancelado')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar partido' })).not.toBeInTheDocument()
+    expect(getMatch).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
   })
 })

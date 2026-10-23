@@ -66,6 +66,14 @@ export function MatchDetail() {
   const [actionError, setActionError] = useState<string | null>(null)
   // Destino del foco cuando las acciones desaparecen (p. ej. tras rechazar o cancelar).
   const titleRef = useRef<HTMLHeadingElement>(null)
+  // Pedido de foco al título tras una acción exitosa: el botón usado desaparece y el foco
+  // quedaría en <body>. Corre después del cleanup del Modal (que restaura su propio foco).
+  const [focusTitle, setFocusTitle] = useState(0)
+  useEffect(() => {
+    if (focusTitle > 0) {
+      titleRef.current?.focus()
+    }
+  }, [focusTitle])
 
   useEffect(() => {
     if (accessToken === null || matchId === undefined) {
@@ -115,14 +123,33 @@ export function MatchDetail() {
         setState({ status: 'ready', match: await rejectMatch(token, id) })
       } else {
         await cancelMatch(token, id)
-        refetch() // 204 sin body: se relee el estado real.
+        // 204 sin body: actualización optimista (sin acciones) y relectura del estado real.
+        setState((current) =>
+          current.status === 'ready'
+            ? {
+                status: 'ready',
+                match: {
+                  ...current.match,
+                  status: 'cancelado',
+                  viewer: { ...current.match.viewer, canAccept: false, canReject: false, canCancel: false },
+                },
+              }
+            : current,
+        )
+        refetch()
       }
       setConfirm(null)
+      setFocusTitle((value) => value + 1)
       showToast(SUCCESS_TOASTS[action])
     } catch (error) {
       // El confirm se cierra en fallo: si quedara abierto, el banner quedaría detrás del overlay.
       setConfirm(null)
       if (logoutOn401(error)) {
+        return
+      }
+      if (error instanceof ApiError && error.status === 404) {
+        // Ya no existe o dejé de participar: no tiene sentido mostrar acciones.
+        setState({ status: 'not-found' })
         return
       }
       setActionError(errorMessage(error, ACTION_ERROR))
