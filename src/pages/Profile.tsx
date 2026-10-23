@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
 import { Spinner } from '../components/Spinner'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { CARD_CLASS } from '../components/ui/styles'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
@@ -112,93 +115,71 @@ export function Profile() {
   }
 
   return (
-    <main className="flex min-h-screen items-start justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-[480px]">
-        <Link to={ROUTES.home} className="mb-4 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700">
-          ← Inicio
-        </Link>
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-          <h1 className="mb-6 text-2xl font-bold text-gray-900">Mi perfil</h1>
+    <Page
+      width="form"
+      overlap
+      header={<CourtHeader width="form" overlap back={{ to: ROUTES.home, label: 'Inicio' }} title="Mi perfil" />}
+    >
+      <div className={`p-5 sm:p-6 ${CARD_CLASS}`}>
+        {state.status === 'loading' ? <Spinner label="Cargando tu perfil" /> : null}
 
-          {state.status === 'loading' ? <Spinner label="Cargando tu perfil" /> : null}
+        {state.status === 'error' ? (
+          <Banner
+            onRetry={() => {
+              setState({ status: 'loading' })
+              setReloadKey((key) => key + 1)
+            }}
+          >
+            {state.message}
+          </Banner>
+        ) : null}
 
-          {state.status === 'error' ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-            >
-              <span>{state.message}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setState({ status: 'loading' })
-                  setReloadKey((key) => key + 1)
+        {state.status === 'ready' ? (
+          <>
+            <dl className="mb-6 divide-y-2 divide-losa">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-3">
+                <dt className="text-base text-tiza">Nombre</dt>
+                <dd className="min-w-0 text-base font-bold break-words">{state.me.nombre}</dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-3">
+                <dt className="text-base text-tiza">Email</dt>
+                <dd className="min-w-0 text-base font-bold break-all">{state.me.email}</dd>
+              </div>
+            </dl>
+
+            {state.me.comunas.length === 0 ? (
+              <Banner tone="warning" role={null} className="mb-4">
+                {NO_COMUNAS_NOTICE}
+              </Banner>
+            ) : null}
+
+            {saveError ? <Banner className="mb-4">{saveError}</Banner> : null}
+
+            <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
+              <ComunaPicker
+                id="comunaIds"
+                label="Comunas donde juegas"
+                value={comunaIds}
+                onChange={(ids) => {
+                  setComunaIds(ids)
+                  setSuccess(false)
+                  setFieldError(null)
                 }}
-                className="rounded-md border border-red-300 bg-white px-3 py-1 font-medium text-red-700 hover:bg-red-100"
-              >
-                Reintentar
-              </button>
-            </div>
-          ) : null}
-
-          {state.status === 'ready' ? (
-            <>
-              <dl className="mb-6 space-y-3 text-sm">
-                <div>
-                  <dt className="font-medium text-gray-500">Nombre</dt>
-                  <dd className="break-words text-base text-gray-900">{state.me.nombre}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-gray-500">Email</dt>
-                  <dd className="break-all text-base text-gray-900">{state.me.email}</dd>
-                </div>
-              </dl>
-
-              {state.me.comunas.length === 0 ? (
-                <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                  {NO_COMUNAS_NOTICE}
-                </p>
-              ) : null}
-
-              {saveError ? (
-                <div
-                  role="alert"
-                  className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-                >
-                  {saveError}
-                </div>
-              ) : null}
-
-              <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
-                <ComunaPicker
-                  id="comunaIds"
-                  label="Comunas donde juegas"
-                  value={comunaIds}
-                  onChange={(ids) => {
-                    setComunaIds(ids)
-                    setSuccess(false)
-                    setFieldError(null)
-                  }}
-                  knownComunas={state.me.comunas}
-                  hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
-                  error={fieldError ?? undefined}
-                  disabled={saving}
-                />
-                <p role="status" className="min-h-5 text-sm font-medium text-indigo-700">
-                  {success ? SAVE_SUCCESS : ''}
-                </p>
-                <button
-                  type="submit"
-                  disabled={!dirty || saving}
-                  className="h-11 w-full rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                >
-                  {saving ? 'Guardando…' : 'Guardar'}
-                </button>
-              </form>
-            </>
-          ) : null}
-        </div>
+                knownComunas={state.me.comunas}
+                hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
+                error={fieldError ?? undefined}
+                disabled={saving}
+              />
+              <p role="status" className="min-h-6 text-base font-bold text-pasto">
+                {success ? SAVE_SUCCESS : ''}
+              </p>
+              <Button type="submit" disabled={!dirty || saving} size="lg" block>
+                {saving ? 'Guardando…' : 'Guardar'}
+              </Button>
+            </form>
+          </>
+        ) : null}
       </div>
-    </main>
+    </Page>
   )
 }

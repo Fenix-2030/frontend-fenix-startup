@@ -8,6 +8,20 @@ import { RivalPicker } from '../components/RivalPicker'
 import { Spinner } from '../components/Spinner'
 import { Stepper } from '../components/Stepper'
 import { TeamAvatar } from '../components/TeamAvatar'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { FieldError, Hint, Label } from '../components/ui/Field'
+import { MatchupSplit } from '../components/ui/MatchupSplit'
+import {
+  CARD_CLASS,
+  INPUT_CLASS,
+  LABEL_CLASS,
+  RADIO_CARD_CLASS,
+  RADIO_INPUT_CLASS,
+  buttonClass,
+} from '../components/ui/styles'
+import { MATCH_SIDE_LABELS } from '../constants/matches'
 import { ROUTES, matchDetailPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
@@ -67,8 +81,6 @@ type TeamsState =
 
 type FieldErrors = Partial<Record<'teamId' | 'comunaIds' | 'rivalTeamId' | 'venueId' | 'startAt' | 'endAt', string>>
 
-const INPUT_CLASS =
-  'h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600 disabled:bg-gray-100'
 
 /** /partidos/nuevo — propuesta en 4 pasos: equipo, rival, cancha y horario, confirmar. */
 export function NewMatch() {
@@ -383,59 +395,40 @@ export function NewMatch() {
   const endError = fieldErrors.endAt ?? (scheduleTouched.endAt ? scheduleErrors.endAt : undefined)
 
   return (
-    <main className="flex min-h-screen items-start justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-xl rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-        <Link to={ROUTES.matches} className="mb-3 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700">
-          ← Partidos
-        </Link>
-        <h1 className="mb-1 text-2xl font-bold text-gray-900">Proponer partido</h1>
+    <Page
+      width="narrow"
+      overlap
+      header={<CourtHeader width="narrow" overlap back={{ to: ROUTES.matches, label: 'Partidos' }} title="Proponer partido" />}
+    >
+      <div className={`p-4 sm:p-6 ${CARD_CLASS}`}>
         {teamsState.status === 'ready' && teams.length > 0 ? (
           <>
-            <h2
-              id={STEP_HEADING_ID}
-              tabIndex={-1}
-              className="mb-4 text-sm font-medium text-gray-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-indigo-600"
-            >
+            <h2 id={STEP_HEADING_ID} tabIndex={-1} className="mb-4 text-base font-bold text-asfalto">
               Paso {step + 1} de {NEW_MATCH_STEPS.length}: {NEW_MATCH_STEPS[step]}
             </h2>
             <Stepper steps={NEW_MATCH_STEPS} current={step} />
           </>
         ) : null}
 
-        {generalError ? (
-          <div role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-            {generalError}
-          </div>
-        ) : null}
+        {generalError ? <Banner className="mt-4">{generalError}</Banner> : null}
 
         {teamsState.status === 'loading' ? <Spinner label="Cargando tus equipos" /> : null}
 
         {teamsState.status === 'error' ? (
-          <div
-            role="alert"
-            className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
+          <Banner
+            onRetry={() => {
+              setTeamsState({ status: 'loading' })
+              setTeamsRetry((value) => value + 1)
+            }}
           >
             {teamsState.message}
-            <button
-              type="button"
-              onClick={() => {
-                setTeamsState({ status: 'loading' })
-                setTeamsRetry((value) => value + 1)
-              }}
-              className="h-11 rounded-md border border-red-300 bg-white px-3 font-medium text-red-600 hover:bg-red-100"
-            >
-              Reintentar
-            </button>
-          </div>
+          </Banner>
         ) : null}
 
         {teamsState.status === 'ready' && teams.length === 0 ? (
-          <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            <p className="font-medium">{NOT_CAPTAIN_MESSAGE}</p>
-            <Link
-              to={ROUTES.teamsNew}
-              className="mt-3 inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-            >
+          <div className="rounded-cancha border-l-4 border-linea bg-superficie p-4 text-base">
+            <p className="font-bold">{NOT_CAPTAIN_MESSAGE}</p>
+            <Link to={ROUTES.teamsNew} className={`mt-4 ${buttonClass('primary')}`}>
               Crear equipo
             </Link>
           </div>
@@ -451,7 +444,7 @@ export function NewMatch() {
                   aria-describedby={fieldErrors.teamId ? 'team-error' : undefined}
                   className="focus:outline-none"
                 >
-                  <legend className="mb-2 block text-sm font-medium text-gray-700">
+                  <legend className={`mb-2 ${LABEL_CLASS}`}>
                     ¿Con qué equipo propones el partido?
                   </legend>
                   <ul className="space-y-2">
@@ -460,7 +453,7 @@ export function NewMatch() {
                       return (
                         <li
                           key={item.id}
-                          className="relative flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 hover:bg-gray-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600"
+                          className={`items-center ${RADIO_CARD_CLASS}`}
                         >
                           <input
                             id={inputId}
@@ -471,7 +464,7 @@ export function NewMatch() {
                             onChange={() => selectTeam(item.id)}
                             disabled={submitting}
                             aria-describedby={`team-sport-${item.id}`}
-                            className="relative z-10 h-5 w-5 shrink-0 accent-indigo-600 focus:outline-none"
+                            className={RADIO_INPUT_CLASS}
                           />
                           <span aria-hidden="true" className="shrink-0">
                             <TeamAvatar name={item.name} sport={item.sport} logoUrl={item.logoUrl} className="h-10 w-10 text-base" />
@@ -479,11 +472,11 @@ export function NewMatch() {
                           <div className="min-w-0 flex-1">
                             <label
                               htmlFor={inputId}
-                              className="block cursor-pointer font-semibold break-words text-gray-900 after:absolute after:inset-0 after:content-['']"
+                              className="block cursor-pointer text-base font-bold break-words text-asfalto after:absolute after:inset-0 after:content-['']"
                             >
                               {item.name}
                             </label>
-                            <p id={`team-sport-${item.id}`} className="text-sm text-gray-500">
+                            <p id={`team-sport-${item.id}`} className="text-sm text-tiza">
                               {SPORT_LABELS[item.sport]}
                               {item.comunas.length === 0 ? ' · Sin comunas' : ''}
                             </p>
@@ -493,21 +486,21 @@ export function NewMatch() {
                     })}
                   </ul>
                   {fieldErrors.teamId ? (
-                    <p id="team-error" role="alert" className="mt-1 text-sm text-red-600">
+                    <FieldError id="team-error" className="mt-1.5">
                       {fieldErrors.teamId}
-                    </p>
+                    </FieldError>
                   ) : null}
                 </fieldset>
 
                 {team !== null && teamNeedsComunas ? (
                   <section
                     aria-labelledby="team-comunas-title"
-                    className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-4"
+                    className="space-y-3 rounded-cancha border-2 border-linea bg-superficie p-4"
                   >
-                    <h3 id="team-comunas-title" className="text-sm font-semibold text-amber-800">
+                    <h3 id="team-comunas-title" className="text-base font-bold text-asfalto">
                       Completa las comunas de {team.name}
                     </h3>
-                    <p className="text-sm text-amber-800">
+                    <p className="text-sm text-tiza">
                       Las usamos para sugerirte rivales y canchas cercanas. Solo el capitán puede cambiarlas.
                     </p>
                     <ComunaPicker
@@ -522,21 +515,21 @@ export function NewMatch() {
                       hint="Elige entre 1 y 5 comunas"
                       disabled={savingComunas}
                     />
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
                       onClick={() => void saveComunas()}
                       disabled={savingComunas}
-                      className="h-11 w-full rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 sm:w-auto"
+                      className="w-full sm:w-auto"
                     >
                       {savingComunas ? 'Guardando…' : 'Guardar comunas del equipo'}
-                    </button>
+                    </Button>
                   </section>
                 ) : null}
 
                 {team !== null && !teamNeedsComunas ? (
                   <div className="space-y-1">
                     {comunasSaved ? (
-                      <p role="status" className="text-sm font-medium text-indigo-700">
+                      <p role="status" className="text-base font-bold text-pasto">
                         Comunas guardadas
                       </p>
                     ) : null}
@@ -565,12 +558,10 @@ export function NewMatch() {
             {step === VENUE_STEP && team !== null ? (
               <div className="space-y-4">
                 <fieldset className="space-y-3">
-                  <legend className="text-sm font-medium text-gray-700">Horario</legend>
+                  <legend className="text-t3 titulo">Horario</legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="min-w-0 space-y-1">
-                      <label htmlFor="match-start" className="block text-sm font-medium text-gray-700">
-                        Inicio
-                      </label>
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="match-start">Inicio</Label>
                       <input
                         id="match-start"
                         type="datetime-local"
@@ -582,16 +573,10 @@ export function NewMatch() {
                         aria-describedby={startError ? 'match-start-error' : undefined}
                         className={INPUT_CLASS}
                       />
-                      {startError ? (
-                        <p id="match-start-error" role="alert" className="text-sm text-red-600">
-                          {startError}
-                        </p>
-                      ) : null}
+                      {startError ? <FieldError id="match-start-error">{startError}</FieldError> : null}
                     </div>
-                    <div className="min-w-0 space-y-1">
-                      <label htmlFor="match-end" className="block text-sm font-medium text-gray-700">
-                        Fin
-                      </label>
+                    <div className="min-w-0 space-y-1.5">
+                      <Label htmlFor="match-end">Fin</Label>
                       <input
                         id="match-end"
                         type="datetime-local"
@@ -604,19 +589,15 @@ export function NewMatch() {
                         className={INPUT_CLASS}
                       />
                       {endError ? (
-                        <p id="match-end-error" role="alert" className="text-sm text-red-600">
-                          {endError}
-                        </p>
+                        <FieldError id="match-end-error">{endError}</FieldError>
                       ) : (
-                        <p id="match-end-hint" className="text-sm text-gray-500">
-                          Entre 15 minutos y 6 horas
-                        </p>
+                        <Hint id="match-end-hint">Entre 15 minutos y 6 horas</Hint>
                       )}
                     </div>
                   </div>
                 </fieldset>
                 <section aria-labelledby="venue-title" className="space-y-2">
-                  <h3 id="venue-title" className="text-sm font-medium text-gray-700">
+                  <h3 id="venue-title" className="text-t3 titulo">
                     Cancha
                   </h3>
                   <MatchVenuePicker
@@ -637,49 +618,43 @@ export function NewMatch() {
             ) : null}
 
             {isFinalStep && team !== null && rival !== null && venue !== null ? (
-              <div className="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-4">
-                <h3 className="text-sm font-semibold text-gray-900">Resumen</h3>
-                <dl className="space-y-2 text-sm">
-                  <div>
-                    <dt className="font-medium text-gray-500">Partido</dt>
-                    <dd className="break-words text-gray-900">
-                      <strong>{team.name}</strong> vs <strong>{rival.name}</strong>
-                    </dd>
+              <div className="rounded-cancha border-2 border-borde">
+                <h3 className="px-4 pt-3 text-t3 titulo">Resumen</h3>
+                <div className="px-4 pt-4 pb-3">
+                  <MatchupSplit
+                    left={{ name: team.name, caption: MATCH_SIDE_LABELS.proponente }}
+                    right={{ name: rival.name, caption: MATCH_SIDE_LABELS.rival }}
+                  />
+                </div>
+                <dl className="divide-y-2 divide-losa border-t-2 border-losa px-4 text-base">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-tiza">Deporte</dt>
+                    <dd className="font-bold">{sportLabel}</dd>
                   </div>
-                  <div>
-                    <dt className="font-medium text-gray-500">Deporte</dt>
-                    <dd className="text-gray-900">{sportLabel}</dd>
-                  </div>
-                  <div>
-                    <dt className="font-medium text-gray-500">Cancha</dt>
-                    <dd className="break-words text-gray-900">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-tiza">Cancha</dt>
+                    <dd className="min-w-0 text-right font-bold break-words">
                       {venue.name} · {venue.comuna ? `${venue.comuna.nombre}, ${venue.city}` : venue.city}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="font-medium text-gray-500">Fecha y hora</dt>
-                    <dd className="text-gray-900">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                    <dt className="text-tiza">Fecha y hora</dt>
+                    <dd className="text-right font-bold">
                       {formatMatchRange(localInputToIso(startAt), localInputToIso(endAt))}
                     </dd>
                   </div>
                 </dl>
-                <p className="text-sm text-gray-500">
+                <p className="border-t-2 border-losa px-4 py-3 text-sm text-tiza">
                   El capitán de {rival.name} va a recibir la propuesta para aceptarla o rechazarla.
                 </p>
               </div>
             ) : null}
 
-            <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-gray-200 bg-white px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+            <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t-2 border-losa bg-superficie px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
               {step > TEAM_STEP ? (
-                <button
-                  key="back"
-                  type="button"
-                  onClick={goBack}
-                  disabled={submitting}
-                  className="h-11 rounded-md border border-gray-300 px-4 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                >
+                <Button key="back" variant="quiet" onClick={goBack} disabled={submitting}>
                   Atrás
-                </button>
+                </Button>
               ) : null}
               {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
                   dentro del mismo clic (en navegadores eso dispara el submit al llegar al paso 4). */}
@@ -689,7 +664,7 @@ export function NewMatch() {
                   type="button"
                   onClick={goNext}
                   disabled={submitting || savingComunas}
-                  className="h-11 flex-1 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  className={`flex-1 ${buttonClass('primary')}`}
                 >
                   Siguiente
                 </button>
@@ -698,7 +673,7 @@ export function NewMatch() {
                   key="confirm"
                   type="submit"
                   disabled={submitting}
-                  className="h-11 flex-1 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  className={`flex-1 ${buttonClass('primary')}`}
                 >
                   {submitting ? 'Enviando…' : 'Enviar propuesta'}
                 </button>
@@ -707,6 +682,6 @@ export function NewMatch() {
           </form>
         ) : null}
       </div>
-    </main>
+    </Page>
   )
 }

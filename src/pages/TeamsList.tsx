@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
 import { TeamAvatar } from '../components/TeamAvatar'
+import { Banner } from '../components/ui/Banner'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { EmptyState } from '../components/ui/EmptyState'
+import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
 import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
 import { ROUTES, teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
@@ -49,85 +53,74 @@ export function TeamsList() {
   }, [accessToken, logoutOn401, reloadKey])
 
   return (
-    <main className="min-h-screen bg-gray-50 p-4">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-gray-900">Mis equipos</h1>
-          <Link
-            to={ROUTES.teamsNew}
-            className="inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-          >
+    <Page
+      header={
+        <CourtHeader back={{ to: ROUTES.home, label: 'Inicio' }} title="Mis equipos" subtitle="Los equipos donde juegas o eres capitán." />
+      }
+    >
+      {state.status === 'ready' && state.teams.length === 0 ? null : (
+        <div className="mb-5 flex justify-end">
+          <Link to={ROUTES.teamsNew} className={buttonClass('primary')}>
             Crear equipo
           </Link>
         </div>
+      )}
 
-        {state.status === 'loading' ? <Spinner label="Cargando tus equipos" /> : null}
+      {state.status === 'loading' ? <Spinner label="Cargando tus equipos" /> : null}
 
-        {state.status === 'error' ? (
-          <div
-            role="alert"
-            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-          >
-            <span>{state.message}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setState({ status: 'loading' })
-                setReloadKey((key) => key + 1)
-              }}
-              className="rounded-md border border-red-300 bg-white px-3 py-1 font-medium text-red-700 hover:bg-red-100"
-            >
-              Reintentar
-            </button>
-          </div>
-        ) : null}
+      {state.status === 'error' ? (
+        <Banner
+          className="mb-4"
+          onRetry={() => {
+            setState({ status: 'loading' })
+            setReloadKey((key) => key + 1)
+          }}
+        >
+          {state.message}
+        </Banner>
+      ) : null}
 
-        {state.status === 'ready' && state.teams.length === 0 ? (
-          <section
-            aria-label="Sin equipos"
-            className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center"
-          >
-            <p className="text-lg font-medium text-gray-800">Todavía no formas parte de ningún equipo</p>
-            <p className="mt-1 text-sm text-gray-500">Crea tu equipo o pídele al capitán que te agregue.</p>
-            <Link
-              to={ROUTES.teamsNew}
-              className="mt-4 inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-            >
-              Crear equipo
-            </Link>
-          </section>
-        ) : null}
+      {state.status === 'ready' && state.teams.length === 0 ? (
+        <EmptyState
+          label="Sin equipos"
+          title="Todavía no formas parte de ningún equipo"
+          description="Crea tu equipo o pídele al capitán que te agregue."
+        >
+          <Link to={ROUTES.teamsNew} className={buttonClass('primary')}>
+            Crear equipo
+          </Link>
+        </EmptyState>
+      ) : null}
 
-        {state.status === 'ready' && state.teams.length > 0 ? (
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {state.teams.map((team) => (
-              <li key={team.id}>
-                <Link
-                  to={teamDetailPath(team.id)}
-                  className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 hover:shadow"
-                >
-                  <TeamAvatar name={team.name} sport={team.sport} logoUrl={team.logoUrl} />
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-gray-900">{team.name}</p>
-                    <p className="truncate text-sm text-gray-500">
-                      {SPORT_LABELS[team.sport]} · {team.memberCount}{' '}
-                      {team.memberCount === 1 ? 'miembro' : 'miembros'}
+      {state.status === 'ready' && state.teams.length > 0 ? (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {state.teams.map((team) => (
+            <li key={team.id}>
+              <Link
+                to={teamDetailPath(team.id)}
+                className={`flex h-full items-center gap-3 p-4 hover:shadow-[0_2px_0_var(--color-tiza)] ${CARD_CLASS}`}
+              >
+                <TeamAvatar name={team.name} sport={team.sport} logoUrl={team.logoUrl} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-t3 titulo">{team.name}</p>
+                  <p className="mt-1 truncate text-sm text-tiza">
+                    {SPORT_LABELS[team.sport]} · {team.memberCount}{' '}
+                    {team.memberCount === 1 ? 'miembro' : 'miembros'}
+                  </p>
+                  <span className={`mt-2 ${chipClass(team.myRole === 'capitan' ? 'asfalto' : 'neutral')}`}>
+                    {ROLE_LABELS[team.myRole]}
+                  </span>
+                  {(team.comunas ?? []).length > 0 ? (
+                    <p className="mt-2 truncate text-sm text-tiza">
+                      {team.comunas.map((comuna) => comuna.nombre).join(' · ')}
                     </p>
-                    <span className="mt-1 inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
-                      {ROLE_LABELS[team.myRole]}
-                    </span>
-                    {(team.comunas ?? []).length > 0 ? (
-                      <p className="mt-1 truncate text-xs text-gray-500">
-                        {team.comunas.map((comuna) => comuna.nombre).join(' · ')}
-                      </p>
-                    ) : null}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </main>
+                  ) : null}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Page>
   )
 }

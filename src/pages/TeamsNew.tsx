@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
 import { TeamForm } from '../components/TeamForm'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { CARD_CLASS } from '../components/ui/styles'
 import type { TeamFormValues } from '../components/TeamForm'
-import { teamDetailPath } from '../constants/routes'
+import { ROUTES, teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import type { Comuna } from '../services/comunas'
@@ -60,9 +62,12 @@ export function TeamsNew() {
   }
 
   return (
-    <main className="flex min-h-screen items-start justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-[480px] rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-6 text-2xl font-bold text-gray-900">Crear equipo</h1>
+    <Page
+      width="form"
+      overlap
+      header={<CourtHeader width="form" overlap back={{ to: ROUTES.teams, label: 'Mis equipos' }} title="Crear equipo" />}
+    >
+      <div className={`w-full max-w-[480px] p-5 sm:p-6 ${CARD_CLASS}`}>
         {prefill === null ? (
           <Spinner label="Cargando formulario" />
         ) : (
@@ -86,6 +91,6 @@ export function TeamsNew() {
           />
         )}
       </div>
-    </main>
+    </Page>
   )
 }

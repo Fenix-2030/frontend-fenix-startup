@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MatchCard } from '../components/MatchCard'
 import { Spinner } from '../components/Spinner'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Tabs } from '../components/ui/Tabs'
+import { buttonClass } from '../components/ui/styles'
 import { MATCH_STATUS_LABELS, MATCH_TABS, MATCH_TAB_LABELS, isMatchTab } from '../constants/matches'
 import type { MatchTab } from '../constants/matches'
 import { ROUTES } from '../constants/routes'
@@ -62,7 +67,6 @@ export function Matches() {
   const [result, setResult] = useState<ListResult | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const loadMoreRef = useRef<AbortController | null>(null)
-  const tabRefs = useRef<Partial<Record<MatchTab, HTMLButtonElement | null>>>({})
   const receivedCount = useReceivedMatchesCount(accessToken)
 
   useEffect(() => {
@@ -139,31 +143,8 @@ export function Matches() {
     }
   }
 
-  function selectTab(next: MatchTab, focus = false): void {
-    if (next !== tab) {
-      setSearchParams({ tab: next }, { replace: true })
-    }
-    if (focus) {
-      tabRefs.current[next]?.focus()
-    }
-  }
-
-  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
-    const index = MATCH_TABS.indexOf(tab)
-    let next: MatchTab | null = null
-    if (event.key === 'ArrowRight') {
-      next = MATCH_TABS[(index + 1) % MATCH_TABS.length]
-    } else if (event.key === 'ArrowLeft') {
-      next = MATCH_TABS[(index - 1 + MATCH_TABS.length) % MATCH_TABS.length]
-    } else if (event.key === 'Home') {
-      next = MATCH_TABS[0]
-    } else if (event.key === 'End') {
-      next = MATCH_TABS[MATCH_TABS.length - 1]
-    }
-    if (next !== null) {
-      event.preventDefault()
-      selectTab(next, true)
-    }
+  function selectTab(next: MatchTab): void {
+    setSearchParams({ tab: next }, { replace: true })
   }
 
   function selectStatus(next: MatchStatus | null): void {
@@ -175,163 +156,120 @@ export function Matches() {
   const hasMore = current !== null && current.nextOffset < current.total
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-6">
-      <div className="mx-auto max-w-5xl">
-        <Link to={ROUTES.home} className="mb-4 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700">
-          ← Inicio
+    <Page
+      header={
+        <CourtHeader
+          back={{ to: ROUTES.home, label: 'Inicio' }}
+          title="Partidos"
+          subtitle="Responde propuestas, revisa tu calendario y sigue lo que enviaste."
+        />
+      }
+    >
+      <div className="mb-4 flex justify-end">
+        <Link to={ROUTES.matchesNew} className={buttonClass('primary')}>
+          Proponer partido
         </Link>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-gray-900">Partidos</h1>
-          <Link
-            to={ROUTES.matchesNew}
-            className="inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-          >
-            Proponer partido
-          </Link>
-        </div>
-
-        <div role="tablist" aria-label="Partidos" className="mb-4 flex border-b border-gray-200">
-          {MATCH_TABS.map((item) => {
-            const selected = item === tab
-            return (
-              <button
-                key={item}
-                ref={(node) => {
-                  tabRefs.current[item] = node
-                }}
-                id={tabId(item)}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={panelId(item)}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => selectTab(item)}
-                onKeyDown={onTabKeyDown}
-                className={`-mb-px inline-flex h-11 flex-1 items-center justify-center gap-1.5 border-b-2 px-2 text-sm font-semibold focus:outline-2 focus:outline-indigo-600 sm:flex-none sm:px-4 ${
-                  selected
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {MATCH_TAB_LABELS[item]}
-                {item === 'recibidos' && badgeCount !== null && badgeCount > 0 ? (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-xs font-semibold text-white">
-                    <span aria-hidden="true">{badgeCount}</span>
-                    <span className="sr-only">, {badgeCount} pendientes</span>
-                  </span>
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
-
-        {MATCH_TABS.map((item) => (
-          <div
-            key={item}
-            id={panelId(item)}
-            role="tabpanel"
-            aria-labelledby={tabId(item)}
-            hidden={item !== tab}
-            tabIndex={item === tab ? 0 : undefined}
-            className="focus:outline-none"
-          >
-            {item === tab ? (
-              <>
-                {tab === 'proximos' ? (
-                  <div role="group" aria-label="Filtrar por estado" className="mb-4 flex flex-wrap gap-2">
-                    {[null, ...MATCH_STATUSES].map((option) => {
-                      const pressed = option === status
-                      return (
-                        <button
-                          key={option ?? 'todos'}
-                          type="button"
-                          aria-pressed={pressed}
-                          onClick={() => selectStatus(option)}
-                          className={`h-11 rounded-full border px-4 text-sm font-medium focus:outline-2 focus:outline-indigo-600 ${
-                            pressed
-                              ? 'border-indigo-600 bg-indigo-600 text-white'
-                              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-                          }`}
-                        >
-                          {option ? MATCH_STATUS_LABELS[option] : 'Todos'}
-                        </button>
-                      )
-                    })}
-                  </div>
-                ) : null}
-
-                {current?.error ? (
-                  <div
-                    role="alert"
-                    className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-                  >
-                    {current.error}
-                    <button
-                      type="button"
-                      onClick={() => setRetryKey((key) => key + 1)}
-                      className="h-11 rounded-md border border-red-300 bg-white px-3 font-medium text-red-600 hover:bg-red-100"
-                    >
-                      Reintentar
-                    </button>
-                  </div>
-                ) : null}
-
-                {loading ? <Spinner label="Cargando partidos" /> : null}
-
-                {current !== null && current.error === null && current.matches.length === 0 ? (
-                  <div className="rounded-lg border border-gray-200 bg-white p-8 text-center shadow-sm">
-                    <p className="text-base text-gray-700">
-                      {status ? 'No hay partidos con ese estado' : EMPTY_MESSAGES[tab]}
-                    </p>
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                      {status ? (
-                        <button
-                          type="button"
-                          onClick={() => selectStatus(null)}
-                          className="h-11 rounded-md border border-gray-300 bg-white px-4 font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                          Ver todos
-                        </button>
-                      ) : null}
-                      {tab !== 'recibidos' ? (
-                        <Link
-                          to={ROUTES.matchesNew}
-                          className="inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-                        >
-                          Proponer partido
-                        </Link>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
-
-                {current !== null && current.matches.length > 0 ? (
-                  <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {current.matches.map((match) => (
-                      <li key={match.id}>
-                        <MatchCard match={match} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                {current !== null && current.matches.length > 0 && hasMore ? (
-                  <div className="mt-6 flex justify-center">
-                    <button
-                      type="button"
-                      onClick={() => void handleLoadMore()}
-                      disabled={loadingMore}
-                      className="h-11 rounded-md border border-gray-300 bg-white px-6 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                    >
-                      {loadingMore ? 'Cargando…' : 'Cargar más'}
-                    </button>
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-        ))}
       </div>
-    </main>
+
+      <Tabs
+        label="Partidos"
+        items={MATCH_TABS}
+        selected={tab}
+        onSelect={selectTab}
+        tabId={tabId}
+        panelId={panelId}
+        renderTab={(item) => (
+          <>
+            {MATCH_TAB_LABELS[item]}
+            {item === 'recibidos' && badgeCount !== null && badgeCount > 0 ? (
+              <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-linea px-1.5 text-sm font-extrabold text-asfalto">
+                <span aria-hidden="true">{badgeCount}</span>
+                <span className="sr-only">, {badgeCount} pendientes</span>
+              </span>
+            ) : null}
+          </>
+        )}
+      />
+
+      {MATCH_TABS.map((item) => (
+        <div
+          key={item}
+          id={panelId(item)}
+          role="tabpanel"
+          aria-labelledby={tabId(item)}
+          hidden={item !== tab}
+          tabIndex={item === tab ? 0 : undefined}
+          className="pt-5"
+        >
+          {item === tab ? (
+            <>
+              {tab === 'proximos' ? (
+                <div role="group" aria-label="Filtrar por estado" className="mb-5 flex flex-wrap gap-2">
+                  {[null, ...MATCH_STATUSES].map((option) => {
+                    const pressed = option === status
+                    return (
+                      <button
+                        key={option ?? 'todos'}
+                        type="button"
+                        aria-pressed={pressed}
+                        onClick={() => selectStatus(option)}
+                        className={`min-h-11 rounded-full border-2 px-4 text-base font-bold ${
+                          pressed
+                            ? 'border-asfalto bg-asfalto text-white'
+                            : 'border-tiza bg-superficie text-asfalto hover:border-asfalto'
+                        }`}
+                      >
+                        {option ? MATCH_STATUS_LABELS[option] : 'Todos'}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
+
+              {current?.error ? (
+                <Banner className="mb-4" onRetry={() => setRetryKey((key) => key + 1)}>
+                  {current.error}
+                </Banner>
+              ) : null}
+
+              {loading ? <Spinner label="Cargando partidos" /> : null}
+
+              {current !== null && current.error === null && current.matches.length === 0 ? (
+                <EmptyState title={status ? 'No hay partidos con ese estado' : EMPTY_MESSAGES[tab]}>
+                  {status ? (
+                    <Button variant="quiet" onClick={() => selectStatus(null)}>
+                      Ver todos
+                    </Button>
+                  ) : null}
+                  {tab !== 'recibidos' ? (
+                    <Link to={ROUTES.matchesNew} className={buttonClass('primary')}>
+                      Proponer partido
+                    </Link>
+                  ) : null}
+                </EmptyState>
+              ) : null}
+
+              {current !== null && current.matches.length > 0 ? (
+                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {current.matches.map((match) => (
+                    <li key={match.id}>
+                      <MatchCard match={match} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              {current !== null && current.matches.length > 0 && hasMore ? (
+                <div className="mt-6 flex justify-center">
+                  <Button variant="secondary" onClick={() => void handleLoadMore()} disabled={loadingMore}>
+                    {loadingMore ? 'Cargando…' : 'Cargar más'}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      ))}
+    </Page>
   )
 }

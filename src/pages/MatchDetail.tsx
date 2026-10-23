@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { MatchStatusBadge } from '../components/MatchStatusBadge'
 import { Spinner } from '../components/Spinner'
-import { TeamAvatar } from '../components/TeamAvatar'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { BackLink } from '../components/ui/CourtHeader'
+import { CourtLines } from '../components/ui/CourtLines'
+import { MatchupSplit } from '../components/ui/MatchupSplit'
+import { CARD_CLASS, buttonClass } from '../components/ui/styles'
 import { MATCH_SIDE_LABELS } from '../constants/matches'
 import { ROUTES, venueDetailPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
@@ -12,7 +18,7 @@ import { useToast } from '../context/toast-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { acceptMatch, cancelMatch, getMatch, rejectMatch } from '../services/matches'
-import type { MatchDetail as MatchDetailData, MatchSide, MatchTeam } from '../services/matches'
+import type { MatchDetail as MatchDetailData } from '../services/matches'
 import { errorMessage } from '../utils/errors'
 import { formatLongDay, formatTimeRange } from '../utils/matchSchedule'
 import { matchSides } from '../utils/matchTeams'
@@ -34,23 +40,6 @@ const SUCCESS_TOASTS: Record<Exclude<PendingAction, null>, string> = {
   accept: 'Partido confirmado',
   reject: 'Propuesta rechazada',
   cancel: 'Partido cancelado',
-}
-
-function TeamBlock({ team, side, mySide }: { team?: MatchTeam; side: MatchSide; mySide: MatchSide | null }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-      <span aria-hidden="true">
-        {team ? <TeamAvatar name={team.name} sport={team.sport} logoUrl={team.logoUrl} /> : null}
-      </span>
-      <span className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{MATCH_SIDE_LABELS[side]}</span>
-      <span className={`max-w-full font-semibold break-words ${mySide === side ? 'text-indigo-700' : 'text-gray-900'}`}>
-        {team?.name ?? 'Equipo'}
-      </span>
-      {mySide === side ? (
-        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Tu equipo</span>
-      ) : null}
-    </div>
-  )
 }
 
 /** /partidos/:matchId — detalle con acciones según `viewer` (aceptar, rechazar, cancelar). */
@@ -162,60 +151,53 @@ export function MatchDetail() {
     }
   }
 
-  const backLink = (
-    <Link to={ROUTES.matches} className="mb-4 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700">
-      ← Partidos
-    </Link>
+  const shell = (content: ReactNode, band?: ReactNode, aside?: ReactNode) => (
+    <main className="min-h-screen bg-losa pb-16">
+      <header className="sobre-asfalto relative overflow-hidden bg-asfalto text-white">
+        {band ? null : <CourtLines box={false} />}
+        <div className={`relative mx-auto max-w-3xl px-4 pt-3 sm:px-6 ${band ? 'pb-6' : 'pb-10'}`}>
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <BackLink to={ROUTES.matches} label="Partidos" />
+            {aside}
+          </div>
+          {band}
+        </div>
+      </header>
+      <div className="mx-auto mt-5 max-w-3xl space-y-4 px-4 sm:px-6">{content}</div>
+    </main>
   )
 
   if (state.status === 'loading') {
-    return (
-      <main className="min-h-screen bg-gray-50 p-4">
-        <div className="mx-auto max-w-3xl">
-          {backLink}
-          <Spinner label="Cargando partido" />
-        </div>
-      </main>
-    )
+    return shell(<Spinner label="Cargando partido" />)
   }
 
   if (state.status === 'not-found' || state.status === 'error') {
     const notFound = state.status === 'not-found'
-    return (
-      <main className="min-h-screen bg-gray-50 p-4">
-        <div className="mx-auto max-w-3xl">
-          {backLink}
-          <section
-            aria-label={notFound ? MATCH_NOT_FOUND_MESSAGE : 'Error al cargar el partido'}
-            className={`rounded-lg border p-6 text-center ${
-              notFound ? 'border-gray-200 bg-white' : 'border-red-200 bg-red-50'
-            }`}
+    return shell(
+      <section
+        aria-label={notFound ? MATCH_NOT_FOUND_MESSAGE : 'Error al cargar el partido'}
+        className={`flex flex-col items-center gap-5 p-6 text-center ${CARD_CLASS}`}
+      >
+        <p className={`text-t3 titulo ${notFound ? 'text-asfalto' : 'text-cono-texto'}`}>
+          {notFound ? MATCH_NOT_FOUND_MESSAGE : state.message}
+        </p>
+        {notFound ? (
+          <Link to={ROUTES.matches} className={buttonClass('primary')}>
+            Ver mis partidos
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setState({ status: 'loading' })
+              refetch()
+            }}
+            className={buttonClass('danger')}
           >
-            <p className={`font-medium ${notFound ? 'text-gray-900' : 'text-red-700'}`}>
-              {notFound ? MATCH_NOT_FOUND_MESSAGE : state.message}
-            </p>
-            {notFound ? (
-              <Link
-                to={ROUTES.matches}
-                className="mt-4 inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
-              >
-                Ver mis partidos
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setState({ status: 'loading' })
-                  refetch()
-                }}
-                className="mt-4 h-11 rounded-md border border-red-300 bg-white px-4 font-semibold text-red-700 hover:bg-red-100"
-              >
-                Reintentar
-              </button>
-            )}
-          </section>
-        </div>
-      </main>
+            Reintentar
+          </button>
+        )}
+      </section>,
     )
   }
 
@@ -227,116 +209,100 @@ export function MatchDetail() {
     match.status === 'propuesto' && mySide === 'rival' && !viewer.isOwner && !viewer.canAccept && !viewer.canReject
   const waitingRival = match.status === 'propuesto' && viewer.isOwner
   const hasActions = viewer.canAccept || viewer.canReject || viewer.canCancel
+  const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3.5'
 
   return (
-    <main className="min-h-screen bg-gray-50 p-4">
-      <div className="mx-auto max-w-3xl">
-        {backLink}
+    <>
+      {shell(
+        <>
+          {actionError ? <Banner>{actionError}</Banner> : null}
 
-        {actionError ? (
-          <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-            {actionError}
-          </div>
-        ) : null}
-
-        <article aria-labelledby="match-title" className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-              {SPORT_LABELS[match.sport] ?? match.sport}
-            </span>
-            <MatchStatusBadge status={match.status} />
-          </div>
-
-          <h1
-            id="match-title"
-            ref={titleRef}
-            tabIndex={-1}
-            className="mt-4 text-center text-xl font-bold break-words text-gray-900 focus:outline-none focus-visible:outline-2 focus-visible:outline-indigo-600 sm:text-2xl"
-          >
-            {proponente?.name ?? 'Equipo'} vs {rival?.name ?? 'Equipo'}
-          </h1>
-
-          <div className="mt-4 flex items-start justify-center gap-3 sm:gap-6">
-            <TeamBlock team={proponente} side="proponente" mySide={mySide} />
-            <span aria-hidden="true" className="pt-3 text-sm font-semibold text-gray-400">
-              vs
-            </span>
-            <TeamBlock team={rival} side="rival" mySide={mySide} />
-          </div>
-
-          <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="font-medium text-gray-500">Fecha</dt>
-              <dd className="text-gray-900 first-letter:uppercase">{formatLongDay(match.startAt)}</dd>
-              <dd className="text-gray-900">{formatTimeRange(match.startAt, match.endAt)} h</dd>
+          <dl className={`px-4 py-1 text-base sm:px-6 ${CARD_CLASS} divide-y-2 divide-losa`}>
+            <div className={rowClass}>
+              <dt className="text-tiza">Fecha</dt>
+              <dd className="text-right font-bold first-letter:uppercase">{formatLongDay(match.startAt)}</dd>
             </div>
-            <div>
-              <dt className="font-medium text-gray-500">Cancha</dt>
-              <dd>
+            <div className={rowClass}>
+              <dt className="text-tiza">Horario</dt>
+              <dd className="text-right font-bold">{formatTimeRange(match.startAt, match.endAt)} h</dd>
+            </div>
+            <div className={rowClass}>
+              <dt className="text-tiza">Cancha</dt>
+              <dd className="min-w-0 text-right">
                 <Link
                   to={venueDetailPath(match.venue.id)}
-                  className="font-semibold break-words text-indigo-600 hover:text-indigo-700"
+                  className="font-bold break-words text-cancha underline decoration-2 underline-offset-4 hover:text-cancha-oscuro"
                 >
                   {match.venue.name}
                 </Link>
+                <span className="block text-sm break-words text-tiza">{match.venue.address}</span>
+                <span className="block text-sm break-words text-tiza">{match.venue.city}</span>
               </dd>
-              <dd className="break-words text-gray-700">{match.venue.address}</dd>
-              <dd className="break-words text-gray-700">{match.venue.city}</dd>
             </div>
-            <div>
-              <dt className="font-medium text-gray-500">Organiza</dt>
-              <dd className="break-words text-gray-900">{match.owner.name}</dd>
+            <div className={rowClass}>
+              <dt className="text-tiza">Organiza</dt>
+              <dd className="min-w-0 text-right font-bold break-words">{match.owner.name}</dd>
             </div>
           </dl>
 
           {waitingRival ? (
-            <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <Banner tone="warning" role={null}>
               Esperando la respuesta de {rival?.name ?? 'el rival'}.
-            </p>
+            </Banner>
           ) : null}
 
           {showOnlyCaptain ? (
-            <p className="mt-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+            <Banner tone="info" role={null}>
               {ONLY_CAPTAIN_MESSAGE}
+            </Banner>
+          ) : null}
+
+          {viewer.canAccept ? (
+            <p className="text-base text-tiza">
+              Si aceptas, el partido queda confirmado para los dos equipos. Si lo rechazas, no se puede deshacer.
             </p>
           ) : null}
 
           {hasActions ? (
-            <div className="mt-6 flex flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:justify-end">
               {viewer.canAccept ? (
-                <button
-                  type="button"
+                <Button
+                  size="lg"
                   onClick={() => void runAction('accept')}
                   disabled={busy !== null}
-                  className="h-11 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 sm:order-last"
+                  className="sm:order-last sm:min-w-48"
                 >
                   {busy === 'accept' ? 'Aceptando…' : 'Aceptar'}
-                </button>
+                </Button>
               ) : null}
               {viewer.canReject ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirm('reject')}
-                  disabled={busy !== null}
-                  className="h-11 rounded-md border border-red-200 bg-white px-4 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
-                >
+                <Button variant="danger" size="lg" onClick={() => setConfirm('reject')} disabled={busy !== null}>
                   Rechazar
-                </button>
+                </Button>
               ) : null}
               {viewer.canCancel ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirm('cancel')}
-                  disabled={busy !== null}
-                  className="h-11 rounded-md border border-red-200 bg-white px-4 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
-                >
+                <Button variant="danger" size="lg" onClick={() => setConfirm('cancel')} disabled={busy !== null}>
                   Cancelar partido
-                </button>
+                </Button>
               ) : null}
             </div>
           ) : null}
-        </article>
-      </div>
+        </>,
+        <div className="mt-4">
+          <MatchupSplit
+            variant="court"
+            as="h1"
+            titleId="match-title"
+            titleRef={titleRef}
+            left={{ name: proponente?.name ?? 'Equipo', caption: MATCH_SIDE_LABELS.proponente, mine: mySide === 'proponente' }}
+            right={{ name: rival?.name ?? 'Equipo', caption: MATCH_SIDE_LABELS.rival, mine: mySide === 'rival' }}
+          />
+        </div>,
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-borde">{SPORT_LABELS[match.sport] ?? match.sport}</span>
+          <MatchStatusBadge status={match.status} />
+        </div>,
+      )}
 
       {confirm === 'reject' ? (
         <ConfirmModal
@@ -364,6 +330,6 @@ export function MatchDetail() {
           returnFocusFallbackRef={titleRef}
         />
       ) : null}
-    </main>
+    </>
   )
 }

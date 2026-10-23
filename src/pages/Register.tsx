@@ -3,6 +3,10 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
 import { FormField } from '../components/FormField'
+import { Banner } from '../components/ui/Banner'
+import { Button } from '../components/ui/Button'
+import { CourtHeader, Page } from '../components/ui/CourtHeader'
+import { CARD_CLASS } from '../components/ui/styles'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { ApiError } from '../services/api'
@@ -104,17 +108,10 @@ export function Register() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-6 shadow-sm sm:max-w-md">
-        <h1 className="mb-6 text-2xl font-bold text-gray-900">Crear cuenta</h1>
-        {generalError ? (
-          <div
-            role="alert"
-            className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-          >
-            {generalError}
-          </div>
-        ) : null}
+    <Page width="auth" overlap header={<CourtHeader width="auth" overlap subtitle="Equipos, canchas y partidos amistosos." />}>
+      <div className={`mx-auto w-full max-w-sm p-6 sm:max-w-md sm:p-8 ${CARD_CLASS}`}>
+        <h1 className="mb-6 text-t2 titulo">Crear cuenta</h1>
+        {generalError ? <Banner className="mb-4">{generalError}</Banner> : null}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <FormField
             id="nombre"
@@ -163,21 +160,17 @@ export function Register() {
             error={fieldErrors.comunaIds}
             disabled={submitting}
           />
-          <button
-            type="submit"
-            disabled={submitting}
-            className="h-11 w-full rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
+          <Button type="submit" disabled={submitting} size="lg" block>
             {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
-          </button>
+          </Button>
         </form>
-        <p className="mt-4 text-center text-sm text-gray-600">
+        <p className="mt-5 text-center text-base text-tiza">
           ¿Ya tienes cuenta?{' '}
-          <Link to={ROUTES.login} className="font-medium text-indigo-600 hover:text-indigo-700">
+          <Link to={ROUTES.login} className="font-bold text-cancha underline decoration-2 underline-offset-4 hover:text-cancha-oscuro">
             Inicia sesión
           </Link>
         </p>
       </div>
-    </main>
+    </Page>
   )
 }
