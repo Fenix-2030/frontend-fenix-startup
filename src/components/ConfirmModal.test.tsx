@@ -78,4 +78,21 @@ describe('ConfirmModal', () => {
 
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeDisabled()
   })
+
+  it('cancelLabel personaliza el botón de descarte (default "Cancelar")', async () => {
+    const onCancel = vi.fn()
+    render(
+      <ConfirmModal
+        title="Cancelar partido"
+        message="Es definitivo"
+        confirmLabel="Cancelar partido"
+        cancelLabel="Volver"
+        onConfirm={vi.fn()}
+        onCancel={onCancel}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Volver' }))
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
 })

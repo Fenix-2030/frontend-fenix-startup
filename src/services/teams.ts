@@ -68,6 +68,33 @@ export interface UpdateTeamPayload {
   comunaIds?: string[]
 }
 
+/** SCRUM-46: rival sugerido (solo datos públicos del equipo). */
+export interface RivalTeam {
+  id: string
+  name: string
+  sport: Sport
+  logoUrl: string | null
+  comunas: Comuna[]
+  /** Comunas en común con mi equipo (el BE ordena por este valor, desc). */
+  sharedComunas: number
+}
+
+export interface RivalsPage {
+  teams: RivalTeam[]
+  total: number
+  limit: number
+  offset: number
+  /** false si MI equipo no tiene comunas: no hay afinidad para sugerir. */
+  teamHasComunas: boolean
+}
+
+export interface RivalsParams {
+  /** Búsqueda por nombre (2..60 tras trim). Vacía → no se envía `q`. */
+  q?: string
+  limit?: number
+  offset?: number
+}
+
 interface ApiEnvelope<T> {
   status: 'success'
   data: T
@@ -164,4 +191,33 @@ export async function removeMember(
   await apiDelete(`${teamPath(teamId)}/members/${encodeURIComponent(userId)}`, {
     authToken: accessToken,
   })
+}
+
+/**
+ * GET /api/teams/:teamId/rivals?q=&limit=&offset= (SCRUM-46, solo capitán).
+ * `q` vacío o solo espacios NO se envía (el BE responde 400 a `q=`).
+ */
+export async function listRivals(
+  accessToken: string,
+  teamId: string,
+  params: RivalsParams,
+  signal?: AbortSignal,
+): Promise<RivalsPage> {
+  const query = new URLSearchParams()
+  const q = params.q?.trim()
+  if (q) {
+    query.set('q', q)
+  }
+  if (params.limit !== undefined) {
+    query.set('limit', String(params.limit))
+  }
+  if (params.offset !== undefined) {
+    query.set('offset', String(params.offset))
+  }
+  const qs = query.toString()
+  const envelope = await apiGet<ApiEnvelope<RivalsPage>>(`${teamPath(teamId)}/rivals${qs ? `?${qs}` : ''}`, {
+    authToken: accessToken,
+    signal,
+  })
+  return envelope.data
 }

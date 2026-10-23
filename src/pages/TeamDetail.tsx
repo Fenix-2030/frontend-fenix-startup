@@ -8,7 +8,7 @@ import { MemberActions } from '../components/MemberActions'
 import { Spinner } from '../components/Spinner'
 import { TeamAvatar } from '../components/TeamAvatar'
 import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
-import { ROUTES } from '../constants/routes'
+import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
@@ -266,6 +266,12 @@ export function TeamDetail() {
                 </div>
                 {isCaptain && !isArchived ? (
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <Link
+                      to={newMatchPath(state.detail.id)}
+                      className="inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"
+                    >
+                      Proponer partido
+                    </Link>
                     <button
                       type="button"
                       onClick={() => setAddOpen(true)}

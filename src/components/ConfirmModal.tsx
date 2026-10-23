@@ -5,6 +5,8 @@ export interface ConfirmModalProps {
   title: string
   message: string
   confirmLabel: string
+  /** Texto del botón que descarta el modal (default "Cancelar"). */
+  cancelLabel?: string
   /** true = acción destructiva (rojo); false = acción primaria (indigo). */
   danger?: boolean
   /** true mientras la acción está en curso: deshabilita ambos botones. */
@@ -20,6 +22,7 @@ export function ConfirmModal({
   title,
   message,
   confirmLabel,
+  cancelLabel = 'Cancelar',
   danger = false,
   busy = false,
   onConfirm,
@@ -44,7 +47,7 @@ export function ConfirmModal({
           disabled={busy}
           className="h-11 rounded-md border border-gray-300 bg-white px-4 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
         >
-          Cancelar
+          {cancelLabel}
         </button>
         <button
           type="button"

@@ -120,6 +120,11 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(screen.getByRole('button', { name: 'Agregar jugador' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Eliminar equipo' })).toBeInTheDocument()
+    // SCRUM-32: el capitán propone partidos con su equipo preseleccionado.
+    expect(screen.getByRole('link', { name: 'Proponer partido' })).toHaveAttribute(
+      'href',
+      '/partidos/nuevo?teamId=team-1',
+    )
     expect(screen.getByText('ana@example.com')).toBeInTheDocument()
     expect(screen.getByText('bob@example.com')).toBeInTheDocument()
     // Acciones por miembro (desktop inline): Hacer capitán y Quitar por cada miembro.
@@ -135,6 +140,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     // Badge de rol propio en el header + badge del jugador en su fila.
     expect(screen.getAllByText('Jugador')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Proponer partido' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()

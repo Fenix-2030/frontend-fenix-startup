@@ -8,12 +8,17 @@ import { useAuth } from '../context/auth-context'
 import type { AuthContextValue } from '../context/auth-context'
 import { routes } from '../router'
 import { login, logout, refresh } from '../services/auth'
+import { listMatches } from '../services/matches'
 
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
   refresh: vi.fn(),
   logout: vi.fn(),
+}))
+
+vi.mock('../services/matches', () => ({
+  listMatches: vi.fn(),
 }))
 
 const anaUser = {
@@ -47,6 +52,7 @@ describe('Home', () => {
   beforeEach(() => {
     captured = null
     vi.clearAllMocks()
+    vi.mocked(listMatches).mockRejectedValue(new Error('sin backend'))
   })
 
   it('sin sesión: Home pública con link a /login y sin botón Cerrar sesión (FE-05)', async () => {
@@ -100,5 +106,29 @@ describe('Home', () => {
     expect(logout).toHaveBeenCalledTimes(1)
     expect(await screen.findByRole('link', { name: 'Iniciá sesión' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
+  })
+
+  it('con sesión: "Partidos" muestra el badge de recibidos pendientes (SCRUM-32)', async () => {
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 3, limit: 1, offset: 0 })
+    renderHome()
+
+    const link = await screen.findByRole('link', { name: /^Partidos.*3 pendientes de respuesta$/ })
+    expect(link).toHaveAttribute('href', '/partidos?tab=recibidos')
+    expect(listMatches).toHaveBeenCalledWith(
+      'at-1',
+      { scope: 'received', status: 'propuesto', limit: 1 },
+      expect.anything(),
+    )
+  })
+
+  it('con sesión: si el conteo falla o es 0, "Partidos" va sin badge', async () => {
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    renderHome()
+
+    const link = await screen.findByRole('link', { name: 'Partidos' })
+    expect(link).toHaveAttribute('href', '/partidos')
+    await waitFor(() => expect(listMatches).toHaveBeenCalled())
+    expect(screen.getByRole('link', { name: 'Partidos' })).toBeInTheDocument()
   })
 })

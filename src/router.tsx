@@ -5,6 +5,9 @@ import { ROUTES } from './constants/routes'
 import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
+import { MatchDetail } from './pages/MatchDetail'
+import { Matches } from './pages/Matches'
+import { NewMatch } from './pages/NewMatch'
 import { NewVenue } from './pages/NewVenue'
 import { Profile } from './pages/Profile'
 import { Register } from './pages/Register'
@@ -30,6 +33,9 @@ export const routes = [
   protectedRoute(ROUTES.venuesNew, <NewVenue />),
   protectedRoute(ROUTES.venueDetail, <VenueDetail />),
   protectedRoute(ROUTES.venueEdit, <EditVenue />),
+  protectedRoute(ROUTES.matches, <Matches />),
+  protectedRoute(ROUTES.matchesNew, <NewMatch />),
+  protectedRoute(ROUTES.matchDetail, <MatchDetail />),
   { path: '*', element: <Navigate to={ROUTES.home} replace /> },
 ]
 
