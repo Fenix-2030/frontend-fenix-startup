@@ -1,5 +1,6 @@
 import type { SportToken } from '../constants/sports'
 import { apiDelete, apiGet, apiPatch, apiPost } from './api'
+import type { Comuna } from './comunas'
 
 /**
  * Servicio de canchas: consume el wire-contract congelado en SCRUM-16
@@ -18,6 +19,11 @@ export interface VenueSummary {
   lat: number | null
   lng: number | null
   createdAt: string
+  /**
+   * SCRUM-47: comuna de la cancha (`null` en canchas anteriores a la feature).
+   * Opcional porque el BE previo a SCRUM-47 no la serializa.
+   */
+  comuna?: Comuna | null
 }
 
 export interface VenueOwner {
@@ -47,6 +53,8 @@ export interface VenueCreatePayload {
   lat?: number
   lng?: number
   photos?: string[]
+  /** SCRUM-47: obligatoria en el alta (el BE previo la ignora). */
+  comunaId?: string
 }
 
 /** PATCH parcial: solo campos cambiados; lat/lng aceptan null para limpiar. */

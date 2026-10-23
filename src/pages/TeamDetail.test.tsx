@@ -526,4 +526,17 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
   })
+
+  it('AC-D4: el detalle muestra las comunas del equipo como chips', async () => {
+    renderDetail('jugador', makeTeamDetail({ comunas: [{ id: 'macul', nombre: 'Macul' }, { id: 'nunoa', nombre: 'Ñuñoa' }] }))
+    const list = await screen.findByRole('list', { name: 'Comunas' })
+    expect(list).toHaveTextContent('Macul')
+    expect(list).toHaveTextContent('Ñuñoa')
+  })
+
+  it('sin comunas no muestra la lista de chips', async () => {
+    renderDetail('jugador')
+    await screen.findByRole('heading', { level: 1, name: 'Los Pumas' })
+    expect(screen.queryByRole('list', { name: 'Comunas' })).not.toBeInTheDocument()
+  })
 })

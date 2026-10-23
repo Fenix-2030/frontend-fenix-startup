@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ComunaPicker } from '../components/ComunaPicker'
 import { FormField } from '../components/FormField'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { ApiError } from '../services/api'
+import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { normalizeEmail, toFieldErrors, validateEmail, validateName, validatePassword } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
 
-type FieldErrors = Partial<Record<'nombre' | 'email' | 'password', string>>
+type FieldErrors = Partial<Record<'nombre' | 'email' | 'password' | 'comunaIds', string>>
 
-const REGISTER_FIELDS = ['nombre', 'email', 'password'] as const
+const REGISTER_FIELDS = ['nombre', 'email', 'password', 'comunaIds'] as const
 const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Reintentá en unos minutos.'
 
 function focusFirstFieldError(errors: FieldErrors): void {
@@ -26,6 +28,7 @@ export function Register() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [comunaIds, setComunaIds] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
@@ -50,7 +53,10 @@ export function Register() {
     if (passwordError) {
       clientErrors.password = passwordError
     }
-    if (clientErrors.nombre || clientErrors.email || clientErrors.password) {
+    if (comunaIds.length < 1 || comunaIds.length > COMUNAS_MAX) {
+      clientErrors.comunaIds = COMUNAS_COUNT_ERROR
+    }
+    if (clientErrors.nombre || clientErrors.email || clientErrors.password || clientErrors.comunaIds) {
       setFieldErrors(clientErrors)
       focusFirstFieldError(clientErrors)
       return
@@ -59,7 +65,7 @@ export function Register() {
 
     setSubmitting(true)
     try {
-      await register({ email: normalizeEmail(email), password, nombre: nombre.trim() })
+      await register({ email: normalizeEmail(email), password, nombre: nombre.trim(), comunaIds })
       navigate(ROUTES.home, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
@@ -128,6 +134,20 @@ export function Register() {
             autoComplete="new-password"
             hint="Mínimo 8 caracteres"
             error={fieldErrors.password}
+            disabled={submitting}
+          />
+          <ComunaPicker
+            id="comunaIds"
+            label="Comunas donde juegas"
+            value={comunaIds}
+            onChange={(ids) => {
+              setComunaIds(ids)
+              if (fieldErrors.comunaIds && ids.length > 0) {
+                setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
+              }
+            }}
+            hint="Elegí hasta 5. Las usamos para sugerirte rivales cerca."
+            error={fieldErrors.comunaIds}
             disabled={submitting}
           />
           <button

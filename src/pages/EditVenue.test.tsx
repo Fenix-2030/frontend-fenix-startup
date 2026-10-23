@@ -6,8 +6,16 @@ import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
+import { getComunas } from '../services/comunas'
 import { getVenue, updateVenue } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
+import { COMUNAS_FIXTURE, findReadyCombobox, pickComuna } from '../test/comunas-fixtures'
+
+vi.mock('../services/comunas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/comunas')>()),
+  getComunas: vi.fn(),
+  getCachedComunas: vi.fn(() => null),
+}))
 
 vi.mock('../services/venues', () => ({
   createVenue: vi.fn(),
@@ -30,6 +38,7 @@ const venueDetail: VenueDetail = {
   createdAt: '2026-10-20T00:00:00.000Z',
   updatedAt: '2026-10-20T00:00:00.000Z',
   owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+  comuna: { id: 'nunoa', nombre: 'Ñuñoa' },
 }
 
 function renderEdit(
@@ -49,6 +58,7 @@ function renderEdit(
           login: vi.fn(),
           register: vi.fn(),
           logout: vi.fn(),
+          updateUser: vi.fn(),
         }}
       >
         <RouterProvider router={router} />
@@ -66,6 +76,7 @@ async function reachConfirm(user: ReturnType<typeof userEvent.setup>): Promise<v
 describe('EditVenue (AC-F6)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
   })
 
   it('precarga los datos actuales y hace PATCH con SOLO los campos cambiados (AC-F6)', async () => {
@@ -236,5 +247,41 @@ describe('EditVenue (AC-F6)', () => {
     vi.mocked(getVenue).mockResolvedValue(venueDetail)
     renderEdit({ userId: null, accessToken: 'no-es-un-jwt' })
     expect(await screen.findByText('Solo el dueño de la cancha puede editarla')).toBeInTheDocument()
+  })
+
+  it('SCRUM-47: cambiar la comuna manda SOLO comunaId en el PATCH', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    vi.mocked(updateVenue).mockResolvedValue({ ...venueDetail, comuna: { id: 'providencia', nombre: 'Providencia' } })
+    renderEdit()
+    await screen.findByRole('heading', { name: 'Editar cancha' })
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByRole('list', { name: 'Comuna elegida' })).toHaveTextContent('Ñuñoa')
+    await pickComuna(user, 'Comuna', 'provi', 'Providencia')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    expect(screen.getByText('Providencia')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateVenue).toHaveBeenCalledWith('v-1', { comunaId: 'providencia' }, 'at-1')
+  })
+
+  it('SCRUM-47: una cancha sin comuna (anterior a la feature) exige elegirla antes de avanzar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, comuna: null })
+    vi.mocked(updateVenue).mockResolvedValue(venueDetail)
+    renderEdit()
+    await screen.findByRole('heading', { name: 'Editar cancha' })
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await findReadyCombobox('Comuna')
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
+    await pickComuna(user, 'Comuna', 'ñuñ', 'Ñuñoa')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateVenue).toHaveBeenCalledWith('v-1', { comunaId: 'nunoa' }, 'at-1')
   })
 })

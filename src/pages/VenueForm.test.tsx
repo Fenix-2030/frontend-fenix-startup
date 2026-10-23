@@ -1,7 +1,15 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../services/comunas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/comunas')>()),
+  getComunas: vi.fn(),
+  getCachedComunas: vi.fn(() => null),
+}))
 import { ApiError } from '../services/api'
+import { getComunas } from '../services/comunas'
+import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
 import { VenueForm } from './VenueForm'
 import type { VenueFormValues } from './VenueForm'
 
@@ -20,6 +28,7 @@ async function fillStep1(user: ReturnType<typeof userEvent.setup>): Promise<void
 
 async function fillStep2(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.type(screen.getByLabelText('Ciudad'), 'Córdoba')
+  await pickComuna(user, 'Comuna', 'nunoa', 'Ñuñoa')
   await user.type(screen.getByLabelText('Dirección'), 'Av. Siempre Viva 742')
 }
 
@@ -40,6 +49,7 @@ async function reachConfirmStep(user: ReturnType<typeof userEvent.setup>): Promi
 describe('VenueForm (multi-paso)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
   })
 
   it('paso 1: Siguiente deshabilitado sin nombre ni deporte (AC-F2)', async () => {
@@ -269,6 +279,7 @@ describe('VenueForm (multi-paso)', () => {
       name: 'Cancha Los Robles',
       sports: ['futbol'],
       city: 'Córdoba',
+      comunaId: 'nunoa',
       address: 'Av. Siempre Viva 742',
       lat: '',
       lng: '',
@@ -448,5 +459,46 @@ describe('VenueForm (multi-paso)', () => {
     expect(screen.getByText('Esa foto ya está agregada')).toBeInTheDocument()
     expect(screen.getByText('Paso 3 de 4: Fotos')).toBeInTheDocument()
     expect(screen.getByText('1 de 5 fotos')).toBeInTheDocument()
+  })
+
+  describe('comuna (SCRUM-47)', () => {
+    it('AC-D6: el paso de Ubicación exige la comuna para avanzar', async () => {
+      const user = userEvent.setup()
+      renderForm()
+      await fillStep1(user)
+      await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+      await user.type(screen.getByLabelText('Ciudad'), 'Santiago')
+      await user.type(screen.getByLabelText('Dirección'), 'Av. Grecia 2001')
+      expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
+
+      await pickComuna(user, 'Comuna', 'nunoa', 'Ñuñoa')
+      expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled()
+
+      // Quitarla muestra el error inline (campo tocado) y vuelve a bloquear.
+      await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
+      expect(screen.getByText('Elegí la comuna de la cancha')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
+    })
+
+    it('el resumen muestra el nombre de la comuna elegida', async () => {
+      const user = userEvent.setup()
+      renderForm()
+      await reachConfirmStep(user)
+      expect(screen.getByText('Ñuñoa')).toBeInTheDocument()
+    })
+
+    it('AC-D5: un 400 con errors[comunaId] vuelve al paso 2 y lo muestra junto al campo', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi
+        .fn()
+        .mockRejectedValue(new ApiError('Datos inválidos', 400, [{ field: 'comunaId', message: 'Comuna inválida' }]))
+      renderForm({ onSubmit })
+      await reachConfirmStep(user)
+      await user.click(screen.getByRole('button', { name: 'Confirmar registro' }))
+
+      expect(await screen.findByText('Comuna inválida')).toBeInTheDocument()
+      expect(screen.getByText('Paso 2 de 4: Ubicación')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Comuna' })).toHaveAttribute('aria-invalid', 'true')
+    })
   })
 })

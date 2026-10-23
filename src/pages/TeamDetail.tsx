@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AddMemberModal } from '../components/AddMemberModal'
+import { ComunaChips } from '../components/ComunaChips'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { EditTeamModal } from '../components/EditTeamModal'
 import { MemberActions } from '../components/MemberActions'
@@ -289,6 +290,11 @@ export function TeamDetail() {
                   </div>
                 ) : null}
               </div>
+              {(state.detail.comunas ?? []).length > 0 ? (
+                <div className="mt-4">
+                  <ComunaChips comunas={state.detail.comunas} />
+                </div>
+              ) : null}
             </header>
 
             <section aria-label="Miembros" className="mt-4 rounded-lg border border-gray-200 bg-white p-6 shadow-sm">

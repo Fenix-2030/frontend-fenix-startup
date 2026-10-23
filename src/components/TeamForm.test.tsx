@@ -2,7 +2,16 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api'
+import { getComunas } from '../services/comunas'
+import { COMUNAS_FIXTURE, NUNOA, findReadyCombobox } from '../test/comunas-fixtures'
 import { TeamForm } from './TeamForm'
+import type { TeamFormProps } from './TeamForm'
+
+vi.mock('../services/comunas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/comunas')>()),
+  getComunas: vi.fn(),
+  getCachedComunas: vi.fn(() => null),
+}))
 
 const logout = vi.fn()
 vi.mock('../context/auth-context', () => ({
@@ -12,7 +21,7 @@ vi.mock('../context/auth-context', () => ({
 function setup(onSubmit = vi.fn().mockResolvedValue(undefined), onCancel?: () => void) {
   render(
     <TeamForm
-      initialValues={{ name: '', sport: 'futbol', logoUrl: '' }}
+      initialValues={{ name: '', sport: 'futbol', logoUrl: '', comunaIds: [] }}
       onSubmit={onSubmit}
       submitLabel="Guardar"
       submittingLabel="Guardando…"
@@ -24,7 +33,10 @@ function setup(onSubmit = vi.fn().mockResolvedValue(undefined), onCancel?: () =>
 }
 
 describe('TeamForm', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
+  })
 
   it('foco al primer campo con error del cliente (nombre antes que logo)', async () => {
     const { user, onSubmit } = setup()
@@ -78,6 +90,7 @@ describe('TeamForm', () => {
       name: 'Pumas',
       sport: 'futbol',
       logoUrl: null,
+      comunaIds: [],
     })
   })
 
@@ -100,5 +113,66 @@ describe('TeamForm', () => {
     const { user } = setup(undefined, onCancel)
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  describe('comunas', () => {
+    function setupWithComunas(props: Partial<TeamFormProps> = {}) {
+      const onSubmit = vi.fn().mockResolvedValue(undefined)
+      render(
+        <TeamForm
+          initialValues={{ name: 'Pumas', sport: 'futbol', logoUrl: '', comunaIds: ['nunoa'] }}
+          knownComunas={[NUNOA]}
+          onSubmit={onSubmit}
+          submitLabel="Guardar"
+          submittingLabel="Guardando…"
+          fallbackError="Falló"
+          {...props}
+        />,
+      )
+      return { onSubmit, user: userEvent.setup() }
+    }
+
+    it('muestra las comunas iniciales como chips y las envía en los valores', async () => {
+      const { user, onSubmit } = setupWithComunas()
+      await findReadyCombobox('Comunas del equipo')
+      expect(screen.getByRole('button', { name: 'Quitar Ñuñoa' })).toBeInTheDocument()
+      expect(screen.getByText('1/5')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ comunaIds: ['nunoa'] }))
+    })
+
+    it('comunasRequired: no deja guardar sin comunas y enfoca el selector', async () => {
+      const { user, onSubmit } = setupWithComunas({ comunasRequired: true })
+      await findReadyCombobox('Comunas del equipo')
+      await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+      expect(screen.getByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Comunas del equipo' })).toHaveFocus()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it('sin comunasRequired permite enviar sin comunas (crear: el BE copia las del capitán)', async () => {
+      const { user, onSubmit } = setupWithComunas()
+      await findReadyCombobox('Comunas del equipo')
+      await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ comunaIds: [] }))
+    })
+
+    it('AC-D5: un 400 con errors[comunaIds] se muestra junto al selector y lo enfoca', async () => {
+      const onSubmit = vi
+        .fn()
+        .mockRejectedValue(new ApiError('Datos inválidos', 400, [{ field: 'comunaIds', message: 'Hay comunas repetidas' }]))
+      const { user } = setupWithComunas({ onSubmit })
+      await findReadyCombobox('Comunas del equipo')
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+      expect(await screen.findByText('Hay comunas repetidas')).toBeInTheDocument()
+      const combobox = screen.getByRole('combobox', { name: 'Comunas del equipo' })
+      expect(combobox).toHaveAttribute('aria-invalid', 'true')
+      await waitFor(() => expect(combobox).toHaveFocus())
+    })
   })
 })

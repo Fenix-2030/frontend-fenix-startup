@@ -115,7 +115,7 @@ export interface ApiRequestOptions {
   authToken?: string
 }
 
-type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 async function apiRequest<T>(
   method: HttpMethod,
@@ -167,6 +167,10 @@ export function apiGet<T>(path: string, options: ApiRequestOptions = {}): Promis
 
 export function apiPost<T>(path: string, body?: unknown, options: ApiRequestOptions = {}): Promise<T> {
   return apiRequest<T>('POST', path, body, options)
+}
+
+export function apiPut<T>(path: string, body: unknown, options: ApiRequestOptions = {}): Promise<T> {
+  return apiRequest<T>('PUT', path, body, options)
 }
 
 export function apiPatch<T>(path: string, body: unknown, options: ApiRequestOptions = {}): Promise<T> {

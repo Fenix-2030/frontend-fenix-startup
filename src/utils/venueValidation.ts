@@ -11,11 +11,21 @@ import type { SportToken } from '../constants/sports'
 import type { ApiFieldError } from '../services/api'
 
 /** Campos que el BE puede traer en errors[] para venues (SCRUM-16). */
-export const VENUE_FIELDS = ['name', 'sports', 'address', 'city', 'lat', 'lng', 'latLng', 'photos'] as const
+export const VENUE_FIELDS = [
+  'name',
+  'sports',
+  'address',
+  'city',
+  'comunaId',
+  'lat',
+  'lng',
+  'latLng',
+  'photos',
+] as const
 
 const STEPS: ReadonlyArray<readonly string[]> = [
   ['name', 'sports'],
-  ['address', 'city', 'lat', 'lng', 'latLng'],
+  ['address', 'city', 'comunaId', 'lat', 'lng', 'latLng'],
   ['photos'],
 ]
 
@@ -60,6 +70,11 @@ export function validateVenueCity(raw: string): string | null {
     return `La ciudad no puede superar los ${VENUE_CITY_MAX_LENGTH} caracteres`
   }
   return null
+}
+
+/** SCRUM-47: la comuna es obligatoria (una sola). */
+export function validateVenueComuna(comunaId: string): string | null {
+  return comunaId.trim() === '' ? 'Elegí la comuna de la cancha' : null
 }
 
 export function validateVenueAddress(raw: string): string | null {

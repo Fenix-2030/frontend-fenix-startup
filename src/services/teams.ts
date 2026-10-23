@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from './api'
+import type { Comuna } from './comunas'
 
 /**
  * Cliente de equipos y membresías (SCRUM-22 FE) — consume el wire-contract
@@ -21,6 +22,8 @@ export interface TeamSummary {
   memberCount: number
   myRole: Role
   createdAt: string
+  /** SCRUM-45: comunas del equipo (ordenadas por nombre). */
+  comunas: Comuna[]
 }
 
 export interface MemberUser {
@@ -45,18 +48,24 @@ export interface TeamDetail {
   createdAt: string
   updatedAt: string
   members: MemberView[]
+  /** SCRUM-45: comunas del equipo (ordenadas por nombre). */
+  comunas: Comuna[]
 }
 
 export interface CreateTeamPayload {
   name: string
   sport: Sport
   logoUrl: string | null
+  /** 1..5 ids. Si se omite, el BE copia las comunas del capitán. */
+  comunaIds?: string[]
 }
 
 export interface UpdateTeamPayload {
   name?: string
   sport?: Sport
   logoUrl?: string | null
+  /** Reemplaza las comunas del equipo (1..5). Solo se envía si cambiaron. */
+  comunaIds?: string[]
 }
 
 interface ApiEnvelope<T> {

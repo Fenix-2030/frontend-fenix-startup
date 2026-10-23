@@ -6,6 +6,7 @@ import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { NewVenue } from './pages/NewVenue'
+import { Profile } from './pages/Profile'
 import { Register } from './pages/Register'
 import { TeamDetail } from './pages/TeamDetail'
 import { TeamsList } from './pages/TeamsList'
@@ -21,6 +22,7 @@ export const routes = [
   { path: ROUTES.home, element: <Home /> },
   { path: ROUTES.login, element: <Login /> },
   { path: ROUTES.register, element: <Register /> },
+  protectedRoute(ROUTES.profile, <Profile />),
   protectedRoute(ROUTES.teams, <TeamsList />),
   protectedRoute(ROUTES.teamsNew, <TeamsNew />),
   protectedRoute(ROUTES.teamDetail, <TeamDetail />),

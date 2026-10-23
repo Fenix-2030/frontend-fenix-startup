@@ -1,4 +1,5 @@
 import { apiPost } from './api'
+import type { Comuna } from './comunas'
 
 /** Serialización REAL del User según el contrato wire (passwordHash NUNCA viaja). */
 export interface User {
@@ -6,12 +7,16 @@ export interface User {
   email: string
   nombre: string
   createdAt: string
+  /** SCRUM-45: comunas donde juega (ordenadas). Puede faltar en sesiones restauradas por refresh. */
+  comunas?: Comuna[]
 }
 
 export interface RegisterPayload {
   email: string
   password: string
   nombre: string
+  /** 1..5 ids de comuna. Si no se envía, se omite la clave (nunca `null`). */
+  comunaIds?: string[]
 }
 
 export interface LoginPayload {

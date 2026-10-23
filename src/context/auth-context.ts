@@ -12,6 +12,8 @@ export interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>
   register: (payload: RegisterPayload) => Promise<void>
   logout: () => Promise<void>
+  /** Reemplaza el user en memoria (p. ej. tras GET /users/me o al guardar las comunas). */
+  updateUser: (user: User) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
