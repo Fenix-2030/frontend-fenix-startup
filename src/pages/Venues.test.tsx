@@ -53,6 +53,7 @@ function renderVenues(): { logout: ReturnType<typeof vi.fn> } {
         login: vi.fn(),
         register: vi.fn(),
         logout,
+        updateUser: vi.fn(),
       }}
     >
       <RouterProvider router={router} />
@@ -217,6 +218,7 @@ describe('Venues (listado, AC-F4)', () => {
       login: vi.fn(),
       register: vi.fn(),
       logout: vi.fn(),
+      updateUser: vi.fn(),
     })
     const { rerender } = render(
       <AuthContext.Provider value={auth('at-1')}>
@@ -236,5 +238,13 @@ describe('Venues (listado, AC-F4)', () => {
     )
 
     expect(await screen.findByRole('button', { name: 'Cargar más' })).toBeEnabled()
+  })
+
+  it('SCRUM-47: la card muestra la comuna cuando existe', async () => {
+    vi.mocked(listVenues).mockResolvedValue(
+      pageData([{ ...summary('v-1', 'Cancha Los Robles', 'Santiago'), comuna: { id: 'nunoa', nombre: 'Ñuñoa' } }], 1),
+    )
+    renderVenues()
+    expect(await screen.findByText('Ñuñoa · Santiago')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { ComunaSelect } from '../components/ComunaPicker'
 import { FormField } from '../components/FormField'
 import { SportChips } from '../components/SportChips'
 import { Stepper } from '../components/Stepper'
@@ -7,6 +8,8 @@ import { VenueImage } from '../components/VenueImage'
 import { SPORT_LABELS, SPORT_TOKENS, VENUE_NAME_MAX_LENGTH, VENUE_PHOTOS_MAX } from '../constants/sports'
 import type { SportToken } from '../constants/sports'
 import { ApiError } from '../services/api'
+import type { Comuna } from '../services/comunas'
+import { useComunas } from '../hooks/useComunas'
 import { toFieldErrors } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
 import {
@@ -17,9 +20,12 @@ import {
   validatePhotoUrl,
   validateVenueAddress,
   validateVenueCity,
+  validateVenueComuna,
   validateVenueName,
   validateVenueSports,
 } from '../utils/venueValidation'
+
+export const LEGACY_COMUNA_HINT = 'Agregá la comuna para que tu cancha aparezca en las sugerencias'
 
 const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Reintentá en unos minutos.'
 
@@ -28,6 +34,8 @@ export interface VenueFormValues {
   sports: SportToken[]
   address: string
   city: string
+  /** SCRUM-47: id de la comuna ('' = sin elegir). */
+  comunaId: string
   /** lat/lng como texto editable (se validan/parsean en el paso 2). */
   lat: string
   lng: string
@@ -44,6 +52,8 @@ export interface VenueFormProps {
   onSubmit: (values: VenueFormValues) => Promise<void>
   /** Aviso informativo que además deshabilita el guardado (p. ej. cancha archivada). */
   blockedNotice?: string | null
+  /** Comuna actual de la cancha (edición): nombre visible antes de que cargue el catálogo. */
+  initialComuna?: Comuna | null
 }
 
 const EMPTY_VALUES: VenueFormValues = {
@@ -51,6 +61,7 @@ const EMPTY_VALUES: VenueFormValues = {
   sports: [],
   address: '',
   city: '',
+  comunaId: '',
   lat: '',
   lng: '',
   photos: [],
@@ -61,7 +72,7 @@ function valuesOf(partial: Partial<VenueFormValues>): VenueFormValues {
 }
 
 /** Ids de inputs en orden de foco cuando hay errores (sports → primer toggle). */
-const FOCUS_ORDER = ['name', 'sport-futbol', 'city', 'address', 'lat', 'lng', 'photo-url'] as const
+const FOCUS_ORDER = ['name', 'sport-futbol', 'city', 'comunaId', 'address', 'lat', 'lng', 'photo-url'] as const
 
 function focusErrorForStep(errors: Record<string, string>): string | null {
   for (const id of FOCUS_ORDER) {
@@ -77,8 +88,10 @@ function focusErrorForStep(errors: Record<string, string>): string | null {
   return null
 }
 
-export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: VenueFormProps) {
+export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initialComuna }: VenueFormProps) {
   const [values, setValues] = useState<VenueFormValues>(() => valuesOf(initialValues ?? {}))
+  // Catálogo (caché de módulo compartida con el selector) para el nombre de la comuna en el resumen.
+  const { state: comunasState } = useComunas()
   const [step, setStep] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -92,6 +105,9 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
   const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null)
 
   const isCreate = mode === 'create'
+  // Comuna: obligatoria al crear y al editar una cancha que ya tiene (se puede cambiar, no
+  // vaciar). Una cancha anterior a SCRUM-47 (sin comuna) se puede seguir editando sin elegirla.
+  const comunaOptional = !isCreate && (initialValues?.comunaId ?? '') === ''
   const hasBlock = blockedNotice !== null && blockedNotice !== undefined && blockedNotice !== ''
 
   function markTouched(key: string): void {
@@ -148,6 +164,10 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
       const cityError = validateVenueCity(values.city)
       if (cityError) {
         errors.city = cityError
+      }
+      const comunaError = comunaOptional ? null : validateVenueComuna(values.comunaId)
+      if (comunaError) {
+        errors.comunaId = comunaError
       }
       const addressError = validateVenueAddress(values.address)
       if (addressError) {
@@ -285,6 +305,10 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
     }
   }
   const summaryLatLng = parseLatLng(values.lat, values.lng)
+  const knownComunas = initialComuna ? [initialComuna] : []
+  const catalog = comunasState.status === 'ready' ? comunasState.comunas : []
+  const summaryComuna =
+    [...catalog, ...knownComunas].find((comuna) => comuna.id === values.comunaId)?.nombre ?? values.comunaId
 
   return (
     <main className="flex min-h-screen items-start justify-center bg-gray-50 p-4 sm:items-center">
@@ -375,6 +399,20 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
                 error={errs.city}
                 disabled={submitting}
               />
+              <ComunaSelect
+                id="comunaId"
+                label="Comuna"
+                value={values.comunaId}
+                onChange={(id) => setValue('comunaId', id)}
+                knownComunas={knownComunas}
+                error={errs.comunaId}
+                disabled={submitting}
+              />
+              {comunaOptional && values.comunaId === '' ? (
+                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  {LEGACY_COMUNA_HINT}
+                </p>
+              ) : null}
               <FormField
                 id="address"
                 name="address"
@@ -516,6 +554,10 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice }: Venu
                 <div>
                   <dt className="font-medium text-gray-500">Ciudad</dt>
                   <dd className="text-gray-900">{values.city.trim()}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-gray-500">Comuna</dt>
+                  <dd className="text-gray-900">{summaryComuna || '—'}</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-gray-500">Dirección</dt>

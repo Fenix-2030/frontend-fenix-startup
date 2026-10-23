@@ -22,6 +22,7 @@ export const teamSummary: TeamSummary = {
   memberCount: 2,
   myRole: 'capitan',
   createdAt: '2026-10-01T00:00:00.000Z',
+  comunas: [{ id: 'nunoa', nombre: 'Ñuñoa' }],
 }
 
 export const secondTeamSummary: TeamSummary = {
@@ -32,6 +33,7 @@ export const secondTeamSummary: TeamSummary = {
   memberCount: 5,
   myRole: 'jugador',
   createdAt: '2026-10-02T00:00:00.000Z',
+  comunas: [],
 }
 
 export const captainMember: MemberView = {
@@ -58,6 +60,7 @@ export function makeTeamDetail(overrides: Partial<TeamDetail> = {}): TeamDetail 
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
     members: [captainMember, playerMember],
+    comunas: [],
     ...overrides,
   }
 }

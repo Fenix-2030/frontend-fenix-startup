@@ -6,8 +6,16 @@ import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
+import { getCachedComunas, getComunas } from '../services/comunas'
 import { createVenue, getVenue } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
+import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
+
+vi.mock('../services/comunas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/comunas')>()),
+  getComunas: vi.fn(),
+  getCachedComunas: vi.fn(() => null),
+}))
 
 vi.mock('../services/venues', () => ({
   createVenue: vi.fn(),
@@ -52,6 +60,7 @@ function renderPath(path: string): { logout: ReturnType<typeof vi.fn> } {
           login: vi.fn(),
           register: vi.fn(),
           logout,
+          updateUser: vi.fn(),
         }}
       >
         <RouterProvider router={router} />
@@ -66,6 +75,7 @@ async function completeForm(user: ReturnType<typeof userEvent.setup>): Promise<v
   await user.click(screen.getByRole('button', { name: 'Fútbol' }))
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
   await user.type(screen.getByLabelText('Ciudad'), 'Córdoba')
+  await pickComuna(user, 'Comuna', 'nunoa', 'Ñuñoa')
   await user.type(screen.getByLabelText('Dirección'), 'Av. Siempre Viva 742')
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
   await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
@@ -76,6 +86,8 @@ async function completeForm(user: ReturnType<typeof userEvent.setup>): Promise<v
 describe('NewVenue (AC-F1, AC-F3)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
+    vi.mocked(getCachedComunas).mockReturnValue(null)
   })
 
   it('completa los 4 pasos, hace POST con el body exacto y navega al detalle con toast (AC-F1)', async () => {
@@ -94,6 +106,7 @@ describe('NewVenue (AC-F1, AC-F3)', () => {
         sports: ['futbol'],
         city: 'Córdoba',
         address: 'Av. Siempre Viva 742',
+        comunaId: 'nunoa',
         photos: ['https://cdn.example.com/f1.jpg'],
       },
       'at-1',
@@ -128,5 +141,24 @@ describe('NewVenue (AC-F1, AC-F3)', () => {
 
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
     expect(screen.getByRole('heading', { level: 1, name: 'Registrar cancha' })).toBeInTheDocument()
+  })
+
+  it('AC-D5: un 400 con errors[comunaId] se muestra junto al campo Comuna en el paso 2', async () => {
+    const user = userEvent.setup()
+    vi.mocked(createVenue).mockRejectedValue(
+      new ApiError('Datos de cancha inválidos', 400, [{ field: 'comunaId', message: 'Comuna inválida: nunoa' }]),
+    )
+    renderPath('/venues/new')
+
+    await completeForm(user)
+    // El catálogo ya quedó en la caché de módulo (como en la app): el selector vuelve listo.
+    vi.mocked(getCachedComunas).mockReturnValue(COMUNAS_FIXTURE)
+    await user.click(screen.getByRole('button', { name: 'Confirmar registro' }))
+
+    expect(await screen.findByText('Comuna inválida: nunoa')).toBeInTheDocument()
+    expect(screen.getByText('Paso 2 de 4: Ubicación')).toBeInTheDocument()
+    const combobox = screen.getByRole('combobox', { name: 'Comuna' })
+    expect(combobox).toHaveAttribute('aria-invalid', 'true')
+    expect(combobox).toHaveFocus()
   })
 })

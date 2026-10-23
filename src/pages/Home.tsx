@@ -36,6 +36,14 @@ export function Home() {
                   Canchas
                 </Link>
               </li>
+              <li className="sm:col-span-2">
+                <Link
+                  to={ROUTES.profile}
+                  className="flex h-full min-h-11 items-center justify-center rounded-md border border-indigo-300 bg-white px-4 py-3 font-semibold text-indigo-700 hover:bg-indigo-50 focus:outline-2 focus:outline-indigo-500"
+                >
+                  Mi perfil
+                </Link>
+              </li>
             </ul>
           </nav>
           <button

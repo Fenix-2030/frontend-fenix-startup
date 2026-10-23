@@ -116,6 +116,11 @@ export function TeamsList() {
                     <span className="mt-1 inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
                       {ROLE_LABELS[team.myRole]}
                     </span>
+                    {(team.comunas ?? []).length > 0 ? (
+                      <p className="mt-1 truncate text-xs text-gray-500">
+                        {team.comunas.map((comuna) => comuna.nombre).join(' · ')}
+                      </p>
+                    ) : null}
                   </div>
                 </Link>
               </li>

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,14 @@ import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { register } from '../services/auth'
 import type { AuthData } from '../services/auth'
+import { getComunas } from '../services/comunas'
+import { COMUNAS_FIXTURE, findReadyCombobox, pickComuna } from '../test/comunas-fixtures'
+
+vi.mock('../services/comunas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/comunas')>()),
+  getComunas: vi.fn(),
+  getCachedComunas: vi.fn(() => null),
+}))
 
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
@@ -36,11 +44,13 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Nombre'), 'Ana')
   await user.type(screen.getByLabelText('Email'), 'ana@example.com')
   await user.type(screen.getByLabelText('Contraseña'), 'password123')
+  await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 }
 
 describe('Register', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
   })
 
   it('valida los tres campos en el cliente sin llamar a la API', async () => {
@@ -141,11 +151,17 @@ describe('Register', () => {
     await user.type(screen.getByLabelText('Nombre'), '  Ana  ')
     await user.type(screen.getByLabelText('Email'), '  ANA@Example.COM ')
     await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     await screen.findByText('Hola, Ana')
-    expect(register).toHaveBeenCalledWith({ email: 'ana@example.com', password: 'password123', nombre: 'Ana' })
+    expect(register).toHaveBeenCalledWith({
+      email: 'ana@example.com',
+      password: 'password123',
+      nombre: 'Ana',
+      comunaIds: ['nunoa'],
+    })
   })
 
   it('el link "Iniciá sesión" lleva a /login', async () => {
@@ -168,5 +184,101 @@ describe('Register', () => {
     expect(screen.getByLabelText('Nombre').className).toContain('h-11')
     expect(screen.getByLabelText('Email').className).toContain('h-11')
     expect(screen.getByLabelText('Contraseña').className).toContain('h-11')
+  })
+
+  it('AC-D1: no se puede registrar sin comunas (error junto al campo y foco en el selector)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await findReadyCombobox('Comunas donde juegas')
+    await user.type(screen.getByLabelText('Nombre'), 'Ana')
+    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+    const combobox = screen.getByRole('combobox', { name: 'Comunas donde juegas' })
+    expect(combobox).toHaveAttribute('aria-invalid', 'true')
+    expect(combobox).toHaveFocus()
+    expect(register).not.toHaveBeenCalled()
+
+    // Elegir una comuna limpia el error.
+    await pickComuna(user, 'Comunas donde juegas', 'provi', 'Providencia')
+    expect(screen.queryByText('Elegí entre 1 y 5 comunas')).not.toBeInTheDocument()
+  })
+
+  it('AC-D1: con varias comunas envía comunaIds en el orden elegido', async () => {
+    const user = userEvent.setup()
+    vi.mocked(register).mockResolvedValue({ user: { ...anaUser, comunas: [] }, accessToken: 'at-1' })
+    renderPage()
+    await fillValidForm(user)
+    await pickComuna(user, 'Comunas donde juegas', 'maipu', 'Maipú')
+    expect(within(screen.getByRole('list', { name: 'Comunas elegidas' })).getAllByRole('listitem')).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    await screen.findByText('Hola, Ana')
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ comunaIds: ['nunoa', 'maipu'] }))
+  })
+
+  it('AC-D5: un 400 con errors[comunaIds] se muestra junto al selector', async () => {
+    const user = userEvent.setup()
+    vi.mocked(register).mockRejectedValue(
+      new ApiError('Datos de registro inválidos', 400, [{ field: 'comunaIds', message: 'Comuna inválida: nunoa' }]),
+    )
+    renderPage()
+    await fillValidForm(user)
+
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Comuna inválida: nunoa')).toBeInTheDocument()
+    const combobox = screen.getByRole('combobox', { name: 'Comunas donde juegas' })
+    expect(combobox).toHaveAttribute('aria-invalid', 'true')
+    expect(combobox).toHaveAccessibleDescription(expect.stringContaining('Comuna inválida: nunoa'))
+  })
+
+  it('review #1: Enter en el selector con una búsqueda sin coincidencias no envía el registro', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await fillValidForm(user)
+    await user.type(screen.getByRole('combobox', { name: 'Comunas donde juegas' }), 'zzz{Enter}')
+    expect(register).not.toHaveBeenCalled()
+  })
+
+  it('review #2: tras un 409 el foco va al email (ya rehabilitado)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(register).mockRejectedValue(new ApiError('El email ya está registrado', 409))
+    renderPage()
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    await screen.findByText('El email ya está registrado')
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus())
+  })
+
+  it('review #2: tras un 400 con errors[comunaIds] el foco va al selector', async () => {
+    const user = userEvent.setup()
+    vi.mocked(register).mockRejectedValue(
+      new ApiError('Datos inválidos', 400, [{ field: 'comunaIds', message: 'Comuna inválida: nunoa' }]),
+    )
+    renderPage()
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    await screen.findByText('Comuna inválida: nunoa')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Comunas donde juegas' })).toHaveFocus())
+  })
+
+  it('review #5: con el catálogo caído, enviar sin comunas enfoca "Reintentar"', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getComunas).mockRejectedValue(new Error('red'))
+    renderPage()
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+    await user.type(screen.getByLabelText('Nombre'), 'Ana')
+    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+    await waitFor(() => expect(retry).toHaveFocus())
+    expect(register).not.toHaveBeenCalled()
   })
 })

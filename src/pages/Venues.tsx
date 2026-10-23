@@ -262,7 +262,9 @@ export function Venues() {
                 <div className="space-y-2 p-4">
                   <h2 className="text-lg font-semibold text-gray-900">{venue.name}</h2>
                   <SportChips sports={venue.sports} />
-                  <p className="text-sm text-gray-500">{venue.city}</p>
+                  <p className="text-sm text-gray-500">
+                    {venue.comuna ? `${venue.comuna.nombre} · ${venue.city}` : venue.city}
+                  </p>
                 </div>
               </Link>
             </li>

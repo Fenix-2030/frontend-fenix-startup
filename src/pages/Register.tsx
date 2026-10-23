@@ -1,23 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ComunaPicker } from '../components/ComunaPicker'
 import { FormField } from '../components/FormField'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { ApiError } from '../services/api'
+import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { normalizeEmail, toFieldErrors, validateEmail, validateName, validatePassword } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
 
-type FieldErrors = Partial<Record<'nombre' | 'email' | 'password', string>>
+type FieldErrors = Partial<Record<'nombre' | 'email' | 'password' | 'comunaIds', string>>
 
-const REGISTER_FIELDS = ['nombre', 'email', 'password'] as const
+const REGISTER_FIELDS = ['nombre', 'email', 'password', 'comunaIds'] as const
 const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Reintentá en unos minutos.'
 
-function focusFirstFieldError(errors: FieldErrors): void {
-  const first = REGISTER_FIELDS.find((field) => errors[field])
-  if (first) {
-    document.getElementById(first)?.focus()
-  }
+function firstFieldError(errors: FieldErrors): (typeof REGISTER_FIELDS)[number] | undefined {
+  return REGISTER_FIELDS.find((field) => errors[field])
 }
 
 export function Register() {
@@ -26,9 +25,26 @@ export function Register() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [comunaIds, setComunaIds] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
+  // Pedido de foco: el efecto corre DESPUÉS del render, con los inputs ya rehabilitados
+  // (tras un 400/409 del BE seguían `disabled` al momento del catch y focus() no hacía nada).
+  const [focusRequest, setFocusRequest] = useState<{ field: string } | null>(null)
+
+  useEffect(() => {
+    if (focusRequest) {
+      document.getElementById(focusRequest.field)?.focus()
+    }
+  }, [focusRequest])
+
+  function requestFocus(errors: FieldErrors): void {
+    const first = firstFieldError(errors)
+    if (first) {
+      setFocusRequest({ field: first })
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -50,29 +66,32 @@ export function Register() {
     if (passwordError) {
       clientErrors.password = passwordError
     }
-    if (clientErrors.nombre || clientErrors.email || clientErrors.password) {
+    if (comunaIds.length < 1 || comunaIds.length > COMUNAS_MAX) {
+      clientErrors.comunaIds = COMUNAS_COUNT_ERROR
+    }
+    if (clientErrors.nombre || clientErrors.email || clientErrors.password || clientErrors.comunaIds) {
       setFieldErrors(clientErrors)
-      focusFirstFieldError(clientErrors)
+      requestFocus(clientErrors)
       return
     }
     setFieldErrors({})
 
     setSubmitting(true)
     try {
-      await register({ email: normalizeEmail(email), password, nombre: nombre.trim() })
+      await register({ email: normalizeEmail(email), password, nombre: nombre.trim(), comunaIds })
       navigate(ROUTES.home, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 409) {
           // Email duplicado: el mensaje del BE se muestra en el campo email.
           setFieldErrors({ email: error.message })
-          focusFirstFieldError({ email: error.message })
+          requestFocus({ email: error.message })
         } else if (error.status === 429) {
           setGeneralError(error.message)
         } else if (error.errors.length > 0) {
           const apiErrors = toFieldErrors(error.errors, REGISTER_FIELDS)
           setFieldErrors(apiErrors)
-          focusFirstFieldError(apiErrors)
+          requestFocus(apiErrors)
         } else {
           setGeneralError(errorMessage(error, REGISTER_FALLBACK_ERROR))
         }
@@ -128,6 +147,20 @@ export function Register() {
             autoComplete="new-password"
             hint="Mínimo 8 caracteres"
             error={fieldErrors.password}
+            disabled={submitting}
+          />
+          <ComunaPicker
+            id="comunaIds"
+            label="Comunas donde juegas"
+            value={comunaIds}
+            onChange={(ids) => {
+              setComunaIds(ids)
+              if (fieldErrors.comunaIds && ids.length > 0) {
+                setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
+              }
+            }}
+            hint="Elegí hasta 5. Las usamos para sugerirte rivales cerca."
+            error={fieldErrors.comunaIds}
             disabled={submitting}
           />
           <button

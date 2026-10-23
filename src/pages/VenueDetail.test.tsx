@@ -51,6 +51,7 @@ function renderDetail(userId: string): {
     login: vi.fn(),
     register: vi.fn(),
     logout,
+    updateUser: vi.fn(),
   }
   render(
     <ToastProvider>
@@ -251,6 +252,7 @@ describe('VenueDetail identidad por JWT (sesión restaurada por refresh)', () =>
             login: vi.fn(),
             register: vi.fn(),
             logout: vi.fn(),
+            updateUser: vi.fn(),
           }}
         >
           <RouterProvider router={router} />
@@ -259,5 +261,12 @@ describe('VenueDetail identidad por JWT (sesión restaurada por refresh)', () =>
     )
 
     expect(await screen.findByRole('link', { name: 'Editar' })).toBeInTheDocument()
+  })
+
+  it('SCRUM-47: muestra la comuna cuando existe', async () => {
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, comuna: { id: 'nunoa', nombre: 'Ñuñoa' } })
+    renderDetail('usr-1')
+    expect(await screen.findByText('Ñuñoa')).toBeInTheDocument()
+    expect(screen.getByText('Comuna')).toBeInTheDocument()
   })
 })

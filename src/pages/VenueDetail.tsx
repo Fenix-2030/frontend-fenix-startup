@@ -202,6 +202,12 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
             <SportChips sports={venue.sports} />
           </div>
           <dl className="mt-4 space-y-1 text-sm text-gray-700">
+            {venue.comuna ? (
+              <div>
+                <dt className="font-medium text-gray-500">Comuna</dt>
+                <dd>{venue.comuna.nombre}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="font-medium text-gray-500">Ciudad</dt>
               <dd>{venue.city}</dd>

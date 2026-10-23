@@ -1,13 +1,18 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
+import { AuthContext } from '../context/auth-context'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { logout, refresh } from '../services/auth'
 import { createTeam, getTeam } from '../services/teams'
 import type { TeamDetail } from '../services/teams'
+import { getComunas } from '../services/comunas'
+import { getMe } from '../services/users'
+import type { Me } from '../services/users'
+import { COMUNAS_FIXTURE, NUNOA, PROVIDENCIA, findReadyCombobox } from '../test/comunas-fixtures'
 import { makeAccessToken, makeTeamDetail } from '../test/teams-fixtures'
 
 vi.mock('../services/auth', () => ({
@@ -28,6 +33,22 @@ vi.mock('../services/teams', () => ({
   removeMember: vi.fn(),
 }))
 
+vi.mock('../services/users', () => ({ getMe: vi.fn(), updateMyComunas: vi.fn() }))
+
+vi.mock('../services/comunas', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/comunas')>()),
+  getComunas: vi.fn(),
+  getCachedComunas: vi.fn(() => null),
+}))
+
+const me: Me = {
+  id: 'usr-1',
+  email: 'ana@example.com',
+  nombre: 'Ana',
+  createdAt: '2026-10-01T00:00:00.000Z',
+  comunas: [],
+}
+
 function renderTeamsNew() {
   const router = createMemoryRouter(routes, { initialEntries: ['/teams/new'] })
   return render(
@@ -41,6 +62,8 @@ describe('TeamsNew (Crear equipo)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(refresh).mockResolvedValue({ accessToken: makeAccessToken() })
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
+    vi.mocked(getMe).mockResolvedValue(me)
   })
 
   it('valida en el cliente: nombre vacío no llama a la API', async () => {
@@ -153,5 +176,79 @@ describe('TeamsNew (Crear equipo)', () => {
     expect(document.querySelector('.max-w-\\[480px\\]')).not.toBeNull()
     expect(screen.getByLabelText('Nombre del equipo').className).toContain('h-11')
     expect(screen.getByLabelText('Deporte').className).toContain('h-11')
+  })
+
+  it('AC-D4: precarga las comunas del usuario (GET /users/me) y las envía', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMe).mockResolvedValue({ ...me, comunas: [NUNOA, PROVIDENCIA] })
+    vi.mocked(createTeam).mockResolvedValue(makeTeamDetail())
+    vi.mocked(getTeam).mockResolvedValue(makeTeamDetail())
+    renderTeamsNew()
+    await findReadyCombobox('Comunas del equipo')
+
+    expect(getMe).toHaveBeenCalledWith(makeAccessToken(), expect.anything())
+    expect(screen.getByRole('button', { name: 'Quitar Ñuñoa' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quitar Providencia' })).toBeInTheDocument()
+    expect(screen.getByText(/Si no elegís ninguna, usamos esas/)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Nombre del equipo'), 'Los Pumas')
+    await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
+
+    await waitFor(() =>
+      expect(createTeam).toHaveBeenCalledWith(makeAccessToken(), {
+        name: 'Los Pumas',
+        sport: 'futbol',
+        logoUrl: null,
+        comunaIds: ['nunoa', 'providencia'],
+      }),
+    )
+  })
+
+  it('AC-D4: si se quitan todas, se omite comunaIds (el BE copia las del capitán)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getMe).mockResolvedValue({ ...me, comunas: [NUNOA] })
+    vi.mocked(createTeam).mockResolvedValue(makeTeamDetail())
+    vi.mocked(getTeam).mockResolvedValue(makeTeamDetail())
+    renderTeamsNew()
+    await findReadyCombobox('Comunas del equipo')
+
+    await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
+    await user.type(screen.getByLabelText('Nombre del equipo'), 'Los Pumas')
+    await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
+
+    await waitFor(() => expect(createTeam).toHaveBeenCalled())
+    expect(vi.mocked(createTeam).mock.calls[0][1]).not.toHaveProperty('comunaIds')
+  })
+
+  it('si GET /users/me falla, el formulario arranca sin comunas', async () => {
+    vi.mocked(getMe).mockRejectedValue(new ApiError('Error interno', 500))
+    renderTeamsNew()
+    await findReadyCombobox('Comunas del equipo')
+    expect(screen.queryByRole('list', { name: 'Comunas elegidas' })).not.toBeInTheDocument()
+    expect(screen.getByText('0/5')).toBeInTheDocument()
+    // review #6: sin comunas precargadas no se promete "usamos esas".
+    expect(screen.queryByText(/usamos esas/)).not.toBeInTheDocument()
+  })
+
+  it('usa user.comunas del contexto sin llamar a GET /users/me', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/teams/new'] })
+    render(
+      <AuthContext.Provider
+        value={{
+          user: { ...me, comunas: [PROVIDENCIA] },
+          accessToken: makeAccessToken(),
+          status: 'ready',
+          login: vi.fn(),
+          register: vi.fn(),
+          logout: vi.fn(),
+          updateUser: vi.fn(),
+        }}
+      >
+        <RouterProvider router={router} />
+      </AuthContext.Provider>,
+    )
+    await findReadyCombobox('Comunas del equipo')
+    expect(screen.getByRole('button', { name: 'Quitar Providencia' })).toBeInTheDocument()
+    expect(getMe).not.toHaveBeenCalled()
   })
 })

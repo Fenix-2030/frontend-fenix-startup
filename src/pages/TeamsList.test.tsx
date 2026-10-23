@@ -107,4 +107,12 @@ describe('TeamsList (Mis equipos)', () => {
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(logout).toHaveBeenCalledTimes(1)
   })
+
+  it('muestra las comunas del equipo de forma discreta en la tarjeta', async () => {
+    vi.mocked(listTeams).mockResolvedValue([
+      { ...teamSummary, comunas: [{ id: 'macul', nombre: 'Macul' }, { id: 'nunoa', nombre: 'Ñuñoa' }] },
+    ])
+    renderTeamsList()
+    expect(await screen.findByText('Macul · Ñuñoa')).toBeInTheDocument()
+  })
 })

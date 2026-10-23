@@ -2,6 +2,7 @@ export const ROUTES = {
   home: '/',
   login: '/login',
   register: '/registro',
+  profile: '/profile',
   teams: '/teams',
   teamsNew: '/teams/new',
   teamDetail: '/teams/:teamId',

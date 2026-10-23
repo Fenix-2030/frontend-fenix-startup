@@ -124,6 +124,10 @@ export function EditVenue() {
     if (address !== current.address) {
       payload.address = address
     }
+    // SCRUM-47: comunaId solo si cambió (el BE previo a SCRUM-47 lo ignora).
+    if (values.comunaId !== '' && values.comunaId !== (current.comuna?.id ?? '')) {
+      payload.comunaId = values.comunaId
+    }
     const latLng = parseLatLng(values.lat, values.lng)
     // Si cambia lat o lng se mandan SIEMPRE los dos (el BE valida el par junto).
     if ((latLng.lat ?? null) !== current.lat || (latLng.lng ?? null) !== current.lng) {
@@ -162,10 +166,12 @@ export function EditVenue() {
         sports: venue.sports,
         address: venue.address,
         city: venue.city,
+        comunaId: venue.comuna?.id ?? '',
         lat: venue.lat?.toString() ?? '',
         lng: venue.lng?.toString() ?? '',
         photos: venue.photos,
       }}
+      initialComuna={venue.comuna ?? null}
       onSubmit={handleSubmit}
     />
   )

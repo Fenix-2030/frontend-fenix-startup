@@ -24,6 +24,7 @@ export function NewVenue() {
       sports: values.sports,
       city: values.city.trim(),
       address: values.address.trim(),
+      comunaId: values.comunaId,
       ...parseLatLng(values.lat, values.lng),
       photos: values.photos,
     }
