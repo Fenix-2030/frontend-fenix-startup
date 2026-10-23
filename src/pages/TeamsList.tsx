@@ -6,9 +6,9 @@ import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
 import { ROUTES, teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
-import { ApiError } from '../services/api'
 import { listTeams } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
+import { errorMessage } from '../utils/errors'
 
 type ListState =
   | { status: 'loading' }
@@ -42,7 +42,7 @@ export function TeamsList() {
         if (logoutOn401(error)) {
           return
         }
-        const message = error instanceof ApiError ? error.message : GENERIC_ERROR
+        const message = errorMessage(error, GENERIC_ERROR)
         setState({ status: 'error', message })
       })
     return () => controller.abort()

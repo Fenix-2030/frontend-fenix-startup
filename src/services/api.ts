@@ -1,20 +1,50 @@
-import { formatErrorMessage } from '../utils/format'
-
 /** Error de validación por campo, tal como lo serializa el BE (envelope de error). */
 export interface ApiFieldError {
   field: string
   message: string
 }
 
+/**
+ * Origen del error:
+ * - `http`: el servidor respondió con un status no-ok.
+ * - `network`: fetch rechazó (sin conexión, DNS, CORS, servidor caído). `status` es 0.
+ * - `parse`: respuesta exitosa con un body que no es JSON válido.
+ * - `config`: falta configuración del cliente (p. ej. VITE_API_URL).
+ */
+export type ApiErrorKind = 'http' | 'network' | 'parse' | 'config'
+
+/** Mensaje fijo para fallos de red: nunca se muestra el texto crudo del navegador. */
+export const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.'
+
+/** Mensaje para respuestas que no son JSON válido (p. ej. HTML de un proxy). */
+export const INVALID_RESPONSE_MESSAGE = 'El servidor respondió con un formato inesperado. Intentá de nuevo en unos minutos.'
+
+/** Mensaje para errores HTTP sin `message` legible en el body (p. ej. un 502 HTML del proxy). */
+export function httpErrorMessage(status: number): string {
+  return `El servidor no respondió correctamente (código ${status}). Intentá de nuevo en unos minutos.`
+}
+
 export class ApiError extends Error {
   readonly status?: number
   readonly errors: readonly ApiFieldError[]
+  readonly kind: ApiErrorKind
 
-  constructor(message: string, status?: number, errors: readonly ApiFieldError[] = []) {
+  constructor(
+    message: string,
+    status?: number,
+    errors: readonly ApiFieldError[] = [],
+    kind: ApiErrorKind = 'http',
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.errors = errors
+    this.kind = kind
+  }
+
+  /** true si el error es un fallo de red (fetch rechazó), no una respuesta del servidor. */
+  get isNetworkError(): boolean {
+    return this.kind === 'network'
   }
 }
 
@@ -26,7 +56,7 @@ interface ApiErrorBody {
 export function getApiBaseUrl(): string {
   const base = import.meta.env.VITE_API_URL?.trim()
   if (!base) {
-    throw new ApiError('VITE_API_URL no está configurada.')
+    throw new ApiError('VITE_API_URL no está configurada.', undefined, [], 'config')
   }
   return base.replace(/\/+$/, '')
 }
@@ -45,18 +75,17 @@ function isApiFieldError(value: unknown): value is ApiFieldError {
 }
 
 async function parseErrorBody(response: Response): Promise<{ message: string; errors: ApiFieldError[] }> {
+  const fallback = httpErrorMessage(response.status)
   try {
     const body = (await response.json()) as ApiErrorBody
     const message =
-      typeof body?.message === 'string' && body.message.trim() !== ''
-        ? body.message
-        : `Petición fallida: ${response.status} ${response.statusText}`
+      typeof body?.message === 'string' && body.message.trim() !== '' ? body.message : fallback
     const errors = Array.isArray(body?.errors) ? body.errors.filter(isApiFieldError) : []
     return { message, errors }
   } catch {
-    // cuerpo no JSON o vacío: se usa el fallback con status
+    // Cuerpo no JSON o vacío (p. ej. 502 HTML de un proxy): mensaje amigable con el código.
   }
-  return { message: `Petición fallida: ${response.status} ${response.statusText}`, errors: [] }
+  return { message: fallback, errors: [] }
 }
 
 async function parseSuccessBody<T>(response: Response): Promise<T> {
@@ -72,8 +101,9 @@ async function parseSuccessBody<T>(response: Response): Promise<T> {
 
   try {
     return JSON.parse(text) as T
-  } catch (error) {
-    throw new ApiError(formatErrorMessage(error))
+  } catch {
+    // El SyntaxError del parser está en inglés: no se expone al usuario.
+    throw new ApiError(INVALID_RESPONSE_MESSAGE, response.status, [], 'parse')
   }
 }
 
@@ -118,7 +148,9 @@ async function apiRequest<T>(
     if (options.signal?.aborted || isAbortError(error)) {
       throw error
     }
-    throw new ApiError(formatErrorMessage(error))
+    // Cualquier otro rechazo de fetch (TypeError "Failed to fetch", "NetworkError when attempting
+    // to fetch resource.", "Load failed" en Safari) es un fallo de red: mensaje fijo en español.
+    throw new ApiError(NETWORK_ERROR_MESSAGE, 0, [], 'network')
   }
 
   if (!response.ok) {

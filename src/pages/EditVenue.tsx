@@ -12,6 +12,7 @@ import { decodeJwtSubject } from '../utils/jwt'
 import { parseLatLng } from '../utils/venueValidation'
 import { VenueForm } from './VenueForm'
 import type { VenueFormValues } from './VenueForm'
+import { errorMessage } from '../utils/errors'
 
 function sameSports(a: VenueDetail['sports'], b: VenueFormValues['sports']): boolean {
   return a.length === b.length && a.every((sport, index) => sport === b[index])
@@ -49,7 +50,7 @@ export function EditVenue() {
           setLoadError('No encontramos esta cancha')
           return
         }
-        setLoadError(error instanceof ApiError ? error.message : 'No pudimos cargar la cancha.')
+        setLoadError(errorMessage(error, 'No pudimos cargar la cancha.'))
       })
       .finally(() => {
         if (!controller.signal.aborted) {

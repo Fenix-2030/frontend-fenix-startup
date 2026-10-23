@@ -12,6 +12,7 @@ import { ApiError } from '../services/api'
 import { archiveVenue, getVenue } from '../services/venues'
 import { decodeJwtSubject } from '../utils/jwt'
 import type { VenueDetail as VenueDetailType } from '../services/venues'
+import { errorMessage } from '../utils/errors'
 
 /**
  * Wrapper con `key={venueId}`: al navegar de una cancha a otra con el componente montado
@@ -59,7 +60,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
           setNotFound(true)
           return
         }
-        setLoadError(error instanceof ApiError ? error.message : 'No pudimos cargar la cancha.')
+        setLoadError(errorMessage(error, 'No pudimos cargar la cancha.'))
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -92,7 +93,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
       }
       // Como en equipos: se cierra el modal en fallo; el banner de error queda visible.
       setArchiveOpen(false)
-      setArchiveError(error instanceof ApiError ? error.message : 'No pudimos archivar la cancha.')
+      setArchiveError(errorMessage(error, 'No pudimos archivar la cancha.'))
       setArchiving(false)
     }
   }

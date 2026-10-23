@@ -6,10 +6,12 @@ import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { ApiError } from '../services/api'
 import { normalizeEmail, toFieldErrors, validateEmail, validatePassword } from '../utils/validation'
+import { errorMessage } from '../utils/errors'
 
 type FieldErrors = Partial<Record<'email' | 'password', string>>
 
 const LOGIN_FIELDS = ['email', 'password'] as const
+const LOGIN_FALLBACK_ERROR = 'No pudimos iniciar sesión. Reintentá en unos minutos.'
 
 function focusFirstFieldError(errors: FieldErrors): void {
   const first = LOGIN_FIELDS.find((field) => errors[field])
@@ -64,10 +66,10 @@ export function Login() {
           setFieldErrors(apiErrors)
           focusFirstFieldError(apiErrors)
         } else {
-          setGeneralError(error.message)
+          setGeneralError(errorMessage(error, LOGIN_FALLBACK_ERROR))
         }
       } else {
-        setGeneralError('No pudimos iniciar sesión. Reintentá en unos minutos.')
+        setGeneralError(errorMessage(error, LOGIN_FALLBACK_ERROR))
       }
     } finally {
       setSubmitting(false)

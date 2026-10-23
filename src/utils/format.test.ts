@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatErrorMessage } from './format'
-
-describe('formatErrorMessage', () => {
-  it('usa el message de Error', () => {
-    expect(formatErrorMessage(new Error('boom'))).toBe('boom')
-  })
-
-  it('usa el string tal cual', () => {
-    expect(formatErrorMessage('falló')).toBe('falló')
-  })
-
-  it('usa mensaje genérico para valores desconocidos', () => {
-    expect(formatErrorMessage({})).toBe('Error desconocido')
-  })
-})
+import { formatDate } from './format'
 
 describe('formatDate', () => {
   it('formatea una fecha ISO legible (es-AR)', () => {
