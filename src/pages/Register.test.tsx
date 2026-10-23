@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -235,5 +235,50 @@ describe('Register', () => {
     const combobox = screen.getByRole('combobox', { name: 'Comunas donde juegas' })
     expect(combobox).toHaveAttribute('aria-invalid', 'true')
     expect(combobox).toHaveAccessibleDescription(expect.stringContaining('Comuna inválida: nunoa'))
+  })
+
+  it('review #1: Enter en el selector con una búsqueda sin coincidencias no envía el registro', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await fillValidForm(user)
+    await user.type(screen.getByRole('combobox', { name: 'Comunas donde juegas' }), 'zzz{Enter}')
+    expect(register).not.toHaveBeenCalled()
+  })
+
+  it('review #2: tras un 409 el foco va al email (ya rehabilitado)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(register).mockRejectedValue(new ApiError('El email ya está registrado', 409))
+    renderPage()
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    await screen.findByText('El email ya está registrado')
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus())
+  })
+
+  it('review #2: tras un 400 con errors[comunaIds] el foco va al selector', async () => {
+    const user = userEvent.setup()
+    vi.mocked(register).mockRejectedValue(
+      new ApiError('Datos inválidos', 400, [{ field: 'comunaIds', message: 'Comuna inválida: nunoa' }]),
+    )
+    renderPage()
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    await screen.findByText('Comuna inválida: nunoa')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Comunas donde juegas' })).toHaveFocus())
+  })
+
+  it('review #5: con el catálogo caído, enviar sin comunas enfoca "Reintentar"', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getComunas).mockRejectedValue(new Error('red'))
+    renderPage()
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+    await user.type(screen.getByLabelText('Nombre'), 'Ana')
+    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+    await waitFor(() => expect(retry).toHaveFocus())
+    expect(register).not.toHaveBeenCalled()
   })
 })

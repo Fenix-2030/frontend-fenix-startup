@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -297,6 +297,60 @@ describe('ComunaPicker', () => {
     const macul = screen.getByRole('option', { name: 'Macul' })
     await user.hover(macul)
     expect(input).toHaveAttribute('aria-activedescendant', macul.id)
+  })
+
+  it('review #1: Enter con una búsqueda sin coincidencias NO envía el formulario', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    render(
+      <form onSubmit={(event) => onSubmit(event.nativeEvent)}>
+        <Harness />
+        <button type="submit">Enviar</button>
+      </form>,
+    )
+    const input = await findReadyCombobox(LABEL)
+    await user.type(input, 'zzz{Enter}')
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    // Con la búsqueda vacía y la lista cerrada, Enter sigue el comportamiento nativo del form.
+    await user.clear(input)
+    await user.keyboard('{Escape}{Enter}')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('review #1: Enter sobre una opción deshabilitada (máximo) limpia la búsqueda y no envía', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    render(
+      <form onSubmit={(event) => onSubmit(event.nativeEvent)}>
+        <Harness initial={['la-florida', 'las-condes', 'macul', 'maipu', 'nunoa']} />
+      </form>,
+    )
+    const input = await findReadyCombobox(LABEL)
+    await user.type(input, 'provi{Enter}')
+    expect(input).toHaveValue('')
+    expect(chips()).toHaveLength(5)
+    expect(liveRegion()).toHaveTextContent('Máximo 5 comunas')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('review #3: mousedown en el listbox (padding/scrollbar) no roba el foco del input', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const input = await findReadyCombobox(LABEL)
+    await user.click(input)
+    const listbox = screen.getByRole('listbox')
+    // fireEvent devuelve false si el handler llamó preventDefault.
+    expect(fireEvent.mouseDown(listbox)).toBe(false)
+  })
+
+  it('review #5: con el catálogo caído, el id del campo pasa a "Reintentar" (los forms lo enfocan)', async () => {
+    vi.mocked(getComunas).mockRejectedValueOnce(new Error('red'))
+    render(<Harness />)
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+    expect(retry).toHaveAttribute('id', 'comunaIds')
+    document.getElementById('comunaIds')?.focus()
+    expect(retry).toHaveFocus()
   })
 })
 

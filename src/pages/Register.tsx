@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
@@ -15,11 +15,8 @@ type FieldErrors = Partial<Record<'nombre' | 'email' | 'password' | 'comunaIds',
 const REGISTER_FIELDS = ['nombre', 'email', 'password', 'comunaIds'] as const
 const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Reintentá en unos minutos.'
 
-function focusFirstFieldError(errors: FieldErrors): void {
-  const first = REGISTER_FIELDS.find((field) => errors[field])
-  if (first) {
-    document.getElementById(first)?.focus()
-  }
+function firstFieldError(errors: FieldErrors): (typeof REGISTER_FIELDS)[number] | undefined {
+  return REGISTER_FIELDS.find((field) => errors[field])
 }
 
 export function Register() {
@@ -32,6 +29,22 @@ export function Register() {
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
+  // Pedido de foco: el efecto corre DESPUÉS del render, con los inputs ya rehabilitados
+  // (tras un 400/409 del BE seguían `disabled` al momento del catch y focus() no hacía nada).
+  const [focusRequest, setFocusRequest] = useState<{ field: string } | null>(null)
+
+  useEffect(() => {
+    if (focusRequest) {
+      document.getElementById(focusRequest.field)?.focus()
+    }
+  }, [focusRequest])
+
+  function requestFocus(errors: FieldErrors): void {
+    const first = firstFieldError(errors)
+    if (first) {
+      setFocusRequest({ field: first })
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -58,7 +71,7 @@ export function Register() {
     }
     if (clientErrors.nombre || clientErrors.email || clientErrors.password || clientErrors.comunaIds) {
       setFieldErrors(clientErrors)
-      focusFirstFieldError(clientErrors)
+      requestFocus(clientErrors)
       return
     }
     setFieldErrors({})
@@ -72,13 +85,13 @@ export function Register() {
         if (error.status === 409) {
           // Email duplicado: el mensaje del BE se muestra en el campo email.
           setFieldErrors({ email: error.message })
-          focusFirstFieldError({ email: error.message })
+          requestFocus({ email: error.message })
         } else if (error.status === 429) {
           setGeneralError(error.message)
         } else if (error.errors.length > 0) {
           const apiErrors = toFieldErrors(error.errors, REGISTER_FIELDS)
           setFieldErrors(apiErrors)
-          focusFirstFieldError(apiErrors)
+          requestFocus(apiErrors)
         } else {
           setGeneralError(errorMessage(error, REGISTER_FALLBACK_ERROR))
         }

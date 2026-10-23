@@ -74,7 +74,11 @@ export function TeamsNew() {
               comunaIds: prefill.map((comuna) => comuna.id),
             }}
             knownComunas={prefill}
-            comunasHint="Precargamos las comunas de tu perfil. Si no elegís ninguna, usamos esas."
+            comunasHint={
+              prefill.length > 0
+                ? 'Precargamos las comunas de tu perfil. Si no elegís ninguna, usamos esas.'
+                : undefined
+            }
             onSubmit={handleSubmit}
             submitLabel="Crear equipo"
             submittingLabel="Creando…"

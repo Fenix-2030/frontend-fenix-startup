@@ -267,7 +267,26 @@ describe('EditVenue (AC-F6)', () => {
     expect(updateVenue).toHaveBeenCalledWith('v-1', { comunaId: 'providencia' }, 'at-1')
   })
 
-  it('SCRUM-47: una cancha sin comuna (anterior a la feature) exige elegirla antes de avanzar', async () => {
+  it('review #4: una cancha sin comuna (anterior a SCRUM-47) se guarda sin elegirla, con aviso', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, comuna: null })
+    vi.mocked(updateVenue).mockResolvedValue(venueDetail)
+    renderEdit()
+    await screen.findByRole('heading', { name: 'Editar cancha' })
+
+    await user.type(screen.getByLabelText('Nombre de la cancha'), ' II')
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await findReadyCombobox('Comuna')
+    expect(screen.getByText('Agregá la comuna para que tu cancha aparezca en las sugerencias')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateVenue).toHaveBeenCalledWith('v-1', { name: 'Cancha Los Robles II' }, 'at-1')
+  })
+
+  it('review #4: en una cancha sin comuna, si se elige una se envía comunaId', async () => {
     const user = userEvent.setup()
     vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, comuna: null })
     vi.mocked(updateVenue).mockResolvedValue(venueDetail)
@@ -275,13 +294,25 @@ describe('EditVenue (AC-F6)', () => {
     await screen.findByRole('heading', { name: 'Editar cancha' })
 
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-    await findReadyCombobox('Comuna')
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
     await pickComuna(user, 'Comuna', 'ñuñ', 'Ñuñoa')
+    expect(screen.queryByText('Agregá la comuna para que tu cancha aparezca en las sugerencias')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(updateVenue).toHaveBeenCalledWith('v-1', { comunaId: 'nunoa' }, 'at-1')
+  })
+
+  it('review #4: una cancha que ya tiene comuna no puede quedar sin ella', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderEdit()
+    await screen.findByRole('heading', { name: 'Editar cancha' })
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await findReadyCombobox('Comuna')
+    await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
+    expect(screen.getByText('Elegí la comuna de la cancha')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   })
 })

@@ -127,8 +127,8 @@ export function ComunaPicker({
     if (value.includes(comuna.id)) {
       remove(comuna.id)
     } else if (atMax) {
+      // La opción está deshabilitada: no se agrega, pero la búsqueda se limpia igual.
       announce(MAX_COMUNAS_MESSAGE)
-      return
     } else {
       const next = [...value, comuna.id]
       onChange(next)
@@ -168,12 +168,15 @@ export function ComunaPicker({
         return
       }
       case 'Enter': {
-        // Con la lista abierta, Enter elige y NUNCA envía el formulario.
+        // Con la lista abierta, Enter elige. Con texto en la búsqueda (haya o no
+        // coincidencias) Enter NUNCA envía el formulario: solo con la búsqueda vacía.
         if (listOpen) {
           event.preventDefault()
           if (activeOption) {
             select(activeOption)
           }
+        } else if (query.trim() !== '') {
+          event.preventDefault()
         }
         return
       }
@@ -206,6 +209,11 @@ export function ComunaPicker({
       default:
     }
   }
+
+  // Catálogo caído: el input queda deshabilitado (no enfocable), así que el `id` del campo
+  // pasa al botón "Reintentar". Los forms enfocan `#id` ante un error y el foco no se pierde.
+  const loadFailed = state.status === 'error'
+  const inputId = loadFailed ? `${id}-input` : id
 
   const describedBy = [single ? null : counterId, error ? errorId : hint || atMax ? hintId : null]
     .filter(Boolean)
@@ -255,7 +263,8 @@ export function ComunaPicker({
 
       <input
         ref={inputRef}
-        id={id}
+        id={inputId}
+        aria-label={loadFailed ? label : undefined}
         type="text"
         role="combobox"
         autoComplete="off"
@@ -296,6 +305,9 @@ export function ComunaPicker({
         aria-label={`Opciones: ${label}`}
         aria-multiselectable={single ? undefined : true}
         hidden={!listOpen}
+        // mousedown (opción, padding o scrollbar) no debe robar el foco del input:
+        // si no, el blur cierra la lista antes del click.
+        onMouseDown={(event) => event.preventDefault()}
         className="max-h-60 overflow-y-auto rounded-md border border-gray-200 bg-white py-1 shadow-sm"
       >
         {listOpen
@@ -310,8 +322,6 @@ export function ComunaPicker({
                   role="option"
                   aria-selected={selected}
                   aria-disabled={optionDisabled ? true : undefined}
-                  // mousedown no debe robar el foco del input (si no, blur cierra la lista).
-                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => select(comuna)}
                   onMouseMove={() => {
                     if (!active) {
@@ -354,8 +364,11 @@ export function ComunaPicker({
           <span>{COMUNAS_LOAD_ERROR}</span>
           <button
             type="button"
+            id={id}
+            // aria-label explícito: el <label for={id}> no debe renombrar el botón.
+            aria-label="Reintentar"
             onClick={retry}
-            className="rounded-md border border-red-300 bg-white px-3 py-1 font-medium text-red-700 hover:bg-red-100"
+            className="rounded-md border border-red-300 bg-white px-3 py-1 font-medium text-red-700 hover:bg-red-100 focus:outline-2 focus:outline-indigo-600"
           >
             Reintentar
           </button>

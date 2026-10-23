@@ -25,6 +25,8 @@ import {
   validateVenueSports,
 } from '../utils/venueValidation'
 
+export const LEGACY_COMUNA_HINT = 'Agregá la comuna para que tu cancha aparezca en las sugerencias'
+
 const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Reintentá en unos minutos.'
 
 export interface VenueFormValues {
@@ -103,6 +105,9 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
   const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null)
 
   const isCreate = mode === 'create'
+  // Comuna: obligatoria al crear y al editar una cancha que ya tiene (se puede cambiar, no
+  // vaciar). Una cancha anterior a SCRUM-47 (sin comuna) se puede seguir editando sin elegirla.
+  const comunaOptional = !isCreate && (initialValues?.comunaId ?? '') === ''
   const hasBlock = blockedNotice !== null && blockedNotice !== undefined && blockedNotice !== ''
 
   function markTouched(key: string): void {
@@ -160,7 +165,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
       if (cityError) {
         errors.city = cityError
       }
-      const comunaError = validateVenueComuna(values.comunaId)
+      const comunaError = comunaOptional ? null : validateVenueComuna(values.comunaId)
       if (comunaError) {
         errors.comunaId = comunaError
       }
@@ -403,6 +408,11 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
                 error={errs.comunaId}
                 disabled={submitting}
               />
+              {comunaOptional && values.comunaId === '' ? (
+                <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  {LEGACY_COMUNA_HINT}
+                </p>
+              ) : null}
               <FormField
                 id="address"
                 name="address"

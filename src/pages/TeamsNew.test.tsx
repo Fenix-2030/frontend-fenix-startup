@@ -189,6 +189,7 @@ describe('TeamsNew (Crear equipo)', () => {
     expect(getMe).toHaveBeenCalledWith(makeAccessToken(), expect.anything())
     expect(screen.getByRole('button', { name: 'Quitar Ñuñoa' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quitar Providencia' })).toBeInTheDocument()
+    expect(screen.getByText(/Si no elegís ninguna, usamos esas/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Nombre del equipo'), 'Los Pumas')
     await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
@@ -225,6 +226,8 @@ describe('TeamsNew (Crear equipo)', () => {
     await findReadyCombobox('Comunas del equipo')
     expect(screen.queryByRole('list', { name: 'Comunas elegidas' })).not.toBeInTheDocument()
     expect(screen.getByText('0/5')).toBeInTheDocument()
+    // review #6: sin comunas precargadas no se promete "usamos esas".
+    expect(screen.queryByText(/usamos esas/)).not.toBeInTheDocument()
   })
 
   it('usa user.comunas del contexto sin llamar a GET /users/me', async () => {

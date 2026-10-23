@@ -175,4 +175,12 @@ describe('TeamForm', () => {
       await waitFor(() => expect(combobox).toHaveFocus())
     })
   })
+
+  it('review #1: Enter en el selector con una búsqueda sin coincidencias no envía el form', async () => {
+    const { user, onSubmit } = setup()
+    await user.type(screen.getByLabelText('Nombre del equipo'), 'Pumas')
+    const combobox = await findReadyCombobox('Comunas del equipo')
+    await user.type(combobox, 'zzz{Enter}')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 })
