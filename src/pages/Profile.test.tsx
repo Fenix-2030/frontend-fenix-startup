@@ -62,7 +62,7 @@ describe('Profile (/profile)', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument()
     expect(screen.getByText('ana@example.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quitar Ñuñoa' })).toBeInTheDocument()
-    expect(screen.queryByText('Agregá tus comunas para recibir sugerencias de rivales')).not.toBeInTheDocument()
+    expect(screen.queryByText('Agrega tus comunas para recibir sugerencias de rivales')).not.toBeInTheDocument()
   })
 
   it('"Guardar" queda deshabilitado mientras no haya cambios', async () => {
@@ -142,7 +142,7 @@ describe('Profile (/profile)', () => {
     await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(screen.getByText('Elegí entre 1 y 5 comunas')).toBeInTheDocument()
+    expect(screen.getByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
     expect(updateMyComunas).not.toHaveBeenCalled()
   })
 
@@ -150,7 +150,7 @@ describe('Profile (/profile)', () => {
     vi.mocked(getMe).mockResolvedValue({ ...me, comunas: [] })
     renderAt()
     expect(
-      await screen.findByText('Agregá tus comunas para recibir sugerencias de rivales'),
+      await screen.findByText('Agrega tus comunas para recibir sugerencias de rivales'),
     ).toBeInTheDocument()
   })
 

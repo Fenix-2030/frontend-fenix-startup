@@ -15,7 +15,7 @@ type ListState =
   | { status: 'error'; message: string }
   | { status: 'ready'; teams: TeamSummary[] }
 
-const GENERIC_ERROR = 'No pudimos cargar tus equipos. Reintentá en unos minutos.'
+const GENERIC_ERROR = 'No pudimos cargar tus equipos. Intenta de nuevo en unos minutos.'
 
 /** Pantalla 1: "Mis equipos" — listado de equipos donde soy miembro. */
 export function TeamsList() {
@@ -87,8 +87,8 @@ export function TeamsList() {
             aria-label="Sin equipos"
             className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center"
           >
-            <p className="text-lg font-medium text-gray-800">Todavía no formás parte de ningún equipo</p>
-            <p className="mt-1 text-sm text-gray-500">Creá tu equipo o pedile al capitán que te agregue.</p>
+            <p className="text-lg font-medium text-gray-800">Todavía no formas parte de ningún equipo</p>
+            <p className="mt-1 text-sm text-gray-500">Crea tu equipo o pídele al capitán que te agregue.</p>
             <Link
               to={ROUTES.teamsNew}
               className="mt-4 inline-flex h-11 items-center rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700"

@@ -12,9 +12,9 @@ export const MATCH_MAX_DURATION_MINUTES = 6 * 60
 /** Duración sugerida al elegir el inicio con el fin vacío. */
 export const MATCH_DEFAULT_DURATION_MINUTES = 90
 
-export const START_REQUIRED_ERROR = 'Elegí la fecha y hora de inicio'
+export const START_REQUIRED_ERROR = 'Elige la fecha y hora de inicio'
 export const START_PAST_ERROR = 'El inicio debe ser en el futuro'
-export const END_REQUIRED_ERROR = 'Elegí la fecha y hora de fin'
+export const END_REQUIRED_ERROR = 'Elige la fecha y hora de fin'
 export const END_BEFORE_START_ERROR = 'El fin debe ser posterior al inicio'
 export const DURATION_ERROR = 'La duración debe ser entre 15 minutos y 6 horas'
 

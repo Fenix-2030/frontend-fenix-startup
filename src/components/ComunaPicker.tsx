@@ -280,8 +280,8 @@ export function ComunaPicker({
           state.status === 'loading'
             ? 'Cargando comunas…'
             : single
-              ? 'Buscá la comuna'
-              : 'Buscá tu comuna'
+              ? 'Busca la comuna'
+              : 'Busca tu comuna'
         }
         onChange={(event) => {
           const nextQuery = event.target.value
@@ -381,7 +381,7 @@ export function ComunaPicker({
         </p>
       ) : hint || atMax ? (
         <p id={hintId} className="text-sm text-gray-500">
-          {atMax ? `Llegaste al máximo de ${max} comunas. Quitá una para elegir otra.` : hint}
+          {atMax ? `Llegaste al máximo de ${max} comunas. Quita una para elegir otra.` : hint}
         </p>
       ) : null}
 

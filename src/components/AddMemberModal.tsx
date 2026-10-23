@@ -7,7 +7,7 @@ import { addMember } from '../services/teams'
 import { normalizeEmail, validateEmail } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
 
-const ADD_MEMBER_FALLBACK_ERROR = 'No pudimos agregar al jugador. Reintentá en unos minutos.'
+const ADD_MEMBER_FALLBACK_ERROR = 'No pudimos agregar al jugador. Intenta de nuevo en unos minutos.'
 
 export interface AddMemberModalProps {
   accessToken: string

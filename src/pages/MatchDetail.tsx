@@ -27,8 +27,8 @@ type PendingAction = 'accept' | 'reject' | 'cancel' | null
 
 export const MATCH_NOT_FOUND_MESSAGE = 'No encontramos este partido'
 export const ONLY_CAPTAIN_MESSAGE = 'Solo el capitán puede aceptar o rechazar'
-const LOAD_ERROR = 'No pudimos cargar el partido. Reintentá en unos minutos.'
-const ACTION_ERROR = 'No pudimos completar la acción. Reintentá.'
+const LOAD_ERROR = 'No pudimos cargar el partido. Intenta de nuevo en unos minutos.'
+const ACTION_ERROR = 'No pudimos completar la acción. Intenta de nuevo.'
 
 const SUCCESS_TOASTS: Record<Exclude<PendingAction, null>, string> = {
   accept: 'Partido confirmado',

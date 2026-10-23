@@ -29,8 +29,8 @@ type ConfirmState =
   | { kind: 'archive' }
   | null
 
-const ACCESS_DENIED_MESSAGE = 'No tenés acceso a este equipo'
-const GENERIC_ERROR = 'No pudimos cargar el equipo. Reintentá en unos minutos.'
+const ACCESS_DENIED_MESSAGE = 'No tienes acceso a este equipo'
+const GENERIC_ERROR = 'No pudimos cargar el equipo. Intenta de nuevo en unos minutos.'
 
 const roleBadgeClasses: Record<Role, string> = {
   capitan: 'bg-indigo-50 text-indigo-700',
@@ -111,7 +111,7 @@ export function TeamDetail() {
         setConfirm(null)
         if (!logoutOn401(error)) {
           setActionError(
-            errorMessage(error, 'No pudimos completar la acción. Reintentá.'),
+            errorMessage(error, 'No pudimos completar la acción. Intenta de nuevo.'),
           )
         }
       })
@@ -176,7 +176,7 @@ export function TeamDetail() {
       return (
         <ConfirmModal
           title="Transferir capitanía"
-          message={`El capitán actual pasará a jugador. ¿Confirmás que ${confirm.member.user.name} sea el nuevo capitán?`}
+          message={`El capitán actual pasará a jugador. ¿Confirmas que ${confirm.member.user.name} sea el nuevo capitán?`}
           confirmLabel="Transferir"
           busy={actionBusy}
           onConfirm={() => handlePromote(confirm.member)}
@@ -313,7 +313,7 @@ export function TeamDetail() {
               </h2>
               {state.detail.members.length <= 1 && isCaptain ? (
                 <p className="mb-4 text-sm text-gray-500">
-                  Todavía no hay otros miembros. Agregá jugadores para armar tu equipo.
+                  Todavía no hay otros miembros. Agrega jugadores para armar tu equipo.
                 </p>
               ) : null}
               <ul className="divide-y divide-gray-100">

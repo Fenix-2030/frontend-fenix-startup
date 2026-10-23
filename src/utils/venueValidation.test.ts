@@ -13,7 +13,7 @@ import {
 
 describe('validateVenueName', () => {
   it('rechaza el nombre vacío', () => {
-    expect(validateVenueName('   ')).toBe('Ingresá el nombre de la cancha')
+    expect(validateVenueName('   ')).toBe('Ingresa el nombre de la cancha')
   })
 
   it('rechaza nombres de más de 80 caracteres', () => {
@@ -27,7 +27,7 @@ describe('validateVenueName', () => {
 
 describe('validateVenueSports', () => {
   it('exige al menos un deporte', () => {
-    expect(validateVenueSports([])).toBe('Elegí al menos un deporte')
+    expect(validateVenueSports([])).toBe('Elige al menos un deporte')
   })
 
   it('rechaza más de 3 deportes', () => {
@@ -42,7 +42,7 @@ describe('validateVenueSports', () => {
 
 describe('validateVenueCity', () => {
   it('rechaza ciudad vacía', () => {
-    expect(validateVenueCity('')).toBe('Ingresá la ciudad')
+    expect(validateVenueCity('')).toBe('Ingresa la ciudad')
   })
 
   it('rechaza ciudad de más de 100 caracteres', () => {
@@ -56,7 +56,7 @@ describe('validateVenueCity', () => {
 
 describe('validateVenueAddress', () => {
   it('rechaza dirección vacía', () => {
-    expect(validateVenueAddress('  ')).toBe('Ingresá la dirección')
+    expect(validateVenueAddress('  ')).toBe('Ingresa la dirección')
   })
 
   it('rechaza dirección de menos de 5 caracteres', () => {
@@ -104,7 +104,7 @@ describe('parseLatLng', () => {
 
 describe('validatePhotoUrl', () => {
   it('rechaza URL vacía', () => {
-    expect(validatePhotoUrl('  ')).toBe('Ingresá la URL de la foto')
+    expect(validatePhotoUrl('  ')).toBe('Ingresa la URL de la foto')
   })
 
   it('rechaza texto sin protocolo o con protocolo inválido (AC-F2)', () => {

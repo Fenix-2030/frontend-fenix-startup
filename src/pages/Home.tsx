@@ -81,7 +81,7 @@ export function Home() {
           to={ROUTES.login}
           className="rounded bg-slate-800 px-4 py-2 text-white hover:bg-slate-700 focus:outline-2 focus:outline-slate-500"
         >
-          Iniciá sesión
+          Inicia sesión
         </Link>
       ) : null}
       <ExampleComponent title="Componente de ejemplo" />

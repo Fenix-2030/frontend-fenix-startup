@@ -1,7 +1,7 @@
 import { ApiError } from '../services/api'
 
 /** Mensaje genérico para errores que no vienen del wrapper de la API (bugs, valores raros). */
-export const UNEXPECTED_ERROR_MESSAGE = 'Ocurrió un error inesperado. Intentá de nuevo.'
+export const UNEXPECTED_ERROR_MESSAGE = 'Ocurrió un error inesperado. Intenta de nuevo.'
 
 /**
  * Texto apto para mostrar al usuario a partir de un error capturado.

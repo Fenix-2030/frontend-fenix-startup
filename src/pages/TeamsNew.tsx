@@ -76,13 +76,13 @@ export function TeamsNew() {
             knownComunas={prefill}
             comunasHint={
               prefill.length > 0
-                ? 'Precargamos las comunas de tu perfil. Si no elegís ninguna, usamos esas.'
+                ? 'Precargamos las comunas de tu perfil. Si no eliges ninguna, usamos esas.'
                 : undefined
             }
             onSubmit={handleSubmit}
             submitLabel="Crear equipo"
             submittingLabel="Creando…"
-            fallbackError="No pudimos crear el equipo. Reintentá en unos minutos."
+            fallbackError="No pudimos crear el equipo. Intenta de nuevo en unos minutos."
           />
         )}
       </div>

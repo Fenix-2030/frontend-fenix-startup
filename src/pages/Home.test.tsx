@@ -60,7 +60,7 @@ describe('Home', () => {
     renderHome()
 
     await waitFor(() => expect(captured?.status).toBe('ready'))
-    expect(screen.getByRole('link', { name: 'Iniciá sesión' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Inicia sesión' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
@@ -73,7 +73,7 @@ describe('Home', () => {
     expect(captured?.status).toBe('loading')
     expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Iniciá sesión' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Inicia sesión' })).not.toBeInTheDocument()
   })
 
   it('con sesión: Mis equipos y Canchas apuntan a /teams y /venues y se puede navegar', async () => {
@@ -104,7 +104,7 @@ describe('Home', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
     expect(logout).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('link', { name: 'Iniciá sesión' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Inicia sesión' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
   })
 

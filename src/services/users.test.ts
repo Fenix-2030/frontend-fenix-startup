@@ -62,13 +62,13 @@ describe('servicio de usuarios (/api/users/me)', () => {
       json: async () => ({
         status: 'error',
         message: 'Datos inválidos',
-        errors: [{ field: 'comunaIds', message: 'Elegí entre 1 y 5 comunas' }],
+        errors: [{ field: 'comunaIds', message: 'Elige entre 1 y 5 comunas' }],
       }),
     })
     vi.stubGlobal('fetch', fetchMock)
 
     const error = await updateMyComunas('at-1', []).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).errors).toEqual([{ field: 'comunaIds', message: 'Elegí entre 1 y 5 comunas' }])
+    expect((error as ApiError).errors).toEqual([{ field: 'comunaIds', message: 'Elige entre 1 y 5 comunas' }])
   })
 })

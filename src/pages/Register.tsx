@@ -13,7 +13,7 @@ import { errorMessage } from '../utils/errors'
 type FieldErrors = Partial<Record<'nombre' | 'email' | 'password' | 'comunaIds', string>>
 
 const REGISTER_FIELDS = ['nombre', 'email', 'password', 'comunaIds'] as const
-const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Reintentá en unos minutos.'
+const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Intenta de nuevo en unos minutos.'
 
 function firstFieldError(errors: FieldErrors): (typeof REGISTER_FIELDS)[number] | undefined {
   return REGISTER_FIELDS.find((field) => errors[field])
@@ -159,7 +159,7 @@ export function Register() {
                 setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
               }
             }}
-            hint="Elegí hasta 5. Las usamos para sugerirte rivales cerca."
+            hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
             error={fieldErrors.comunaIds}
             disabled={submitting}
           />
@@ -172,9 +172,9 @@ export function Register() {
           </button>
         </form>
         <p className="mt-4 text-center text-sm text-gray-600">
-          ¿Ya tenés cuenta?{' '}
+          ¿Ya tienes cuenta?{' '}
           <Link to={ROUTES.login} className="font-medium text-indigo-600 hover:text-indigo-700">
-            Iniciá sesión
+            Inicia sesión
           </Link>
         </p>
       </div>

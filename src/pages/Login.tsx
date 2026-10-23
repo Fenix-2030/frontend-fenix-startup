@@ -11,7 +11,7 @@ import { errorMessage } from '../utils/errors'
 type FieldErrors = Partial<Record<'email' | 'password', string>>
 
 const LOGIN_FIELDS = ['email', 'password'] as const
-const LOGIN_FALLBACK_ERROR = 'No pudimos iniciar sesión. Reintentá en unos minutos.'
+const LOGIN_FALLBACK_ERROR = 'No pudimos iniciar sesión. Intenta de nuevo en unos minutos.'
 
 function focusFirstFieldError(errors: FieldErrors): void {
   const first = LOGIN_FIELDS.find((field) => errors[field])
@@ -120,9 +120,9 @@ export function Login() {
           </button>
         </form>
         <p className="mt-4 text-center text-sm text-gray-600">
-          ¿No tenés cuenta?{' '}
+          ¿No tienes cuenta?{' '}
           <Link to={ROUTES.register} className="font-medium text-indigo-600 hover:text-indigo-700">
-            Registrate
+            Regístrate
           </Link>
         </p>
       </div>

@@ -21,7 +21,7 @@ export function normalizeEmail(raw: string): string {
 export function validateEmail(raw: string): string | null {
   const email = normalizeEmail(raw)
   if (email.length === 0) {
-    return 'Ingresá tu email'
+    return 'Ingresa tu email'
   }
   if (email.length > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.test(email)) {
     return 'El email es inválido'
@@ -31,7 +31,7 @@ export function validateEmail(raw: string): string | null {
 
 export function validatePassword(raw: string): string | null {
   if (raw.length === 0) {
-    return 'Ingresá tu contraseña'
+    return 'Ingresa tu contraseña'
   }
   if (raw.length < PASSWORD_MIN_LENGTH || raw.length > PASSWORD_MAX_LENGTH) {
     return 'La contraseña debe tener entre 8 y 72 caracteres'
@@ -42,7 +42,7 @@ export function validatePassword(raw: string): string | null {
 export function validateName(raw: string): string | null {
   const nombre = raw.trim()
   if (nombre.length === 0) {
-    return 'Ingresá tu nombre'
+    return 'Ingresa tu nombre'
   }
   if (nombre.length < NAME_MIN_LENGTH || nombre.length > NAME_MAX_LENGTH) {
     return 'El nombre debe tener entre 2 y 100 caracteres'
@@ -68,7 +68,7 @@ export function toFieldErrors(
 export function validateTeamName(raw: string): string | null {
   const name = raw.trim()
   if (name.length === 0) {
-    return 'Ingresá el nombre del equipo'
+    return 'Ingresa el nombre del equipo'
   }
   if (name.length < TEAM_NAME_MIN_LENGTH || name.length > TEAM_NAME_MAX_LENGTH) {
     return 'El nombre debe tener entre 1 y 60 caracteres'

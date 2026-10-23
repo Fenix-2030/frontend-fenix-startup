@@ -43,7 +43,7 @@ export function firstErrorStep(errors: readonly ApiFieldError[]): number {
 export function validateVenueName(raw: string): string | null {
   const name = raw.trim()
   if (name.length === 0) {
-    return 'Ingresá el nombre de la cancha'
+    return 'Ingresa el nombre de la cancha'
   }
   if (name.length > VENUE_NAME_MAX_LENGTH) {
     return `El nombre no puede superar los ${VENUE_NAME_MAX_LENGTH} caracteres`
@@ -53,10 +53,10 @@ export function validateVenueName(raw: string): string | null {
 
 export function validateVenueSports(sports: readonly SportToken[]): string | null {
   if (sports.length === 0) {
-    return 'Elegí al menos un deporte'
+    return 'Elige al menos un deporte'
   }
   if (sports.length > VENUE_SPORTS_MAX) {
-    return `Podés elegir hasta ${VENUE_SPORTS_MAX} deportes`
+    return `Puedes elegir hasta ${VENUE_SPORTS_MAX} deportes`
   }
   return null
 }
@@ -64,7 +64,7 @@ export function validateVenueSports(sports: readonly SportToken[]): string | nul
 export function validateVenueCity(raw: string): string | null {
   const city = raw.trim()
   if (city.length === 0) {
-    return 'Ingresá la ciudad'
+    return 'Ingresa la ciudad'
   }
   if (city.length > VENUE_CITY_MAX_LENGTH) {
     return `La ciudad no puede superar los ${VENUE_CITY_MAX_LENGTH} caracteres`
@@ -74,13 +74,13 @@ export function validateVenueCity(raw: string): string | null {
 
 /** SCRUM-47: la comuna es obligatoria (una sola). */
 export function validateVenueComuna(comunaId: string): string | null {
-  return comunaId.trim() === '' ? 'Elegí la comuna de la cancha' : null
+  return comunaId.trim() === '' ? 'Elige la comuna de la cancha' : null
 }
 
 export function validateVenueAddress(raw: string): string | null {
   const address = raw.trim()
   if (address.length === 0) {
-    return 'Ingresá la dirección'
+    return 'Ingresa la dirección'
   }
   if (address.length < VENUE_ADDRESS_MIN_LENGTH) {
     return `La dirección debe tener al menos ${VENUE_ADDRESS_MIN_LENGTH} caracteres`
@@ -144,7 +144,7 @@ export function parseLatLng(latRaw: string, lngRaw: string): { lat?: number; lng
 export function validatePhotoUrl(raw: string): string | null {
   const url = raw.trim()
   if (url.length === 0) {
-    return 'Ingresá la URL de la foto'
+    return 'Ingresa la URL de la foto'
   }
   let parsed: URL
   try {

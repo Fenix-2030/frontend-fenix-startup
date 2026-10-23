@@ -81,12 +81,12 @@ describe('VenueForm (multi-paso)', () => {
 
     await user.type(screen.getByLabelText('Nombre de la cancha'), 'a')
     await user.clear(screen.getByLabelText('Nombre de la cancha'))
-    expect(screen.getByText('Ingresá el nombre de la cancha')).toBeInTheDocument()
+    expect(screen.getByText('Ingresa el nombre de la cancha')).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre de la cancha')).toHaveAttribute('aria-invalid', 'true')
 
     await user.click(screen.getByRole('button', { name: 'Fútbol' }))
     await user.click(screen.getByRole('button', { name: 'Fútbol' }))
-    expect(screen.getByText('Elegí al menos un deporte')).toBeInTheDocument()
+    expect(screen.getByText('Elige al menos un deporte')).toBeInTheDocument()
   })
 
   it('paso 1: permite elegir hasta 3 deportes', async () => {
@@ -110,7 +110,7 @@ describe('VenueForm (multi-paso)', () => {
     await user.type(screen.getByLabelText('Ciudad'), 'a')
     await user.clear(screen.getByLabelText('Ciudad'))
     await user.type(screen.getByLabelText('Dirección'), 'abc')
-    expect(screen.getByText('Ingresá la ciudad')).toBeInTheDocument()
+    expect(screen.getByText('Ingresa la ciudad')).toBeInTheDocument()
     expect(screen.getByText('La dirección debe tener al menos 5 caracteres')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
     await user.clear(screen.getByLabelText('Dirección'))
@@ -476,7 +476,7 @@ describe('VenueForm (multi-paso)', () => {
 
       // Quitarla muestra el error inline (campo tocado) y vuelve a bloquear.
       await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
-      expect(screen.getByText('Elegí la comuna de la cancha')).toBeInTheDocument()
+      expect(screen.getByText('Elige la comuna de la cancha')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
     })
 

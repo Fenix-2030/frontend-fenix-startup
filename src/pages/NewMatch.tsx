@@ -38,14 +38,14 @@ const RIVAL_STEP = 1
 const VENUE_STEP = 2
 const CONFIRM_STEP = 3
 
-export const NOT_CAPTAIN_MESSAGE = 'Necesitás ser capitán de un equipo para proponer partidos'
-export const TEAM_REQUIRED_ERROR = 'Elegí el equipo que propone el partido'
-export const COMUNAS_REQUIRED_ERROR = 'Guardá las comunas del equipo para continuar'
-export const RIVAL_REQUIRED_ERROR = 'Elegí un equipo rival'
-export const VENUE_REQUIRED_ERROR = 'Elegí una cancha'
+export const NOT_CAPTAIN_MESSAGE = 'Necesitas ser capitán de un equipo para proponer partidos'
+export const TEAM_REQUIRED_ERROR = 'Elige el equipo que propone el partido'
+export const COMUNAS_REQUIRED_ERROR = 'Guarda las comunas del equipo para continuar'
+export const RIVAL_REQUIRED_ERROR = 'Elige un equipo rival'
+export const VENUE_REQUIRED_ERROR = 'Elige una cancha'
 const TEAMS_LOAD_ERROR = 'No pudimos cargar tus equipos.'
-const SUBMIT_FALLBACK_ERROR = 'No pudimos enviar la propuesta. Reintentá en unos minutos.'
-const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Reintentá.'
+const SUBMIT_FALLBACK_ERROR = 'No pudimos enviar la propuesta. Intenta de nuevo en unos minutos.'
+const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Intenta de nuevo.'
 
 const STEP_HEADING_ID = 'new-match-step-heading'
 const TEAMS_FIELDSET_ID = 'new-match-team'
@@ -452,7 +452,7 @@ export function NewMatch() {
                   className="focus:outline-none"
                 >
                   <legend className="mb-2 block text-sm font-medium text-gray-700">
-                    ¿Con qué equipo proponés el partido?
+                    ¿Con qué equipo propones el partido?
                   </legend>
                   <ul className="space-y-2">
                     {teams.map((item) => {
@@ -505,7 +505,7 @@ export function NewMatch() {
                     className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-4"
                   >
                     <h3 id="team-comunas-title" className="text-sm font-semibold text-amber-800">
-                      Completá las comunas de {team.name}
+                      Completa las comunas de {team.name}
                     </h3>
                     <p className="text-sm text-amber-800">
                       Las usamos para sugerirte rivales y canchas cercanas. Solo el capitán puede cambiarlas.
@@ -519,7 +519,7 @@ export function NewMatch() {
                         clearError('comunaIds')
                       }}
                       error={fieldErrors.comunaIds}
-                      hint="Elegí entre 1 y 5 comunas"
+                      hint="Elige entre 1 y 5 comunas"
                       disabled={savingComunas}
                     />
                     <button

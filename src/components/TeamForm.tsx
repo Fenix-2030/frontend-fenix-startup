@@ -201,7 +201,7 @@ export function TeamForm({
           value={logoUrl}
           onChange={setLogoUrl}
           placeholder="https://…"
-          hint="URL http(s) de la imagen del logo. Podés dejarlo vacío."
+          hint="URL http(s) de la imagen del logo. Puedes dejarlo vacío."
           error={fieldErrors.logoUrl}
           disabled={busy}
         />

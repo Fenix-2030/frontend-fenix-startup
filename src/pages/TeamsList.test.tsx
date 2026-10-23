@@ -55,7 +55,7 @@ describe('TeamsList (Mis equipos)', () => {
     renderTeamsList()
 
     expect(
-      await screen.findByText('Todavía no formás parte de ningún equipo'),
+      await screen.findByText('Todavía no formas parte de ningún equipo'),
     ).toBeInTheDocument()
 
     await user.click(screen.getAllByRole('link', { name: 'Crear equipo' })[0])
@@ -76,7 +76,7 @@ describe('TeamsList (Mis equipos)', () => {
     await user.click(screen.getByRole('button', { name: 'Reintentar' }))
 
     expect(listTeams).toHaveBeenCalledTimes(2)
-    expect(await screen.findByText('Todavía no formás parte de ningún equipo')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no formas parte de ningún equipo')).toBeInTheDocument()
   })
 
   it('éxito: tarjetas con nombre, deporte, nº miembros y rol propio; tap → detalle (AC-F3)', async () => {

@@ -25,9 +25,9 @@ import {
   validateVenueSports,
 } from '../utils/venueValidation'
 
-export const LEGACY_COMUNA_HINT = 'Agregá la comuna para que tu cancha aparezca en las sugerencias'
+export const LEGACY_COMUNA_HINT = 'Agrega la comuna para que tu cancha aparezca en las sugerencias'
 
-const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Reintentá en unos minutos.'
+const SAVE_FALLBACK_ERROR = 'No pudimos guardar la cancha. Intenta de nuevo en unos minutos.'
 
 export interface VenueFormValues {
   name: string
@@ -48,7 +48,7 @@ const PHOTOS_STEP = 2
 export interface VenueFormProps {
   mode: 'create' | 'edit'
   initialValues?: Partial<VenueFormValues>
-  /** La página ejecuta la mutación; los ApiError (400 con errors[]) se mapean acá. */
+  /** La página ejecuta la mutación; los ApiError (400 con errors[]) se mapean aquí. */
   onSubmit: (values: VenueFormValues) => Promise<void>
   /** Aviso informativo que además deshabilita el guardado (p. ej. cancha archivada). */
   blockedNotice?: string | null
@@ -354,7 +354,7 @@ export function VenueForm({ mode, initialValues, onSubmit, blockedNotice, initia
               />
               <fieldset>
                 <legend className="block text-sm font-medium text-gray-700">Deportes</legend>
-                <p className="text-sm text-gray-500">Elegí entre 1 y 3 deportes</p>
+                <p className="text-sm text-gray-500">Elige entre 1 y 3 deportes</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {SPORT_TOKENS.map((sport) => {
                     const selected = values.sports.includes(sport)

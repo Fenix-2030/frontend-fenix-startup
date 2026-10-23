@@ -13,7 +13,7 @@ interface ComunasEnvelope {
 
 /** Máximo de comunas por usuario/equipo (contrato SCRUM-45: 1..5). */
 export const COMUNAS_MAX = 5
-export const COMUNAS_COUNT_ERROR = 'Elegí entre 1 y 5 comunas'
+export const COMUNAS_COUNT_ERROR = 'Elige entre 1 y 5 comunas'
 
 // Caché en memoria a nivel de módulo: el catálogo es fijo y vale para toda la sesión.
 let cache: Comuna[] | null = null

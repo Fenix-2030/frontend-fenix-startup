@@ -34,7 +34,7 @@ function Harness({
         onChangeSpy(ids)
         setValue(ids)
       }}
-      hint="Elegí hasta 5"
+      hint="Elige hasta 5"
       error={error}
     />
   )
@@ -271,14 +271,14 @@ describe('ComunaPicker', () => {
   })
 
   it('a11y: combobox con aria-controls a un listbox y descripción con contador + error', async () => {
-    render(<Harness error="Elegí entre 1 y 5 comunas" />)
+    render(<Harness error="Elige entre 1 y 5 comunas" />)
     const input = await findReadyCombobox(LABEL)
     const listboxId = input.getAttribute('aria-controls')
     expect(listboxId).toBeTruthy()
     expect(document.getElementById(listboxId ?? '')).toHaveAttribute('role', 'listbox')
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(input).toHaveAccessibleDescription(/0 de 5 comunas elegidas.*Elegí entre 1 y 5 comunas/)
-    expect(screen.getByRole('alert')).toHaveTextContent('Elegí entre 1 y 5 comunas')
+    expect(input).toHaveAccessibleDescription(/0 de 5 comunas elegidas.*Elige entre 1 y 5 comunas/)
+    expect(screen.getByRole('alert')).toHaveTextContent('Elige entre 1 y 5 comunas')
   })
 
   it('usa knownComunas para nombrar chips antes de que cargue el catálogo', () => {

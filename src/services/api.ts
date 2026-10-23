@@ -14,14 +14,14 @@ export interface ApiFieldError {
 export type ApiErrorKind = 'http' | 'network' | 'parse' | 'config'
 
 /** Mensaje fijo para fallos de red: nunca se muestra el texto crudo del navegador. */
-export const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.'
+export const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.'
 
 /** Mensaje para respuestas que no son JSON válido (p. ej. HTML de un proxy). */
-export const INVALID_RESPONSE_MESSAGE = 'El servidor respondió con un formato inesperado. Intentá de nuevo en unos minutos.'
+export const INVALID_RESPONSE_MESSAGE = 'El servidor respondió con un formato inesperado. Intenta de nuevo en unos minutos.'
 
 /** Mensaje para errores HTTP sin `message` legible en el body (p. ej. un 502 HTML del proxy). */
 export function httpErrorMessage(status: number): string {
-  return `El servidor no respondió correctamente (código ${status}). Intentá de nuevo en unos minutos.`
+  return `El servidor no respondió correctamente (código ${status}). Intenta de nuevo en unos minutos.`
 }
 
 export class ApiError extends Error {

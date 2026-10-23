@@ -18,9 +18,9 @@ type ProfileState =
   | { status: 'error'; message: string }
   | { status: 'ready'; me: Me }
 
-const LOAD_ERROR = 'No pudimos cargar tu perfil. Reintentá en unos minutos.'
-const SAVE_ERROR = 'No pudimos guardar tus comunas. Reintentá en unos minutos.'
-export const NO_COMUNAS_NOTICE = 'Agregá tus comunas para recibir sugerencias de rivales'
+const LOAD_ERROR = 'No pudimos cargar tu perfil. Intenta de nuevo en unos minutos.'
+const SAVE_ERROR = 'No pudimos guardar tus comunas. Intenta de nuevo en unos minutos.'
+export const NO_COMUNAS_NOTICE = 'Agrega tus comunas para recibir sugerencias de rivales'
 export const SAVE_SUCCESS = 'Guardamos tus comunas'
 
 /** Pantalla "Mi perfil" (SCRUM-48): nombre, email y comunas editables (PUT /users/me/comunas). */
@@ -180,7 +180,7 @@ export function Profile() {
                     setFieldError(null)
                   }}
                   knownComunas={state.me.comunas}
-                  hint="Elegí hasta 5. Las usamos para sugerirte rivales cerca."
+                  hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
                   error={fieldError ?? undefined}
                   disabled={saving}
                 />

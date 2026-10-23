@@ -9,7 +9,7 @@ import { TeamAvatar } from './TeamAvatar'
 
 export const RIVALS_PAGE_SIZE = 20
 export const RIVAL_SEARCH_DEBOUNCE_MS = 300
-export const RIVAL_SEARCH_MIN_HINT = 'Escribí al menos 2 letras'
+export const RIVAL_SEARCH_MIN_HINT = 'Escribe al menos 2 letras'
 const RIVALS_LOAD_ERROR = 'No pudimos cargar los equipos rivales.'
 
 export interface RivalPickerProps {

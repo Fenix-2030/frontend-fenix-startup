@@ -17,8 +17,8 @@ export const MATCHES_PAGE_SIZE = 20
 const LOAD_ERROR = 'No pudimos cargar los partidos.'
 
 const EMPTY_MESSAGES: Record<MatchTab, string> = {
-  recibidos: 'No tenés partidos pendientes de respuesta',
-  proximos: 'Todavía no tenés partidos',
+  recibidos: 'No tienes partidos pendientes de respuesta',
+  proximos: 'Todavía no tienes partidos',
   enviados: 'Todavía no propusiste partidos',
 }
 
