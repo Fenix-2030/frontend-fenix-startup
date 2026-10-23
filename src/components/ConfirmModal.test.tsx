@@ -38,7 +38,7 @@ describe('ConfirmModal', () => {
         onCancel={() => undefined}
       />,
     )
-    expect(screen.getByRole('button', { name: 'Quitar' }).className).toContain('bg-red-600')
+    expect(screen.getByRole('button', { name: 'Quitar' }).className).toContain('bg-cono')
   })
 
   it('busy deshabilita ambos botones y muestra Procesando…', () => {

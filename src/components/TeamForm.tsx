@@ -3,6 +3,9 @@ import type { FormEvent } from 'react'
 import { ComunaPicker } from './ComunaPicker'
 import { FormField } from './FormField'
 import { SPORT_OPTIONS } from '../constants/teams'
+import { Banner } from './ui/Banner'
+import { Button } from './ui/Button'
+import { FieldError, Label, Select } from './ui/Field'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
@@ -47,9 +50,6 @@ type FieldName = 'name' | 'sport' | 'logoUrl' | 'comunaIds'
 type FieldErrors = Partial<Record<FieldName, string>>
 
 const FORM_FIELDS = ['name', 'sport', 'logoUrl', 'comunaIds'] as const
-
-const SUBMIT_CLASS =
-  'h-11 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60'
 
 /**
  * Formulario compartido de equipo (crear/editar): nombre · deporte · logo · comunas.
@@ -148,14 +148,7 @@ export function TeamForm({
 
   return (
     <>
-      {generalError ? (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-        >
-          {generalError}
-        </div>
-      ) : null}
+      {generalError ? <Banner className="mb-4">{generalError}</Banner> : null}
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormField
           id="name"
@@ -168,30 +161,23 @@ export function TeamForm({
           error={fieldErrors.name}
           disabled={busy}
         />
-        <div className="space-y-1">
-          <label htmlFor="sport" className="block text-sm font-medium text-gray-700">
-            Deporte
-          </label>
-          <select
+        <div className="space-y-1.5">
+          <Label htmlFor="sport">Deporte</Label>
+          <Select
             id="sport"
             name="sport"
             value={sport}
             onChange={(event) => setSport(event.target.value as Sport)}
             disabled={busy}
             aria-invalid={fieldErrors.sport ? true : undefined}
-            className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600 disabled:bg-gray-100"
           >
             {SPORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
-          {fieldErrors.sport ? (
-            <p role="alert" className="text-sm text-red-600">
-              {fieldErrors.sport}
-            </p>
-          ) : null}
+          </Select>
+          {fieldErrors.sport ? <FieldError>{fieldErrors.sport}</FieldError> : null}
         </div>
         <FormField
           id="logoUrl"
@@ -221,23 +207,18 @@ export function TeamForm({
           disabled={busy}
         />
         {onCancel ? (
-          <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onCancel}
-              disabled={busy}
-              className="h-11 rounded-md border border-gray-300 bg-white px-4 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-            >
+          <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+            <Button variant="quiet" onClick={onCancel} disabled={busy}>
               Cancelar
-            </button>
-            <button type="submit" disabled={busy} className={SUBMIT_CLASS}>
+            </Button>
+            <Button type="submit" disabled={busy}>
               {busy ? submittingLabel : submitLabel}
-            </button>
+            </Button>
           </div>
         ) : (
-          <button type="submit" disabled={busy} className={`w-full ${SUBMIT_CLASS}`}>
+          <Button type="submit" disabled={busy} size="lg" block>
             {busy ? submittingLabel : submitLabel}
-          </button>
+          </Button>
         )}
       </form>
     </>

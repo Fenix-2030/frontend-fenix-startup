@@ -6,16 +6,16 @@ describe('TeamAvatar', () => {
   it('sin logo: inicial del nombre sobre el color del deporte (futbol verde)', () => {
     const { container } = render(<TeamAvatar name="Los Pumas" sport="futbol" />)
     expect(screen.getByText('L')).toBeInTheDocument()
-    expect(container.firstElementChild?.className).toContain('bg-green-600')
+    expect(container.firstElementChild?.className).toContain('bg-pasto')
     expect(container.firstElementChild?.className).toContain('h-12')
     expect(container.firstElementChild?.className).toContain('w-12')
   })
 
   it('usa naranja para basquetbol y gris para otro', () => {
     const { rerender, container } = render(<TeamAvatar name="Rápidos" sport="basquetbol" />)
-    expect(container.firstElementChild?.className).toContain('bg-orange-500')
+    expect(container.firstElementChild?.className).toContain('bg-cono')
     rerender(<TeamAvatar name="Amigos" sport="otro" />)
-    expect(container.firstElementChild?.className).toContain('bg-gray-500')
+    expect(container.firstElementChild?.className).toContain('bg-tiza')
   })
 
   it('con logoUrl renderiza la imagen con alt descriptivo', () => {

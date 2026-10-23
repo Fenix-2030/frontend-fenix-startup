@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Modal } from './Modal'
+import { Banner } from './ui/Banner'
+import { Button } from './ui/Button'
+import { FieldError, Hint, Label } from './ui/Field'
+import { INPUT_CLASS } from './ui/styles'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { addMember } from '../services/teams'
@@ -71,19 +75,10 @@ export function AddMemberModal({ accessToken, teamId, onClose, onAdded }: AddMem
 
   return (
     <Modal title="Agregar jugador" onClose={onClose}>
-      {generalError ? (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
-        >
-          {generalError}
-        </div>
-      ) : null}
+      {generalError ? <Banner className="mb-4">{generalError}</Banner> : null}
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <div className="space-y-1">
-          <label htmlFor="memberEmail" className="block text-sm font-medium text-gray-700">
-            Email del jugador
-          </label>
+        <div className="space-y-1.5">
+          <Label htmlFor="memberEmail">Email del jugador</Label>
           <input
             id="memberEmail"
             name="email"
@@ -93,32 +88,21 @@ export function AddMemberModal({ accessToken, teamId, onClose, onAdded }: AddMem
             disabled={busy}
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? 'memberEmailError' : undefined}
-            className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600 disabled:bg-gray-100"
+            className={INPUT_CLASS}
           />
           {fieldError ? (
-            <p id="memberEmailError" role="alert" className="text-sm text-red-600">
-              {fieldError}
-            </p>
+            <FieldError id="memberEmailError">{fieldError}</FieldError>
           ) : (
-            <p className="text-sm text-gray-500">Debe ser un usuario ya registrado en Fénix.</p>
+            <Hint>Debe ser un usuario ya registrado en Fénix.</Hint>
           )}
         </div>
-        <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="h-11 rounded-md border border-gray-300 bg-white px-4 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-          >
+        <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+          <Button variant="quiet" onClick={onClose} disabled={busy}>
             Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="h-11 rounded-md bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? 'Agregando…' : 'Agregar'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

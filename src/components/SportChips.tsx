@@ -6,7 +6,7 @@ export function SportChips({ sports }: { sports: readonly SportToken[] }) {
     <ul aria-label="Deportes" className="flex flex-wrap gap-1.5">
       {sports.map((sport) => (
         <li key={sport}>
-          <span className="inline-flex rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+          <span className="inline-flex rounded-full bg-losa px-2.5 py-0.5 text-sm font-semibold text-asfalto">
             {SPORT_LABELS[sport]}
           </span>
         </li>

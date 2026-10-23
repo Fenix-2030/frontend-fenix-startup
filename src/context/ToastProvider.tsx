@@ -30,7 +30,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-md bg-gray-900 px-4 py-3 text-center text-sm font-medium text-white shadow-lg"
+          className="sobre-asfalto fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-cancha border-l-4 border-linea bg-asfalto px-4 py-3 text-base font-semibold text-white shadow-pintada"
         >
           {toast.message}
         </div>

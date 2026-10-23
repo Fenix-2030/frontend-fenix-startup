@@ -18,9 +18,9 @@ export const ROLE_LABELS: Record<Role, string> = {
   jugador: 'Jugador',
 }
 
-/** Fondo del avatar según deporte (spec: futbol verde, basquetbol naranja, otro gris). */
+/** Fondo del avatar según deporte (SCRUM-49: fútbol pasto, básquetbol cono, otro tiza; inicial blanca ≥4.9:1). */
 export const SPORT_AVATAR_CLASSES: Record<Sport, string> = {
-  futbol: 'bg-green-600',
-  basquetbol: 'bg-orange-500',
-  otro: 'bg-gray-500',
+  futbol: 'bg-pasto',
+  basquetbol: 'bg-cono',
+  otro: 'bg-tiza',
 }

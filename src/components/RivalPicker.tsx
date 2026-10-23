@@ -6,6 +6,7 @@ import { errorMessage } from '../utils/errors'
 import { ComunaChips } from './ComunaChips'
 import { Spinner } from './Spinner'
 import { TeamAvatar } from './TeamAvatar'
+import { FIELD_ERROR_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, RADIO_CARD_CLASS, RADIO_INPUT_CLASS, buttonClass } from './ui/styles'
 
 export const RIVALS_PAGE_SIZE = 20
 export const RIVAL_SEARCH_DEBOUNCE_MS = 300
@@ -163,8 +164,8 @@ export function RivalPicker({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
-        <label htmlFor="rival-search" className="block text-sm font-medium text-gray-700">
+      <div className="space-y-1.5">
+        <label htmlFor="rival-search" className={LABEL_CLASS}>
           Buscar equipo por nombre
         </label>
         <input
@@ -177,10 +178,10 @@ export function RivalPicker({
           onChange={(event) => setQuery(event.target.value)}
           aria-describedby={tooShort ? hintId : undefined}
           placeholder="Ej.: Los Pumas"
-          className="h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600 disabled:bg-gray-100"
+          className={INPUT_CLASS}
         />
         {tooShort ? (
-          <p id={hintId} className="text-sm text-gray-500">
+          <p id={hintId} className={HINT_CLASS}>
             {RIVAL_SEARCH_MIN_HINT}
           </p>
         ) : null}
@@ -189,14 +190,10 @@ export function RivalPicker({
       {!tooShort && current?.error ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-cancha border-l-4 border-cono bg-superficie px-3 py-2.5 text-sm font-semibold text-cono-texto shadow-pintada"
         >
           {current.error}
-          <button
-            type="button"
-            onClick={() => setRetryKey((value) => value + 1)}
-            className="h-11 rounded-md border border-red-300 bg-white px-3 font-medium text-red-600 hover:bg-red-100"
-          >
+          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className={buttonClass('danger', { size: 'sm' })}>
             Reintentar
           </button>
         </div>
@@ -205,7 +202,7 @@ export function RivalPicker({
       {!tooShort && current === null ? <Spinner label="Cargando rivales" /> : null}
 
       {!tooShort && current !== null && current.error === null && current.teams.length === 0 ? (
-        <p className="rounded-md border border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-700">
+        <p className="rounded-cancha border-2 border-dashed border-borde bg-superficie p-4 text-center text-base text-asfalto">
           {search === ''
             ? `No encontramos equipos de ${sportLabel} para proponer`
             : `No encontramos equipos de ${sportLabel} con “${search}”`}
@@ -222,7 +219,7 @@ export function RivalPicker({
               return (
                 <li
                   key={rival.id}
-                  className="relative flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 hover:bg-gray-50 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600"
+                  className={`items-start ${RADIO_CARD_CLASS}`}
                 >
                   <input
                     id={inputId}
@@ -233,7 +230,7 @@ export function RivalPicker({
                     onChange={() => onSelect(rival)}
                     disabled={disabled}
                     aria-describedby={detailId}
-                    className="relative z-10 mt-3 h-5 w-5 shrink-0 accent-indigo-600 focus:outline-none"
+                    className={`mt-3 ${RADIO_INPUT_CLASS}`}
                   />
                   <span aria-hidden="true" className="shrink-0">
                     <TeamAvatar name={rival.name} sport={rival.sport} logoUrl={rival.logoUrl} className="h-10 w-10 text-base" />
@@ -242,21 +239,21 @@ export function RivalPicker({
                     {/* El ::after del label cubre toda la card: clic en cualquier parte elige el rival. */}
                     <label
                       htmlFor={inputId}
-                      className="block cursor-pointer font-semibold break-words text-gray-900 after:absolute after:inset-0 after:content-['']"
+                      className="block cursor-pointer text-base font-bold break-words text-asfalto after:absolute after:inset-0 after:content-['']"
                     >
                       {rival.name}
                     </label>
                     <div id={detailId} className="space-y-1">
                       {rival === pinned ? (
-                        <p className="text-sm font-medium text-indigo-700">Elegido (no aparece en esta búsqueda)</p>
+                        <p className="text-sm font-semibold text-cancha">Elegido (no aparece en esta búsqueda)</p>
                       ) : null}
                       {rival.sharedComunas > 0 ? (
-                        <p className="text-sm font-medium text-indigo-700">{sharedLabel(rival.sharedComunas)}</p>
+                        <p className="text-sm font-bold text-pasto">{sharedLabel(rival.sharedComunas)}</p>
                       ) : null}
                       {rival.comunas.length > 0 ? (
                         <ComunaChips comunas={rival.comunas} label={`Comunas de ${rival.name}`} />
                       ) : (
-                        <p className="text-sm text-gray-500">Sin comunas</p>
+                        <p className={HINT_CLASS}>Sin comunas</p>
                       )}
                     </div>
                   </div>
@@ -268,7 +265,7 @@ export function RivalPicker({
       ) : null}
 
       {error ? (
-        <p id={errorId} role="alert" className="text-sm text-red-600">
+        <p id={errorId} role="alert" className={FIELD_ERROR_CLASS}>
           {error}
         </p>
       ) : null}
@@ -279,7 +276,7 @@ export function RivalPicker({
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore || disabled}
-            className="h-11 rounded-md border border-gray-300 bg-white px-6 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+            className={buttonClass('secondary')}
           >
             {loadingMore ? 'Cargando…' : 'Cargar más'}
           </button>

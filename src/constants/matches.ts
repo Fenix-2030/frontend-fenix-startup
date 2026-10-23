@@ -8,16 +8,16 @@ export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
 }
 
 /**
- * Badge de estado (siempre con texto, nunca solo color): propuesto ámbar,
- * confirmado verde, rechazado gris, cancelado rojo. Mismas familias de color que
- * los avisos existentes (ámbar/rojo/gris) y el verde de fútbol; tonos claros
- * con texto oscuro para contraste AA en texto chico.
+ * Badge de estado (siempre con texto, nunca solo color), tokens SCRUM-49:
+ * propuesto = línea con texto asfalto (7.56:1), confirmado = pasto (5.04:1),
+ * rechazado = tiza (6.27:1), cancelado = cono (4.94:1), todos con texto blanco
+ * salvo propuesto.
  */
 export const MATCH_STATUS_CLASSES: Record<MatchStatus, string> = {
-  propuesto: 'border-amber-200 bg-amber-50 text-amber-800',
-  confirmado: 'border-green-200 bg-green-50 text-green-800',
-  rechazado: 'border-gray-200 bg-gray-100 text-gray-700',
-  cancelado: 'border-red-200 bg-red-50 text-red-700',
+  propuesto: 'bg-linea text-asfalto',
+  confirmado: 'bg-pasto text-white',
+  rechazado: 'bg-tiza text-white',
+  cancelado: 'bg-cono text-white',
 }
 
 export const MATCH_SIDE_LABELS: Record<MatchSide, string> = {

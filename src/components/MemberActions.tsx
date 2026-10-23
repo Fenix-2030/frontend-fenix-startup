@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { buttonClass } from './ui/styles'
 
 export interface MemberActionsProps {
   /** Nombre del miembro (para el aria-label del menú). */
@@ -13,8 +14,8 @@ export interface MemberActionsProps {
 const SELF_TOOLTIP = 'No puedes cambiarte ni quitarte a ti mismo'
 
 const itemClasses = (disabled: boolean) =>
-  `block w-full px-3 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
-    disabled ? 'text-gray-400' : 'text-gray-700 hover:bg-gray-100'
+  `flex min-h-11 w-full items-center px-4 text-left text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+    disabled ? 'text-tiza' : 'text-asfalto hover:bg-losa'
   }`
 
 /** Acciones del capitán por miembro: botones inline en desktop, menú kebab en mobile. */
@@ -126,7 +127,7 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
             type="button"
             disabled={isSelf}
             onClick={promote}
-            className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className={buttonClass('quiet', { size: 'sm' })}
           >
             Hacer capitán
           </button>
@@ -136,7 +137,7 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
             type="button"
             disabled={isSelf}
             onClick={remove}
-            className="h-9 rounded-md border border-red-200 bg-white px-3 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className={buttonClass('danger', { size: 'sm' })}
           >
             Quitar
           </button>
@@ -151,16 +152,20 @@ export function MemberActions({ memberName, isSelf, onPromote, onRemove }: Membe
           aria-expanded={open}
           aria-label={`Opciones de ${memberName}`}
           onClick={() => setOpen(!open)}
-          className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+          className="flex h-11 w-11 items-center justify-center rounded-cancha border-2 border-borde bg-superficie text-asfalto hover:border-tiza"
         >
-          <span aria-hidden="true">⋮</span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+            <circle cx="10" cy="4.5" r="1.75" />
+            <circle cx="10" cy="10" r="1.75" />
+            <circle cx="10" cy="15.5" r="1.75" />
+          </svg>
         </button>
         {open ? (
           <div
             role="menu"
             tabIndex={-1}
             onKeyDown={onMenuKeyDown}
-            className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-gray-200 bg-white py-1 shadow-md focus:outline-none"
+            className="absolute right-0 z-10 mt-1 w-48 overflow-hidden rounded-cancha border border-tiza bg-superficie py-1 shadow-pintada focus:outline-none"
           >
             <button
               type="button"
