@@ -2,10 +2,13 @@ import { Link } from 'react-router-dom'
 import { ExampleComponent } from '../components/ExampleComponent'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { useReceivedMatchesCount } from '../hooks/useReceivedMatchesCount'
 
 export function Home() {
   const { user, accessToken, status, logout } = useAuth()
   const authenticated = accessToken !== null
+  // Badge de propuestas recibidas pendientes; si falla, simplemente no se muestra.
+  const pendingMatches = useReceivedMatchesCount(status === 'ready' ? accessToken : null)
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-50 p-8">
@@ -36,7 +39,23 @@ export function Home() {
                   Canchas
                 </Link>
               </li>
-              <li className="sm:col-span-2">
+              <li>
+                <Link
+                  to={pendingMatches ? `${ROUTES.matches}?tab=recibidos` : ROUTES.matches}
+                  className="flex h-full min-h-11 items-center justify-center gap-2 rounded-md border border-indigo-300 bg-white px-4 py-3 font-semibold text-indigo-700 hover:bg-indigo-50 focus:outline-2 focus:outline-indigo-500"
+                >
+                  Partidos
+                  {pendingMatches ? (
+                    <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-indigo-600 px-2 text-xs font-semibold text-white">
+                      <span aria-hidden="true">{pendingMatches}</span>
+                      <span className="sr-only">
+                        , {pendingMatches} {pendingMatches === 1 ? 'pendiente' : 'pendientes'} de respuesta
+                      </span>
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+              <li>
                 <Link
                   to={ROUTES.profile}
                   className="flex h-full min-h-11 items-center justify-center rounded-md border border-indigo-300 bg-white px-4 py-3 font-semibold text-indigo-700 hover:bg-indigo-50 focus:outline-2 focus:outline-indigo-500"

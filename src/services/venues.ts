@@ -24,6 +24,11 @@ export interface VenueSummary {
    * Opcional porque el BE previo a SCRUM-47 no la serializa.
    */
   comuna?: Comuna | null
+  /**
+   * SCRUM-47: solo en el listado con `forTeamId` — true si la cancha está en una
+   * comuna del equipo. Opcional: un BE sin SCRUM-47 no lo envía.
+   */
+  inTeamComunas?: boolean
 }
 
 export interface VenueOwner {
@@ -66,6 +71,8 @@ export type VenueUpdatePayload = Partial<Omit<VenueCreatePayload, 'lat' | 'lng'>
 export interface VenueListParams {
   city?: string
   sport?: SportToken
+  /** SCRUM-47: ordena primero las canchas en las comunas de este equipo. */
+  forTeamId?: string
   limit?: number
   offset?: number
 }
@@ -94,6 +101,9 @@ export async function listVenues(
   }
   if (params.sport) {
     query.set('sport', params.sport)
+  }
+  if (params.forTeamId) {
+    query.set('forTeamId', params.forTeamId)
   }
   if (params.limit !== undefined) {
     query.set('limit', String(params.limit))
