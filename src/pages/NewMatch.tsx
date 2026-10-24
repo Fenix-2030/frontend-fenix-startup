@@ -650,7 +650,7 @@ export function NewMatch() {
               </div>
             ) : null}
 
-            <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t-2 border-losa bg-superficie px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+            <div className="sticky bottom-0 z-20 -mx-4 flex items-center gap-3 border-t-2 border-losa bg-superficie px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
               {step > TEAM_STEP ? (
                 <Button key="back" variant="quiet" onClick={goBack} disabled={submitting}>
                   Atrás

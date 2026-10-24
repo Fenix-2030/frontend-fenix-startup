@@ -22,6 +22,15 @@ export interface MatchupSplitProps {
 const COLS = 'grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] gap-x-2'
 
 /**
+ * SCRUM-50 (QA de SCRUM-49): a 320 px los nombres se partían a mitad de
+ * palabra ("Halcon/es"). El tamaño es fluido (baja en pantallas angostas) y el
+ * corte usa guiones según el idioma (`lang="es"`); `break-words` queda solo
+ * como último recurso para palabras más largas que la columna.
+ */
+const CARD_NAME = 'text-[clamp(1rem,4.8vw,1.25rem)] leading-[1.05] titulo hyphens-auto break-words'
+const COURT_NAME = 'text-[clamp(1.125rem,5.6vw,1.5rem)] leading-[1.05] titulo hyphens-auto break-words'
+
+/**
  * Los dos equipos separados por la línea de mitad de cancha y el círculo
  * central "vs" (motivo principal de SCRUM-49). La línea y el círculo son
  * decorativos (aria-hidden); el texto de los nombres se lee "A vs B".
@@ -39,14 +48,14 @@ export function MatchupSplit({ left, right, variant = 'card', as: Tag = 'p', tit
         tabIndex={titleRef ? -1 : undefined}
         className={`relative items-center py-1 ${COLS}`}
       >
-        <span className={`text-t3 titulo break-words ${left.mine ? 'text-cancha' : 'text-asfalto'}`}>
+        <span className={`${CARD_NAME} ${left.mine ? 'text-cancha' : 'text-asfalto'}`}>
           {left.name}
           {left.mine ? <span className="sr-only"> (tu equipo)</span> : null}
         </span>{' '}
         <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border-2 border-cancha bg-superficie text-base font-extrabold text-cancha">
           vs
         </span>{' '}
-        <span className={`text-right text-t3 titulo break-words ${right.mine ? 'text-cancha' : 'text-asfalto'}`}>
+        <span className={`text-right ${CARD_NAME} ${right.mine ? 'text-cancha' : 'text-asfalto'}`}>
           {right.name}
           {right.mine ? <span className="sr-only"> (tu equipo)</span> : null}
         </span>
@@ -108,13 +117,13 @@ function CourtSplit({
           <Caption side={right} align="right" dark />
         </span>
         <span className="grid grid-cols-2 items-end gap-x-16">
-          <span className={`relative text-t2 titulo break-words ${left.mine ? 'text-linea' : 'text-white'}`}>
+          <span className={`relative ${COURT_NAME} ${left.mine ? 'text-linea' : 'text-white'}`}>
             {left.name}
           </span>{' '}
           <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-t3 font-extrabold text-white">
             vs
           </span>{' '}
-          <span className={`relative text-right text-t2 titulo break-words ${right.mine ? 'text-linea' : 'text-white'}`}>
+          <span className={`relative text-right ${COURT_NAME} ${right.mine ? 'text-linea' : 'text-white'}`}>
             {right.name}
           </span>
         </span>
