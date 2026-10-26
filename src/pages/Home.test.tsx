@@ -55,12 +55,18 @@ describe('Home', () => {
     vi.mocked(listMatches).mockRejectedValue(new Error('sin backend'))
   })
 
-  it('sin sesión: Home pública con link a /login y sin botón Cerrar sesión (FE-05)', async () => {
+  it('sin sesión: muestra la landing con links a /login y /registro, sin Cerrar sesión (FE-05, SCRUM-53)', async () => {
     vi.mocked(refresh).mockRejectedValue(new Error('sin cookie'))
     renderHome()
 
     await waitFor(() => expect(captured?.status).toBe('ready'))
-    expect(screen.getByRole('link', { name: 'Inicia sesión' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' })).toBeInTheDocument()
+    for (const link of screen.getAllByRole('link', { name: 'Inicia sesión' })) {
+      expect(link).toHaveAttribute('href', '/login')
+    }
+    for (const link of screen.getAllByRole('link', { name: 'Crear cuenta' })) {
+      expect(link).toHaveAttribute('href', '/registro')
+    }
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
@@ -104,7 +110,8 @@ describe('Home', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
     expect(logout).toHaveBeenCalledTimes(1)
-    expect(await screen.findByRole('link', { name: 'Inicia sesión' })).toBeInTheDocument()
+    // Tras cerrar sesión vuelve la landing pública (SCRUM-53).
+    expect((await screen.findAllByRole('link', { name: 'Inicia sesión' })).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
   })
 

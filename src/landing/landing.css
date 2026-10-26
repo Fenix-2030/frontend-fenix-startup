@@ -223,6 +223,9 @@
     letter-spacing: -0.02em;
     text-decoration: none;
     color: var(--superficie);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .nav__actions {
@@ -374,7 +377,8 @@
     font-weight: 800;
     font-stretch: 112%;
     line-height: 1.1;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
 
   .court__vs {
@@ -619,11 +623,13 @@
   }
 
   .matchup__name {
-    font-size: 1.25rem;
+    /* 320 px: dos nombres + el "vs" en ~250 px; se achica antes de cortar palabras. */
+    font-size: clamp(0.9375rem, 4.4vw, 1.25rem);
     font-weight: 800;
     font-stretch: 112%;
     line-height: 1.1;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
 
   .matchup__name--mine {
