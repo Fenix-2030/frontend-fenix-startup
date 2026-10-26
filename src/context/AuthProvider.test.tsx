@@ -5,12 +5,17 @@ import { AuthProvider } from './AuthProvider'
 import { useAuth } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { login, logout, refresh } from '../services/auth'
+import { getMe } from '../services/users'
 
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
   refresh: vi.fn(),
   logout: vi.fn(),
+}))
+
+vi.mock('../services/users', () => ({
+  getMe: vi.fn(),
 }))
 
 const anaUser = {
@@ -49,14 +54,49 @@ describe('AuthProvider', () => {
     vi.clearAllMocks()
   })
 
-  it('restaura la sesión en silencio cuando el refresh responde OK (FE-05)', async () => {
+  it('restaura la sesión en silencio y carga el perfil antes de quedar lista (FE-05, SCRUM-51)', async () => {
     vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-silencioso' })
-    renderProvider()
+    vi.mocked(getMe).mockResolvedValue({ ...anaUser, comunas: [] })
+    const seen: Array<{ status: string; nombre: string | undefined }> = []
+    function Spy() {
+      const value = useAuth()
+      useEffect(() => {
+        seen.push({ status: value.status, nombre: value.user?.nombre })
+      })
+      return null
+    }
+    render(
+      <AuthProvider>
+        <Capture />
+        <Spy />
+      </AuthProvider>,
+    )
 
     await waitFor(() => expect(captured?.status).toBe('ready'))
     expect(refresh).toHaveBeenCalledTimes(1)
+    expect(getMe).toHaveBeenCalledWith('at-silencioso')
+    expect(captured?.accessToken).toBe('at-silencioso')
+    expect(captured?.user?.nombre).toBe('Ana')
+    // Nunca hay un render "listo" sin nombre: evita el "Hola, usuario" de un instante.
+    expect(seen.filter((s) => s.status === 'ready').every((s) => s.nombre === 'Ana')).toBe(true)
+  })
+
+  it('si el perfil falla tras el refresh, la sesión sigue válida con el token (SCRUM-51)', async () => {
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-silencioso' })
+    vi.mocked(getMe).mockRejectedValue(new Error('red'))
+    renderProvider()
+
+    await waitFor(() => expect(captured?.status).toBe('ready'))
     expect(captured?.accessToken).toBe('at-silencioso')
     expect(captured?.user).toBeNull()
+  })
+
+  it('sin cookie no pide el perfil (SCRUM-51)', async () => {
+    vi.mocked(refresh).mockRejectedValue(new Error('401'))
+    renderProvider()
+
+    await waitFor(() => expect(captured?.status).toBe('ready'))
+    expect(getMe).not.toHaveBeenCalled()
   })
 
   it('queda anónimo y sin error visible cuando no hay cookie (FE-05)', async () => {

@@ -186,7 +186,10 @@ describe('TeamsNew (Crear equipo)', () => {
     renderTeamsNew()
     await findReadyCombobox('Comunas del equipo')
 
-    expect(getMe).toHaveBeenCalledWith(makeAccessToken(), expect.anything())
+    // SCRUM-51: el AuthProvider ya trae /users/me al restaurar la sesión; la pantalla
+    // reutiliza esas comunas del contexto y no repite la llamada.
+    expect(getMe).toHaveBeenCalledTimes(1)
+    expect(getMe).toHaveBeenCalledWith(makeAccessToken())
     expect(screen.getByRole('button', { name: 'Quitar Ñuñoa' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Quitar Providencia' })).toBeInTheDocument()
     expect(screen.getByText(/Si no eliges ninguna, usamos esas/)).toBeInTheDocument()
