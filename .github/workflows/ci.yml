@@ -1,0 +1,46 @@
+# SCRUM-20 · CI del frontend en runners self-hosted (WSL2).
+# Por decisión del proyecto NO se usan runners de GitHub: si no hay runner
+# en línea, el job queda en cola hasta que levantes uno (ver docs/CI.md).
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: lint · test · build · audit
+    runs-on: [self-hosted, linux, fenix]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.19
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --no-fund
+
+      - name: Lint (0 errores, 0 warnings)
+        run: npm run lint
+
+      - name: Tests (cobertura ≥ 60 %)
+        run: npm test
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+      - name: npm audit (altas y críticas bloquean)
+        run: npm audit --audit-level=high
