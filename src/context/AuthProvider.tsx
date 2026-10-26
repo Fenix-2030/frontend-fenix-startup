@@ -7,6 +7,7 @@ import {
   register as registerRequest,
 } from '../services/auth'
 import type { RegisterPayload, User } from '../services/auth'
+import { getMe } from '../services/users'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue, AuthStatus } from './auth-context'
 
@@ -15,12 +16,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
 
-  // FE-05: refresh silencioso al montar. El refresh devuelve solo el accessToken:
-  // si hay cookie válida la sesión queda restaurada; sin cookie → anónimo sin error visible.
+  // FE-05: refresh silencioso al montar; sin cookie → anónimo sin error visible.
+  // SCRUM-51: el refresh devuelve solo el accessToken, así que se pide el perfil
+  // (GET /users/me) ANTES de marcar 'ready': si no, la Home saludaba "Hola, usuario"
+  // a todo el que recargaba. Si /me falla, la sesión sigue válida con el token.
   useEffect(() => {
     refreshRequest()
-      .then(({ accessToken: token }) => {
+      .then(async ({ accessToken: token }) => {
         setAccessToken(token)
+        try {
+          setUser(await getMe(token))
+        } catch {
+          // Sin perfil: la app funciona igual (el nombre cae al genérico).
+        }
       })
       .catch(() => {
         // Sin cookie / sesión expirada / red: se arranca anónimo y sin banner de error.

@@ -156,13 +156,14 @@ describe('Profile (/profile)', () => {
 
   it('error al cargar: muestra el mensaje y Reintentar vuelve a pedir el perfil', async () => {
     const user = userEvent.setup()
-    vi.mocked(getMe).mockRejectedValueOnce(new ApiError('Error interno del servidor', 500))
+    // 1ª llamada: la del AuthProvider al restaurar la sesión (SCRUM-51); 2ª: la de la pantalla.
+    vi.mocked(getMe).mockResolvedValueOnce(me).mockRejectedValueOnce(new ApiError('Error interno del servidor', 500))
     renderAt()
 
     expect(await screen.findByText('Error interno del servidor')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reintentar' }))
     await findReadyCombobox(LABEL)
-    expect(getMe).toHaveBeenCalledTimes(2)
+    expect(getMe).toHaveBeenCalledTimes(3)
   })
 
   it('401 al cargar: limpia la sesión y redirige al login', async () => {
