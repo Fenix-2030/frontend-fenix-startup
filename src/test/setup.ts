@@ -5,3 +5,30 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
 })
+
+/*
+ * SCRUM-53: jsdom no trae IntersectionObserver (todos los navegadores sí) y
+ * Motion lo usa para `whileInView`/`useInView`. Este doble da cada elemento por
+ * visible apenas se observa, como si la página estuviera scrolleada.
+ */
+if (typeof globalThis.IntersectionObserver === 'undefined') {
+  class IntersectionObserverMock {
+    readonly root = null
+    readonly rootMargin = '0px'
+    readonly thresholds = [0]
+    private readonly callback: IntersectionObserverCallback
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback
+    }
+    observe(target: Element) {
+      const entry = { isIntersecting: true, intersectionRatio: 1, target } as IntersectionObserverEntry
+      this.callback([entry], this as unknown as IntersectionObserver)
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return []
+    }
+  }
+  globalThis.IntersectionObserver = IntersectionObserverMock as unknown as typeof IntersectionObserver
+}

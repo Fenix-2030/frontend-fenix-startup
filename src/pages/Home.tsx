@@ -1,10 +1,14 @@
 import { Link } from 'react-router-dom'
+import { Suspense, lazy } from 'react'
 import type { ReactNode } from 'react'
 import { CourtLines } from '../components/ui/CourtLines'
 import { buttonClass, CARD_CLASS } from '../components/ui/styles'
 import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useReceivedMatchesCount } from '../hooks/useReceivedMatchesCount'
+
+// SCRUM-53: la landing (y Motion) va en su propio chunk: quien tiene sesión no lo descarga.
+const Landing = lazy(() => import('../landing/Landing').then((m) => ({ default: m.Landing })))
 
 const TILE_CLASS = `${CARD_CLASS} flex h-full min-h-20 flex-col justify-between gap-2 p-3 text-asfalto hover:shadow-[0_2px_0_var(--color-tiza)] sm:min-h-24 sm:p-4`
 
@@ -154,24 +158,22 @@ export function Home() {
     )
   }
 
-  return (
+  // Restaurando la sesión (o bajando el chunk de la landing): banda mínima, sin
+  // accesos, para que un usuario con sesión no vea aparecer la landing al recargar.
+  const waiting = (
     <main className="min-h-screen bg-losa pb-12">
-      <HomeBand tall={false}>
-        <p className="mt-9 max-w-md pr-10 text-t1 titulo sm:pr-0">Arma tu equipo, encuentra cancha y rival.</p>
-        <p className="mt-3 max-w-md pr-10 text-base text-borde sm:pr-0">
-          Plataforma para conectar equipos, canchas y partidos amistosos.
-        </p>
-      </HomeBand>
-      {status === 'ready' ? (
-        <div className="mx-auto mt-6 flex max-w-2xl flex-col gap-3 px-4 sm:flex-row sm:px-6">
-          <Link to={ROUTES.login} className={buttonClass('primary', { size: 'lg' })}>
-            Inicia sesión
-          </Link>
-          <Link to={ROUTES.register} className={buttonClass('secondary', { size: 'lg' })}>
-            Crear cuenta
-          </Link>
-        </div>
-      ) : null}
+      <HomeBand tall={false} />
     </main>
   )
+
+  // SCRUM-53: visitante sin sesión → landing pública.
+  if (status === 'ready') {
+    return (
+      <Suspense fallback={waiting}>
+        <Landing />
+      </Suspense>
+    )
+  }
+
+  return waiting
 }
