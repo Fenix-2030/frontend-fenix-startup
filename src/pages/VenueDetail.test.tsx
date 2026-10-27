@@ -50,6 +50,7 @@ function renderDetail(userId: string): {
     status: 'ready',
     login: vi.fn(),
     register: vi.fn(),
+    loginWithGoogle: vi.fn(),
     logout,
     updateUser: vi.fn(),
   }
@@ -251,6 +252,7 @@ describe('VenueDetail identidad por JWT (sesión restaurada por refresh)', () =>
             status: 'ready',
             login: vi.fn(),
             register: vi.fn(),
+            loginWithGoogle: vi.fn(),
             logout: vi.fn(),
             updateUser: vi.fn(),
           }}

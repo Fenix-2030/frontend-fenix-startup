@@ -29,6 +29,16 @@ export interface AuthData {
   accessToken: string
 }
 
+/** SCRUM-14: respuesta de POST /api/auth/google; `isNewUser` distingue alta de ingreso. */
+export interface GoogleAuthData extends AuthData {
+  isNewUser: boolean
+}
+
+interface GoogleAuthEnvelope {
+  status: 'success'
+  data: GoogleAuthData
+}
+
 export interface RefreshData {
   accessToken: string
 }
@@ -56,6 +66,14 @@ export async function register(payload: RegisterPayload): Promise<AuthData> {
 
 export async function login(payload: LoginPayload): Promise<AuthData> {
   const envelope = await apiPost<AuthEnvelope>('/api/auth/login', payload, {
+    credentials: AUTH_CREDENTIALS,
+  })
+  return envelope.data
+}
+
+/** SCRUM-14 · "Continuar con Google": `credential` es el ID token que entrega Google Identity Services. */
+export async function loginWithGoogle(credential: string): Promise<GoogleAuthData> {
+  const envelope = await apiPost<GoogleAuthEnvelope>('/api/auth/google', { credential }, {
     credentials: AUTH_CREDENTIALS,
   })
   return envelope.data

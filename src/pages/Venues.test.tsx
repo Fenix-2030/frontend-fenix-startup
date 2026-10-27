@@ -52,6 +52,7 @@ function renderVenues(): { logout: ReturnType<typeof vi.fn> } {
         status: 'ready',
         login: vi.fn(),
         register: vi.fn(),
+        loginWithGoogle: vi.fn(),
         logout,
         updateUser: vi.fn(),
       }}
@@ -217,6 +218,7 @@ describe('Venues (listado, AC-F4)', () => {
       status: 'ready' as const,
       login: vi.fn(),
       register: vi.fn(),
+      loginWithGoogle: vi.fn(),
       logout: vi.fn(),
       updateUser: vi.fn(),
     })

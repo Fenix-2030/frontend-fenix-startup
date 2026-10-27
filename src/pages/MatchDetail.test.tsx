@@ -38,6 +38,7 @@ function renderDetail(id = 'm-1') {
           status: 'ready',
           login: vi.fn(),
           register: vi.fn(),
+          loginWithGoogle: vi.fn(),
           logout,
           updateUser: vi.fn(),
         }}

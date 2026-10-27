@@ -18,6 +18,7 @@ import { makeAccessToken, makeTeamDetail } from '../test/teams-fixtures'
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
+  loginWithGoogle: vi.fn(),
   refresh: vi.fn(),
   logout: vi.fn(),
 }))
@@ -243,6 +244,7 @@ describe('TeamsNew (Crear equipo)', () => {
           status: 'ready',
           login: vi.fn(),
           register: vi.fn(),
+          loginWithGoogle: vi.fn(),
           logout: vi.fn(),
           updateUser: vi.fn(),
         }}

@@ -11,6 +11,7 @@ import type { AuthData } from '../services/auth'
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
+  loginWithGoogle: vi.fn(),
   // Sin cookie: el refresh del boot rechaza y la app queda anónima.
   refresh: vi.fn().mockRejectedValue(new Error('sin cookie')),
   logout: vi.fn(),

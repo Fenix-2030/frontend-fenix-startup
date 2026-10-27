@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   login as loginRequest,
+  loginWithGoogle as loginWithGoogleRequest,
   logout as logoutRequest,
   refresh as refreshRequest,
   register as registerRequest,
@@ -44,6 +45,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(data.accessToken)
   }, [])
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const data = await loginWithGoogleRequest(credential)
+    setUser(data.user)
+    setAccessToken(data.accessToken)
+    return { isNewUser: data.isNewUser }
+  }, [])
+
   const register = useCallback(async (payload: RegisterPayload) => {
     const data = await registerRequest(payload)
     setUser(data.user)
@@ -65,8 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, accessToken, status, login, register, logout, updateUser }),
-    [user, accessToken, status, login, register, logout, updateUser],
+    () => ({ user, accessToken, status, login, loginWithGoogle, register, logout, updateUser }),
+    [user, accessToken, status, login, loginWithGoogle, register, logout, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

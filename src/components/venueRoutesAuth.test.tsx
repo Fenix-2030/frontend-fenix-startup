@@ -13,6 +13,7 @@ const authValue = (overrides: Partial<AuthContextValue>): AuthContextValue => ({
   status: 'ready',
   login: vi.fn(),
   register: vi.fn(),
+  loginWithGoogle: vi.fn(),
   logout: vi.fn(),
   updateUser: vi.fn(),
   ...overrides,

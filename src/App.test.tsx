@@ -8,6 +8,7 @@ import { routes } from './router'
 vi.mock('./services/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
+  loginWithGoogle: vi.fn(),
   refresh: vi.fn().mockResolvedValue({ accessToken: 'access-de-prueba' }),
   logout: vi.fn(),
 }))

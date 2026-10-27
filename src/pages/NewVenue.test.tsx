@@ -59,6 +59,7 @@ function renderPath(path: string): { logout: ReturnType<typeof vi.fn> } {
           status: 'ready',
           login: vi.fn(),
           register: vi.fn(),
+          loginWithGoogle: vi.fn(),
           logout,
           updateUser: vi.fn(),
         }}
