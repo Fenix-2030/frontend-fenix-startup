@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FormField } from '../components/FormField'
+import { GoogleSignIn } from '../components/GoogleSignIn'
 import { Banner } from '../components/ui/Banner'
 import { Button } from '../components/ui/Button'
 import { CourtHeader, Page } from '../components/ui/CourtHeader'
@@ -84,6 +85,7 @@ export function Login() {
     <Page width="auth" overlap header={<CourtHeader width="auth" overlap subtitle="Equipos, canchas y partidos amistosos." />}>
       <div className={`mx-auto w-full max-w-sm p-6 sm:max-w-md sm:p-8 ${CARD_CLASS}`}>
         <h1 className="mb-6 text-t2 titulo">Iniciar sesión</h1>
+        <GoogleSignIn mode="signin" />
         {generalError ? <Banner className="mb-4">{generalError}</Banner> : null}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <FormField

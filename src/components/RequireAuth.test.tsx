@@ -10,6 +10,7 @@ import { makeAccessToken } from '../test/teams-fixtures'
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
   register: vi.fn(),
+  loginWithGoogle: vi.fn(),
   refresh: vi.fn(),
   logout: vi.fn(),
 }))

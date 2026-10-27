@@ -53,6 +53,7 @@ function renderNew(path = '/partidos/nuevo') {
           status: 'ready',
           login: vi.fn(),
           register: vi.fn(),
+          loginWithGoogle: vi.fn(),
           logout,
           updateUser: vi.fn(),
         }}
