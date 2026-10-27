@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { Link } from 'react-router-dom'
+import { CookieSettingsButton } from '../analytics/ConsentBanner'
 import { ROUTES } from '../constants/routes'
 import { Reveal } from './motionParts'
 import { PRESS } from './motionTokens'
@@ -51,6 +52,7 @@ export function LandingFooter() {
           <a href="#como-funciona">Cómo funciona</a>
           <Link to={ROUTES.login}>Inicia sesión</Link>
           <Link to={ROUTES.register}>Crear cuenta</Link>
+          <CookieSettingsButton className="footer__cookies" />
         </nav>
       </div>
     </footer>

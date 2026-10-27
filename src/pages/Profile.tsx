@@ -11,6 +11,7 @@ import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX, sameComunaIds } from '../services/comunas'
+import { CookieSettingsButton } from '../analytics/ConsentBanner'
 import { getMe, updateMyComunas } from '../services/users'
 import type { Me } from '../services/users'
 import { errorMessage } from '../utils/errors'
@@ -179,6 +180,9 @@ export function Profile() {
             </form>
           </>
         ) : null}
+      </div>
+      <div className="mt-4 flex justify-center">
+        <CookieSettingsButton />
       </div>
     </Page>
   )

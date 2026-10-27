@@ -1,8 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { initAnalytics } from './analytics/gtm'
 import '@fontsource-variable/archivo/wdth.css'
 import './styles/index.css'
+
+// SCRUM-54: consentimiento por defecto + GTM antes de pintar (sin VITE_GTM_ID no hace nada).
+initAnalytics()
 
 const rootElement = document.getElementById('root')
 

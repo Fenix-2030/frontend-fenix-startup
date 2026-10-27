@@ -1,3 +1,4 @@
+import { trackAuth } from '../analytics/events'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../constants/routes'
@@ -40,6 +41,7 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
       setBusy(true)
       try {
         const result = await loginWithGoogle(response.credential)
+        trackAuth('google', result.isNewUser)
         onSuccess?.(result)
         navigate(ROUTES.home, { replace: true })
       } catch (err) {

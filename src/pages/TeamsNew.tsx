@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
@@ -58,6 +59,7 @@ export function TeamsNew() {
       payload.comunaIds = values.comunaIds
     }
     const team = await createTeam(accessToken, payload)
+    track({ name: 'create_team', params: { sport: values.sport } })
     navigate(teamDetailPath(team.id), { replace: true })
   }
 

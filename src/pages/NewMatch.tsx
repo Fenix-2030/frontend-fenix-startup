@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -337,6 +338,7 @@ export function NewMatch() {
         proposerTeamId: team.id,
         rivalTeamId: rival.id,
       })
+      track({ name: 'propose_match', params: { sport: team.sport } })
       showToast('Propuesta enviada')
       // replace: "Atrás" desde el detalle no debe volver a un formulario ya enviado.
       navigate(matchDetailPath(match.id), { replace: true })
