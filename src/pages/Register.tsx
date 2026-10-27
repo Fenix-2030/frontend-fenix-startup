@@ -1,3 +1,4 @@
+import { trackAuth } from '../analytics/events'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -84,6 +85,7 @@ export function Register() {
     setSubmitting(true)
     try {
       await register({ email: normalizeEmail(email), password, nombre: nombre.trim(), comunaIds })
+      trackAuth('email', true)
       navigate(ROUTES.home, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {

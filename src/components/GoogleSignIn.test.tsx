@@ -105,6 +105,8 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(loginWithGoogle).toHaveBeenCalledWith('id-token-de-google')
     expect(await screen.findByText('Inicio')).toBeInTheDocument()
     expect(onSuccess).toHaveBeenCalledWith({ isNewUser: true })
+    // SCRUM-54: alta con Google medida como sign_up, sin datos personales.
+    expect(window.dataLayer).toContainEqual({ event: 'sign_up', method: 'google' })
   })
 
   it('si el backend rechaza (p. ej. correo unido a otra cuenta) muestra su mensaje y no navega', async () => {

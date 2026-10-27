@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES, venueDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
@@ -30,6 +31,7 @@ export function NewVenue() {
     }
     try {
       const venue = await createVenue(payload, accessToken)
+      track({ name: 'create_venue', params: { sports: payload.sports.join(',') } })
       showToast('Cancha registrada')
       navigate(venueDetailPath(venue.id))
     } catch (error) {

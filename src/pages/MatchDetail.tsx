@@ -1,3 +1,4 @@
+import { track } from '../analytics/events'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -108,8 +109,10 @@ export function MatchDetail() {
     try {
       if (action === 'accept') {
         setState({ status: 'ready', match: await acceptMatch(token, id) })
+        track({ name: 'accept_match' })
       } else if (action === 'reject') {
         setState({ status: 'ready', match: await rejectMatch(token, id) })
+        track({ name: 'reject_match' })
       } else {
         await cancelMatch(token, id)
         // 204 sin body: actualización optimista (sin acciones) y relectura del estado real.
