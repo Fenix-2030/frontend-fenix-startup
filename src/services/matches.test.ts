@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from './api'
+import { acceptMatch, cancelMatch, createMatch, getMatch, listMatches, rejectMatch } from './matches'
+import { listRivals } from './teams'
+import { listVenues } from './venues'
+
+const BASE = 'https://api.fenix.example'
+const detail = { id: 'm 1', status: 'propuesto' }
+
+function ok(status: number, body: unknown) {
+  return { ok: true, status, text: async () => (status === 204 ? '' : JSON.stringify(body)) }
+}
+
+function fail(status: number, body: unknown) {
+  return { ok: false, status, json: async () => body }
+}
+
+function mockFetch(response: unknown) {
+  const fetchMock = vi.fn().mockResolvedValue(response)
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function lastCall(fetchMock: ReturnType<typeof vi.fn>): { url: string; init: RequestInit } {
+  const [url, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1] as [string, RequestInit]
+  return { url, init }
+}
+
+describe('servicio de partidos (contrato /api/matches)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', BASE)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('createMatch: POST /api/matches con el payload y Bearer → data', async () => {
+    const fetchMock = mockFetch(ok(201, { status: 'success', data: detail }))
+    const payload = {
+      sport: 'futbol' as const,
+      venueId: 'v-1',
+      startAt: '2030-10-26T21:00:00.000Z',
+      endAt: '2030-10-26T22:30:00.000Z',
+      proposerTeamId: 'team-1',
+      rivalTeamId: 'team-2',
+    }
+    await expect(createMatch('at-1', payload)).resolves.toEqual(detail)
+    const { url, init } = lastCall(fetchMock)
+    expect(url).toBe(`${BASE}/api/matches`)
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toEqual(payload)
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer at-1' })
+  })
+
+  it('listMatches: arma scope/status/limit/offset y pasa el signal', async () => {
+    const data = { matches: [], total: 0, limit: 20, offset: 0 }
+    const fetchMock = mockFetch(ok(200, { status: 'success', data }))
+    const controller = new AbortController()
+    await expect(
+      listMatches('at-1', { scope: 'received', status: 'propuesto', limit: 1, offset: 0 }, controller.signal),
+    ).resolves.toEqual(data)
+    const { url, init } = lastCall(fetchMock)
+    expect(url).toBe(`${BASE}/api/matches?scope=received&status=propuesto&limit=1&offset=0`)
+    expect(init.signal).toBe(controller.signal)
+  })
+
+  it('listMatches sin parámetros no agrega query string', async () => {
+    const fetchMock = mockFetch(ok(200, { status: 'success', data: { matches: [], total: 0, limit: 20, offset: 0 } }))
+    await listMatches('at-1', {})
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/matches`)
+  })
+
+  it('getMatch codifica el id', async () => {
+    const fetchMock = mockFetch(ok(200, { status: 'success', data: detail }))
+    await expect(getMatch('at-1', 'm 1/x')).resolves.toEqual(detail)
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/matches/m%201%2Fx`)
+  })
+
+  it('acceptMatch y rejectMatch: POST a /accept y /reject → MatchDetail', async () => {
+    const fetchMock = mockFetch(ok(200, { status: 'success', data: detail }))
+    await expect(acceptMatch('at-1', 'm-1')).resolves.toEqual(detail)
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/api/matches/m-1/accept`, init: { method: 'POST' } })
+    await expect(rejectMatch('at-1', 'm-1')).resolves.toEqual(detail)
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/api/matches/m-1/reject`, init: { method: 'POST' } })
+  })
+
+  it('cancelMatch: DELETE → 204 sin body', async () => {
+    const fetchMock = mockFetch(ok(204, null))
+    await expect(cancelMatch('at-1', 'm-1')).resolves.toBeUndefined()
+    expect(lastCall(fetchMock)).toMatchObject({ url: `${BASE}/api/matches/m-1`, init: { method: 'DELETE' } })
+  })
+
+  it('un 409 llega como ApiError con el message del BE', async () => {
+    mockFetch(fail(409, { status: 'error', message: 'El partido ya no está pendiente de respuesta' }))
+    const error = await acceptMatch('at-1', 'm-1').catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 409, message: 'El partido ya no está pendiente de respuesta' })
+  })
+
+  it('listRivals: omite q vacío o solo espacios', async () => {
+    const data = { teams: [], total: 0, limit: 20, offset: 0, teamHasComunas: true }
+    const fetchMock = mockFetch(ok(200, { status: 'success', data }))
+    await expect(listRivals('at-1', 'team-1', { q: '   ', limit: 20, offset: 0 })).resolves.toEqual(data)
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/teams/team-1/rivals?limit=20&offset=0`)
+    await listRivals('at-1', 'team-1', { q: ' Leo ' })
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/teams/team-1/rivals?q=Leo`)
+    await listRivals('at-1', 'team-1', {})
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/teams/team-1/rivals`)
+  })
+
+  it('listVenues: envía forTeamId junto al deporte', async () => {
+    const fetchMock = mockFetch(ok(200, { status: 'success', data: { venues: [], total: 0, limit: 10, offset: 0 } }))
+    await listVenues({ forTeamId: 'team-1', sport: 'futbol', limit: 10, offset: 0 }, 'at-1')
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/venues?sport=futbol&forTeamId=team-1&limit=10&offset=0`)
+  })
+})

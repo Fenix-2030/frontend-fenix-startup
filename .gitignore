@@ -1,0 +1,24 @@
+# Dependencias
+node_modules/
+
+# Build y cobertura
+dist/
+coverage/
+
+# Variables de entorno (nunca commitear)
+.env
+.env.local
+.env.*.local
+
+# Worktrees de agentes (protocolo §8 CLAUDE.md)
+_wt/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

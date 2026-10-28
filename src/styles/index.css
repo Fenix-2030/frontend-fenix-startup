@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+
+/*
+ * SCRUM-49 · Dirección "Multicancha": losa de cemento, asfalto y líneas
+ * pintadas. Los colores viven SOLO acá (los de Tailwind se desactivan para
+ * que ningún componente use hex o paletas sueltas).
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-asfalto: #2e3338;
+  --color-losa: #eceef0;
+  --color-superficie: #ffffff;
+  --color-linea: #f2c12e;
+  --color-cancha: #1f5fa8;
+  --color-cancha-oscuro: #174a84;
+  --color-pasto: #2f7d4f;
+  --color-cono: #c8412b;
+  --color-cono-texto: #a33522;
+  --color-tiza: #5a6169;
+  --color-borde: #d5d9dd;
+  --color-sombra: #c9ced3;
+
+  --font-sans: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --radius-cancha: 6px;
+  --shadow-pintada: 0 2px 0 var(--color-sombra);
+
+  /* Escala 34 / 24 / 20 / 16 / 14: títulos a 1.05, cuerpo a 1.45. */
+  --text-t1: 2.125rem;
+  --text-t1--line-height: 1.05;
+  --text-t2: 1.5rem;
+  --text-t2--line-height: 1.05;
+  --text-t3: 1.25rem;
+  --text-t3--line-height: 1.05;
+  --text-base: 1rem;
+  --text-base--line-height: 1.45;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-losa);
+    color: var(--color-asfalto);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: 1rem;
+    line-height: 1.45;
+    min-width: 320px;
+  }
+
+  /* Foco visible en todo control: 3px cancha con offset 2px; sobre asfalto, línea amarilla. */
+  :focus-visible {
+    outline: 3px solid var(--color-cancha);
+    outline-offset: 2px;
+  }
+
+  .sobre-asfalto :focus-visible {
+    outline-color: var(--color-linea);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility titulo {
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+}
+
+@utility titulo-ancho {
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.02em;
+}
+
+@utility estirado {
+  font-stretch: 110%;
+}

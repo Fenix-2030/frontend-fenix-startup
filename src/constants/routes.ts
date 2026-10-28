@@ -1,0 +1,41 @@
+export const ROUTES = {
+  home: '/',
+  login: '/login',
+  register: '/registro',
+  profile: '/profile',
+  teams: '/teams',
+  teamsNew: '/teams/new',
+  teamDetail: '/teams/:teamId',
+  venues: '/venues',
+  venuesNew: '/venues/new',
+  venueDetail: '/venues/:venueId',
+  venueEdit: '/venues/:venueId/edit',
+  matches: '/partidos',
+  matchesNew: '/partidos/nuevo',
+  matchDetail: '/partidos/:matchId',
+} as const
+
+/** Path concreto del detalle de un equipo (para navigate/link). */
+export function teamDetailPath(teamId: string): string {
+  return `/teams/${encodeURIComponent(teamId)}`
+}
+
+/** Path concreto del detalle de una cancha. */
+export function venueDetailPath(venueId: string): string {
+  return `/venues/${encodeURIComponent(venueId)}`
+}
+
+/** Path concreto de la edición de una cancha. */
+export function venueEditPath(venueId: string): string {
+  return `/venues/${encodeURIComponent(venueId)}/edit`
+}
+
+/** Path concreto del detalle de un partido. */
+export function matchDetailPath(matchId: string): string {
+  return `/partidos/${encodeURIComponent(matchId)}`
+}
+
+/** Path de la propuesta de partido; `teamId` preselecciona el equipo proponente. */
+export function newMatchPath(teamId?: string): string {
+  return teamId ? `/partidos/nuevo?teamId=${encodeURIComponent(teamId)}` : '/partidos/nuevo'
+}

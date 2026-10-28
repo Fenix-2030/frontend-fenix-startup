@@ -1,0 +1,47 @@
+import { pushDataLayer } from './dataLayer'
+
+/**
+ * SCRUM-54 · Eventos de negocio, con los nombres recomendados de GA4 cuando
+ * existen. NUNCA llevan datos personales: ni email, ni nombre, ni ids.
+ */
+export type AuthMethod = 'email' | 'google'
+
+export type AnalyticsEvent =
+  | { name: 'sign_up'; params: { method: AuthMethod } }
+  | { name: 'login'; params: { method: AuthMethod } }
+  | { name: 'create_team'; params: { sport: string } }
+  | { name: 'create_venue'; params: { sports: string } }
+  | { name: 'propose_match'; params: { sport: string } }
+  | { name: 'accept_match'; params?: undefined }
+  | { name: 'reject_match'; params?: undefined }
+
+export function track(event: AnalyticsEvent): void {
+  pushDataLayer({ event: event.name, ...(event.params ?? {}) })
+}
+
+/** Alta o ingreso, según lo que respondió el backend. */
+export function trackAuth(method: AuthMethod, isNewUser: boolean): void {
+  track(isNewUser ? { name: 'sign_up', params: { method } } : { name: 'login', params: { method } })
+}
+
+// ids de la API (cuid u otros tokens largos) → ":id", para agrupar páginas en GA4.
+const ID_SEGMENT = /^(?=.*\d)[A-Za-z0-9_-]{12,}$/
+
+/** `/partidos/clx9…` → `/partidos/:id`; sin query ni hash (pueden traer datos). */
+export function normalizePath(pathname: string): string {
+  const path = pathname
+    .split('/')
+    .map((segment) => (ID_SEGMENT.test(segment) ? ':id' : segment))
+    .join('/')
+  return path.length > 1 ? path.replace(/\/$/, '') : '/'
+}
+
+export function trackPageView(pathname: string, title: string): void {
+  const page_path = normalizePath(pathname)
+  pushDataLayer({
+    event: 'page_view',
+    page_path,
+    page_location: `${window.location.origin}${page_path}`,
+    page_title: title,
+  })
+}

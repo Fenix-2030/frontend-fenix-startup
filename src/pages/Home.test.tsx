@@ -1,0 +1,142 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
+import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../context/AuthProvider'
+import { useAuth } from '../context/auth-context'
+import type { AuthContextValue } from '../context/auth-context'
+import { routes } from '../router'
+import { login, logout, refresh } from '../services/auth'
+import { listMatches } from '../services/matches'
+
+vi.mock('../services/auth', () => ({
+  login: vi.fn(),
+  register: vi.fn(),
+  loginWithGoogle: vi.fn(),
+  refresh: vi.fn(),
+  logout: vi.fn(),
+}))
+
+vi.mock('../services/matches', () => ({
+  listMatches: vi.fn(),
+}))
+
+const anaUser = {
+  id: 'usr-1',
+  email: 'ana@example.com',
+  nombre: 'Ana',
+  createdAt: '2026-10-20T00:00:00.000Z',
+}
+
+let captured: AuthContextValue | null = null
+
+function Capture() {
+  const value = useAuth()
+  useEffect(() => {
+    captured = value
+  })
+  return null
+}
+
+function renderHome() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+  return render(
+    <AuthProvider>
+      <Capture />
+      <RouterProvider router={router} />
+    </AuthProvider>,
+  )
+}
+
+describe('Home', () => {
+  beforeEach(() => {
+    captured = null
+    vi.clearAllMocks()
+    vi.mocked(listMatches).mockRejectedValue(new Error('sin backend'))
+  })
+
+  it('sin sesión: muestra la landing con links a /login y /registro, sin Cerrar sesión (FE-05, SCRUM-53)', async () => {
+    vi.mocked(refresh).mockRejectedValue(new Error('sin cookie'))
+    renderHome()
+
+    await waitFor(() => expect(captured?.status).toBe('ready'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' })).toBeInTheDocument()
+    for (const link of screen.getAllByRole('link', { name: 'Inicia sesión' })) {
+      expect(link).toHaveAttribute('href', '/login')
+    }
+    for (const link of screen.getAllByRole('link', { name: 'Crear cuenta' })) {
+      expect(link).toHaveAttribute('href', '/registro')
+    }
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
+  })
+
+  it('mientras status es loading no muestra accesos ni login', () => {
+    vi.mocked(refresh).mockReturnValue(new Promise(() => {}))
+    renderHome()
+
+    expect(captured?.status).toBe('loading')
+    expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Inicia sesión' })).not.toBeInTheDocument()
+  })
+
+  it('con sesión: Mis equipos y Canchas apuntan a /teams y /venues y se puede navegar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    renderHome()
+
+    const teams = await screen.findByRole('link', { name: 'Mis equipos' })
+    expect(teams).toHaveAttribute('href', '/teams')
+    expect(screen.getByRole('link', { name: 'Canchas' })).toHaveAttribute('href', '/venues')
+    await user.click(teams)
+    expect(await screen.findByRole('heading', { name: 'Mis equipos' })).toBeInTheDocument()
+  })
+
+  it('con sesión: saludo con el nombre y Cerrar sesión limpia el estado (FE-01/FE-06)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(refresh).mockRejectedValue(new Error('sin cookie'))
+    vi.mocked(login).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
+    vi.mocked(logout).mockResolvedValue(undefined)
+    renderHome()
+    await waitFor(() => expect(captured?.status).toBe('ready'))
+
+    await act(async () => {
+      await captured?.login('ana@example.com', 'password123')
+    })
+
+    expect(screen.getByText('Hola, Ana')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
+
+    expect(logout).toHaveBeenCalledTimes(1)
+    // Tras cerrar sesión vuelve la landing pública (SCRUM-53).
+    expect((await screen.findAllByRole('link', { name: 'Inicia sesión' })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
+  })
+
+  it('con sesión: "Partidos" muestra el badge de recibidos pendientes (SCRUM-32)', async () => {
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 3, limit: 1, offset: 0 })
+    renderHome()
+
+    const link = await screen.findByRole('link', { name: /^Partidos.*3 pendientes de respuesta$/ })
+    expect(link).toHaveAttribute('href', '/partidos?tab=recibidos')
+    expect(listMatches).toHaveBeenCalledWith(
+      'at-1',
+      { scope: 'received', status: 'propuesto', limit: 1 },
+      expect.anything(),
+    )
+  })
+
+  it('con sesión: si el conteo falla o es 0, "Partidos" va sin badge', async () => {
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    renderHome()
+
+    const link = await screen.findByRole('link', { name: 'Partidos' })
+    expect(link).toHaveAttribute('href', '/partidos')
+    await waitFor(() => expect(listMatches).toHaveBeenCalled())
+    expect(screen.getByRole('link', { name: 'Partidos' })).toBeInTheDocument()
+  })
+})
