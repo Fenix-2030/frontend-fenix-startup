@@ -1,4 +1,4 @@
-// SCRUM-21 · Corre antes del build en Heroku (heroku-postbuild).
+// SCRUM-21 · Corre antes del build en Heroku (heroku-postbuild) y en Netlify (netlify.toml).
 // VITE_API_URL se incrusta en el bundle al compilar: si falta o está mal,
 // la app sube igual pero ninguna llamada a la API funciona. Mejor que el
 // build falle y Heroku siga sirviendo la versión anterior.
@@ -6,7 +6,11 @@ const raw = process.env.VITE_API_URL?.trim() ?? ''
 
 function fail(message) {
   console.error(`\n✖ ${message}`)
-  console.error('  Configúrala con: heroku config:set VITE_API_URL=https://fenix-backend.herokuapp.com -a fenix-frontend\n')
+  console.error(
+    process.env.NETLIFY
+      ? '  Configúrala en Netlify: Site configuration → Environment variables → VITE_API_URL\n'
+      : '  Configúrala con: heroku config:set VITE_API_URL=https://fenix-backend.herokuapp.com -a fenix-frontend\n',
+  )
   process.exit(1)
 }
 
