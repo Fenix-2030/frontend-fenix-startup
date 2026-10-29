@@ -28,7 +28,17 @@ const COLS = 'grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] gap-x-2'
  * como último recurso para palabras más largas que la columna.
  */
 const CARD_NAME = 'text-[clamp(1rem,4.8vw,1.25rem)] leading-[1.05] titulo hyphens-auto break-words'
-const COURT_NAME = 'text-[clamp(1.125rem,5.6vw,1.5rem)] leading-[1.05] titulo hyphens-auto break-words'
+const COURT_NAME = 'text-[clamp(1rem,5vw,1.5rem)] leading-[1.05] titulo hyphens-auto break-words'
+
+/**
+ * SCRUM-50 (2ª vuelta): en la cancha, la separación entre las dos columnas de nombres
+ * tiene que ser MAYOR que el diámetro del círculo central; si no, un nombre largo
+ * entra en el anillo (a 320, 360 y 390 px lo hacía, por ambos lados). Círculo 5rem
+ * (80 px) con separación 5.5rem en mobile; 7rem con 8rem desde `sm`. Si se cambia el
+ * tamaño del círculo, se cambia también la separación.
+ */
+const COURT_COLS = 'grid grid-cols-2 gap-x-[5.5rem] sm:gap-x-32'
+const COURT_CIRCLE = 'h-20 w-20 sm:h-28 sm:w-28'
 
 /**
  * Los dos equipos separados por la línea de mitad de cancha y el círculo
@@ -105,18 +115,18 @@ function CourtSplit({
         id={titleId}
         ref={titleRef as Ref<HTMLHeadingElement>}
         tabIndex={titleRef ? -1 : undefined}
-        className="relative flex h-56 flex-col justify-between border-2 border-white/35 p-4 sm:h-64"
+        className="relative flex min-h-56 flex-col justify-between gap-3 border-2 border-white/35 p-4 sm:min-h-64"
       >
         <span aria-hidden="true" className="absolute inset-y-0 left-1/2 -ml-[1.5px] w-[3px] bg-linea" />
         <span
           aria-hidden="true"
-          className="absolute top-1/2 left-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-3 border-linea sm:h-28 sm:w-28"
+          className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-3 border-linea ${COURT_CIRCLE}`}
         />
-        <span aria-hidden="true" className="relative grid grid-cols-2 gap-x-16 text-sm text-borde">
+        <span aria-hidden="true" className={`relative text-sm text-borde ${COURT_COLS}`}>
           <Caption side={left} dark />
           <Caption side={right} align="right" dark />
         </span>
-        <span className="grid grid-cols-2 items-end gap-x-16">
+        <span className={`items-end ${COURT_COLS}`}>
           <span className={`relative ${COURT_NAME} ${left.mine ? 'text-linea' : 'text-white'}`}>
             {left.name}
           </span>{' '}
