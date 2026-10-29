@@ -61,7 +61,12 @@ describe('Home', () => {
     renderHome()
 
     await waitFor(() => expect(captured?.status).toBe('ready'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' })).toBeInTheDocument()
+    // La landing es un chunk lazy: en un runner con caché fría su import tarda más que el
+    // timeout por defecto de findBy (1 s). Se le da margen (y al test, 15 s)
+    // para no depender de la máquina.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' }, { timeout: 8_000 }),
+    ).toBeInTheDocument()
     for (const link of screen.getAllByRole('link', { name: 'Inicia sesión' })) {
       expect(link).toHaveAttribute('href', '/login')
     }
@@ -71,7 +76,7 @@ describe('Home', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mis equipos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Canchas' })).not.toBeInTheDocument()
-  })
+  }, 15_000)
 
   it('mientras status es loading no muestra accesos ni login', () => {
     vi.mocked(refresh).mockReturnValue(new Promise(() => {}))
