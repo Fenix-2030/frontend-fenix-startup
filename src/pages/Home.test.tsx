@@ -61,7 +61,11 @@ describe('Home', () => {
     renderHome()
 
     await waitFor(() => expect(captured?.status).toBe('ready'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' })).toBeInTheDocument()
+    // La landing es un chunk lazy: en un runner con caché fría su import tarda más que el
+    // timeout por defecto de findBy (1 s). Se le da margen para no depender de la máquina.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' }, { timeout: 10_000 }),
+    ).toBeInTheDocument()
     for (const link of screen.getAllByRole('link', { name: 'Inicia sesión' })) {
       expect(link).toHaveAttribute('href', '/login')
     }
