@@ -154,6 +154,9 @@ export const NAV_WINDOWS: readonly Pt[] = [
 ]
 /** M6: cada parada cae cuando la animación de su escena ya terminó. */
 export const STOPS = [0, 0.495, 0.79, 1] as const
+
+/** SCRUM-84: desde este progreso "Saltar intro" se oculta (UX #9). */
+export const SKIP_OFF_AT = 0.9
 /** A3: bajo este ancho el texto va arriba y el mapa se simplifica. */
 export const COMPACT_MAX = 760
 /** A1: amplitud máxima del imán de los CTA. */
@@ -319,7 +322,10 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     rivals: one('rivals'),
     nav: one('nav'),
     dock: one('dock'),
+    headCta: one('head-cta'),
   }
+  // SCRUM-84: "Saltar intro" (cabecera y barra) se apaga al final del recorrido.
+  const skips = qa('skip')
   const chipIn = chips.map((c) => c.querySelector<HTMLElement>('[data-fx="chip-in"]'))
   const chipEye = chips.map((c) => c.querySelector<HTMLElement>('[data-fx="chip-eye"]'))
   const pinDot = pins.map((el) => el.querySelector<HTMLElement>('[data-fx="pin-dot"]'))
@@ -334,6 +340,8 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
   let sportAt = -1e9
   let L: Layout | null = null
   let P = 0
+  let headCtaOff = true
+  let skipsOff = false
   let raf = 0
   let running = false
   let dead = false
@@ -959,6 +967,23 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
         row.inert = inert
       }
     })
+    // SCRUM-84 (UX #6): fuera de compacto, la cabecera ofrece "Crear cuenta" solo cuando
+    // ningún CTA de escena está a la vista (así hay un único azul por pantalla).
+    const headOff = L.compact || ctaRows.some((row) => !row.inert)
+    if ($.headCta && headOff !== headCtaOff) {
+      $.headCta.toggleAttribute('data-off', headOff)
+      $.headCta.toggleAttribute('inert', headOff)
+      headCtaOff = headOff
+    }
+    // SCRUM-84 (UX #9): al final del recorrido ya no queda intro que saltar.
+    const skipOff = p >= SKIP_OFF_AT
+    if (skipOff !== skipsOff) {
+      skips.forEach((el) => {
+        el.toggleAttribute('data-off', skipOff)
+        el.toggleAttribute('inert', skipOff)
+      })
+      skipsOff = skipOff
+    }
     progs.forEach((el) => {
       const s = Number(el.dataset.s)
       const f = el.querySelector<HTMLElement>('[data-fx="prog-fill"]')

@@ -24,7 +24,7 @@ const SPORTS: { id: Sport; label: string }[] = [
   { id: 'basket', label: 'Básquet' },
 ]
 
-/** B4: los CTA de la escena final arrancan sin foco posible; el motor los libera al verse. */
+/** B4: los CTA de la escena final (y el de la cabecera) arrancan sin foco posible; el motor los libera al verse. */
 const startInert = (el: HTMLElement | null) => {
   el?.setAttribute('inert', '')
 }
@@ -214,7 +214,7 @@ export function PizarraMotion({ onProgress }: { onProgress: (p: number) => void 
         <div className="pz-stage" data-fx="stage">
           {/* A4: en mobile, "Saltar intro" y "Crear cuenta" quedan fijos abajo todo el recorrido. */}
           <div className="pz-dock" data-fx="dock">
-            <a className="pz-skip" href={SKIP_TARGET}>
+            <a className="pz-skip" href={SKIP_TARGET} data-fx="skip">
               Saltar intro
             </a>
             <HeroCta kind="register" placement="barra" />
@@ -223,9 +223,13 @@ export function PizarraMotion({ onProgress }: { onProgress: (p: number) => void 
           <header className="pz-header">
             <Logo />
             <div className="pz-header__end">
-              <a className="pz-skip pz-skip--header" href={SKIP_TARGET}>
+              <a className="pz-skip pz-skip--header" href={SKIP_TARGET} data-fx="skip">
                 Saltar intro
               </a>
+              {/* SCRUM-84 (UX #6): en desktop, "Crear cuenta" en la cabecera mientras no se ve ningún CTA de escena. */}
+              <div className="pz-head-cta" data-fx="head-cta" data-off="" ref={startInert}>
+                <HeroCta kind="register" placement="cabecera" />
+              </div>
               <div className="pz-sport" role="group" aria-label="Deporte">
                 {SPORTS.map((s) => (
                   <button

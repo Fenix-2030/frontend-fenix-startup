@@ -1,28 +1,22 @@
-import { MotionConfig } from 'motion/react'
 import { LandingFinalCta, LandingFooter } from './Closing'
-import { LandingHowItWorks } from './HowItWorks'
-import { LandingMatchShowcase } from './MatchShowcase'
 import { HeroPizarra } from './pizarra/HeroPizarra'
-import './landing.css'
 
 /**
  * Landing pública (SCRUM-53): lo que ve en "/" quien no tiene sesión.
- * Hero "Pizarra" desde SCRUM-67. Sin barra global de progreso: el hero ya trae su
- * navegación de escenas y el resto de la página es corto (la barra duplicaba esa guía).
- * `reducedMotion="user"` respeta "reducir movimiento" del sistema en toda la página.
+ * SCRUM-67: hero "Pizarra". SCRUM-84 (auditoría UX): una sola narrativa. El hero cuenta la
+ * historia completa (Equipo → Rival → Partido → Confirmado), así que se quitaron
+ * "Cómo funciona" y la tarjeta de ejemplo, que la repetían, y el cierre y el pie usan la
+ * misma identidad. Orden: hero → cierre (`#empezar`) → pie.
+ * El hero respeta "reducir movimiento" por su cuenta (versión estática).
  */
 export function Landing() {
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="landing">
-        <HeroPizarra />
-        <main>
-          <LandingHowItWorks />
-          <LandingMatchShowcase />
-          <LandingFinalCta />
-        </main>
-        <LandingFooter />
-      </div>
-    </MotionConfig>
+    <div className="landing">
+      <HeroPizarra />
+      <main>
+        <LandingFinalCta />
+      </main>
+      <LandingFooter />
+    </div>
   )
 }

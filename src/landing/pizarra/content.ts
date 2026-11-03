@@ -114,4 +114,5 @@ export const MATCH_DETAILS = [
   { label: 'HORA', value: '20:00 hrs' },
 ] as const
 
-export const SKIP_TARGET = '#como-funciona'
+/** SCRUM-84: "Saltar intro" lleva al cierre (la sección "Cómo funciona" ya no existe). */
+export const SKIP_TARGET = '#empezar'
