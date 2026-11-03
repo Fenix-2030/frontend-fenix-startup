@@ -92,6 +92,20 @@ async function toConfirmStep(user: User) {
   await screen.findByRole('heading', { name: /Paso 4 de 4: Confirmar/ })
 }
 
+
+/**
+ * SCRUM-83: el toast es un `role="status"`, pero no el único (el Spinner del detalle también
+ * lo es mientras carga). Se busca el que tiene el texto, no "el" status de la página.
+ */
+async function findToast(text: string) {
+  let toast: HTMLElement | undefined
+  await waitFor(() => {
+    toast = screen.getAllByRole('status').find((el) => el.textContent?.includes(text))
+    expect(toast).toBeDefined()
+  })
+  return toast as HTMLElement
+}
+
 describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -320,7 +334,19 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/partidos/m-new'))
     // replace: "Atrás" desde el detalle no vuelve al formulario ya enviado.
     expect(router.state.historyAction).toBe('REPLACE')
-    expect(screen.getByRole('status')).toHaveTextContent('Propuesta enviada')
+    expect(await findToast('Propuesta enviada')).toBeInTheDocument()
+  })
+
+  it('SCRUM-83: el toast "Propuesta enviada" se ve aunque el detalle siga cargando (dos role="status")', async () => {
+    vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-new' }))
+    // El detalle no termina de cargar: su Spinner (role="status") convive con el toast.
+    vi.mocked(getMatch).mockReturnValue(new Promise(() => {}))
+    const { user, router } = renderNew()
+    await toConfirmStep(user)
+    await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/partidos/m-new'))
+    expect(await screen.findByRole('status', { name: /Cargando/ })).toBeInTheDocument()
+    expect(await findToast('Propuesta enviada')).toBeInTheDocument()
   })
 
   it('400 startAt → vuelve al paso 3 con el error en el campo y foco en Inicio', async () => {
