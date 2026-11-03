@@ -6,7 +6,15 @@ import { pushDataLayer } from './dataLayer'
  */
 export type AuthMethod = 'email' | 'google'
 
+/** SCRUM-67 · Dónde estaba el CTA del hero: texto inicial, escena final o barra fija (mobile). */
+export type HeroCtaPlacement = 'inicio' | 'final' | 'barra'
+type HeroCtaParams = { location: 'hero'; placement: HeroCtaPlacement }
+
 export type AnalyticsEvent =
+  | { name: 'cta_crear_cuenta'; params: HeroCtaParams }
+  | { name: 'cta_login'; params: HeroCtaParams }
+  /** Profundidad del recorrido del hero; una vez por umbral y visita. */
+  | { name: 'hero_scroll'; params: { percent: 25 | 50 | 75 | 100 } }
   | { name: 'sign_up'; params: { method: AuthMethod } }
   | { name: 'login'; params: { method: AuthMethod } }
   | { name: 'create_team'; params: { sport: string } }

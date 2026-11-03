@@ -1,0 +1,353 @@
+import { act, render } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { installHarness, stubMatchMedia } from '../../test/pizarra-harness'
+import type { Geometry } from '../../test/pizarra-harness'
+import { PizarraMotion } from './PizarraMotion'
+import { capState, FORMS, lateOpacity, linesFor, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function renderMotion(geo: Geometry) {
+  const h = installHarness(geo)
+  const onProgress = vi.fn()
+  const view = render(
+    <MemoryRouter>
+      <PizarraMotion onProgress={onProgress} />
+    </MemoryRouter>,
+  )
+  const fx = (name: string) => view.container.querySelector<HTMLElement>(`[data-fx="${name}"]`) as HTMLElement
+  const fxAll = (name: string) => Array.from(view.container.querySelectorAll<HTMLElement>(`[data-fx="${name}"]`))
+  return { ...view, h, fx, fxAll, onProgress }
+}
+
+const pointer = (type: string, init: PointerEventInit) => window.dispatchEvent(new PointerEvent(type, init))
+
+describe('motor Pizarra · funciones puras', () => {
+  it('ventanas, paradas y escenas según el SPEC (con M6)', () => {
+    expect(WINDOWS).toHaveLength(4)
+    expect(STOPS).toEqual([0, 0.495, 0.79, 1])
+    expect([0, 0.21, 0.3, 0.6, 0.9].map(sceneAt)).toEqual([0, 0, 1, 2, 3])
+    // M6: la parada de "Partido" cae ya con la escena terminada (detalles completos).
+    expect(STOPS.map(sceneAt)).toEqual([0, 1, 3, 3])
+  })
+
+  it('el texto de una escena entra y sale con opacidad', () => {
+    expect(capState(0, 0).opacity).toBe(1)
+    expect(capState(0, 0.5).opacity).toBe(0)
+    expect(capState(1, 0.1).opacity).toBe(0)
+    expect(capState(1, 0.35).opacity).toBe(1)
+    expect(capState(3, 1).opacity).toBe(1)
+    expect(lateOpacity(0.8)).toBe(0)
+    expect(lateOpacity(1)).toBe(1)
+  })
+
+  it('genera las líneas de ambas canchas y 5 titulares por deporte', () => {
+    expect(linesFor('futbol').length).toBeGreaterThan(5)
+    expect(linesFor('basket').length).toBeGreaterThan(5)
+    expect(FORMS.futbol).toHaveLength(5)
+    expect(FORMS.basket).toHaveLength(5)
+  })
+
+  it('sin el marcado esperado no hace nada (y no falla)', () => {
+    const handle = mount(document.createElement('div'))
+    expect(() => {
+      handle.setSport('basket')
+      handle.layout()
+      handle.destroy()
+    }).not.toThrow()
+  })
+})
+
+describe('motor Pizarra · escritorio', () => {
+  it('anima la intro: las 8 fichas aterrizan y el contador llega a 8', () => {
+    const { h, fx, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => h.step(150))
+    expect(fx('count').textContent).toBe('8')
+    expect(fxAll('chip').every((c) => c.style.opacity === '1')).toBe(true)
+    expect(fx('area').style.width).not.toBe('')
+    expect(fx('stage')).not.toHaveAttribute('data-compact')
+  })
+
+  it('recorre las 4 escenas: mapa, tarjetas, sello y avatares', () => {
+    const geo = { W: 1280, H: 800, p: 0 }
+    const { h, fx, fxAll, onProgress } = renderMotion(geo)
+    act(() => h.step(20))
+    act(() => {
+      h.scroll(0.47)
+      h.step(120)
+    })
+    expect(Number(fx('map').style.opacity)).toBeGreaterThan(0.9)
+    expect(fx('field-vs').style.opacity).toBe('1')
+    const pins = fxAll('pin')
+    const dim = pins.find((p) => !p.hasAttribute('data-hl')) as HTMLElement
+    // B2: se atenúa el punto; la tarjeta con el texto queda a opacidad 1.
+    expect(dim.style.opacity).toBe('1')
+    expect(Number(dim.querySelector<HTMLElement>('[data-fx="pin-dot"]')?.style.opacity)).toBeLessThan(0.5)
+    expect(dim.querySelector<HTMLElement>('[data-fx="pin-label"]')?.style.opacity).toBe('')
+    expect(Number(fx('ring').style.opacity)).toBeGreaterThan(0)
+    // M2: el anillo late 3 veces y queda quieto.
+    act(() => h.step(300))
+    expect(fx('ring').style.opacity).toBe('0')
+
+    act(() => {
+      h.scroll(0.7)
+      h.step(120)
+    })
+    expect(Number(fx('card-a').style.opacity)).toBe(1)
+    expect(fx('ok').style.opacity).toBe('0')
+    // El "vs" dibujado en la cancha ya se fue cuando entra el disco vs.
+    expect(fx('field-vs').style.opacity).toBe('0')
+
+    act(() => {
+      h.scroll(1)
+      h.step(30)
+    })
+    expect(fx('ok').style.opacity).toBe('1')
+    expect(fx('done').style.opacity).toBe('1')
+    expect(fx('stamp').style.opacity).toBe('1')
+    expect(onProgress).toHaveBeenLastCalledWith(1)
+  })
+
+  it('la línea "Tú → rival" llega al pin destacado y este no se atenúa', () => {
+    const { h, fx, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => h.step(20))
+    act(() => {
+      h.scroll(0.47)
+      h.step(120)
+    })
+    const pins = fxAll('pin')
+    const hl = pins.filter((p) => p.hasAttribute('data-hl'))
+    expect(hl).toHaveLength(1)
+    expect(hl[0].textContent).toContain('Deportivo Ñuñoa')
+    // Que el destacado no sea el primer pin: sin el fix la línea iría a pins[0].
+    expect(pins.indexOf(hl[0])).toBeGreaterThan(0)
+    const pos = /translate3d\(([-\d.]+)px,([-\d.]+)px/.exec(hl[0].style.transform)
+    expect(pos).not.toBeNull()
+    const link = fx('link')
+    expect(Number(link.getAttribute('x2'))).toBeCloseTo(Number(pos?.[1]), 3)
+    expect(Number(link.getAttribute('y2'))).toBeCloseTo(Number(pos?.[2]), 3)
+    const first = /translate3d\(([-\d.]+)px,([-\d.]+)px/.exec(pins[0].style.transform)
+    expect([link.getAttribute('x2'), link.getAttribute('y2')]).not.toEqual([first?.[1], first?.[2]])
+    // El destacado conserva su punto a opacidad plena y crece; los demás se atenúan.
+    expect(hl[0].querySelector<HTMLElement>('[data-fx="pin-dot"]')?.style.opacity).toBe('')
+    expect(hl[0].style.transform).toMatch(/scale\(1\.0[1-8]/)
+    for (const p of pins.filter((x) => x !== hl[0])) {
+      expect(Number(p.querySelector<HTMLElement>('[data-fx="pin-dot"]')?.style.opacity)).toBeLessThan(0.5)
+    }
+  })
+
+  it('el puntero mueve la malla y los imanes (≤ 6 px) sin ocultar el cursor (A1)', () => {
+    const { h, fx, fxAll, container } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => h.step(130))
+    const paths = () => Array.from(container.querySelectorAll('[data-fx="svg"] path')).map((p) => p.getAttribute('d'))
+    const flat = paths()
+    act(() => {
+      pointer('pointermove', { clientX: 900, clientY: 360, pointerType: 'mouse' })
+      h.step(40)
+    })
+    expect(paths()).not.toEqual(flat)
+    expect(fx('ball').style.opacity).not.toBe('0')
+    act(() => {
+      // Sobre el CTA (jsdom no mide: su rect es 0×0 en el origen del stage).
+      pointer('pointermove', { clientX: 10, clientY: 10, pointerType: 'mouse' })
+      h.step(60)
+    })
+    for (const m of fxAll('magnet')) {
+      const match = /translate3d\(([-\d.]+)px, ?([-\d.]+)px/.exec(m.style.transform)
+      if (match) {
+        expect(Math.abs(Number(match[1]))).toBeLessThanOrEqual(MAGNET_MAX)
+        expect(Math.abs(Number(match[2]))).toBeLessThanOrEqual(MAGNET_MAX)
+      }
+    }
+    expect(container.querySelector('.pz')?.getAttribute('style') ?? '').not.toContain('cursor')
+    act(() => {
+      document.documentElement.dispatchEvent(new MouseEvent('mouseleave'))
+      h.step(60)
+    })
+    expect(Number(fx('ball').style.opacity)).toBeLessThan(0.1)
+  })
+
+  it('sin pedir permiso, usa la inclinación si el navegador la entrega (A2)', () => {
+    const request = vi.fn()
+    vi.stubGlobal('DeviceOrientationEvent', Object.assign(function () {}, { requestPermission: request }))
+    const { h, container } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => h.step(130))
+    const paths = () => Array.from(container.querySelectorAll('[data-fx="svg"] path')).map((p) => p.getAttribute('d'))
+    const before = paths()
+    act(() => {
+      window.dispatchEvent(new Event('touchend'))
+      window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: 25, beta: 70 }))
+      window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: null, beta: null }))
+      h.step(60)
+    })
+    expect(request).not.toHaveBeenCalled()
+    expect(paths()).not.toEqual(before)
+  })
+
+  it('en touch la malla sigue al dedo y no aparece la pelota', () => {
+    stubMatchMedia('pointer: coarse')
+    const { h, fx } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => {
+      pointer('pointerdown', { clientX: 800, clientY: 300, pointerType: 'touch' })
+      pointer('pointermove', { clientX: 820, clientY: 320, pointerType: 'touch' })
+      h.step(30)
+    })
+    expect(fx('ball').style.opacity).toBe('0')
+  })
+
+  it('duerme el loop cuando nada cambia y despierta con el scroll (M1)', () => {
+    const geo = { W: 1280, H: 800, p: 0 }
+    const { h } = renderMotion(geo)
+    act(() => h.step(600))
+    expect(h.pending()).toBe(0)
+    act(() => h.scroll(0.2))
+    expect(h.pending()).toBe(1)
+  })
+
+  it('con la pestaña oculta no agenda frames y al volver se reanuda', () => {
+    const { h } = renderMotion({ W: 1280, H: 800, p: 0 })
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    act(() => h.step(2))
+    expect(h.pending()).toBe(0)
+    hidden.mockReturnValue(false)
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(h.pending()).toBe(1)
+  })
+
+  it('al desmontar deja de escuchar eventos y quita sus líneas', () => {
+    const { h, unmount, container } = renderMotion({ W: 1280, H: 800, p: 0 })
+    const removed = vi.spyOn(window, 'removeEventListener')
+    unmount()
+    expect(removed.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['pointermove', 'scroll', 'deviceorientation']))
+    expect(container.querySelector('[data-fx="svg"] g')).toBeNull()
+    act(() => h.step(2))
+  })
+})
+
+describe('motor Pizarra · mobile (A3/A4)', () => {
+  it('bajo 760 px usa el modo compacto: barra fija, mapa simplificado y rivales en lista', () => {
+    const geo = { W: 390, H: 844, p: 0 }
+    const { h, fx, fxAll } = renderMotion(geo)
+    expect(fx('stage')).toHaveAttribute('data-compact')
+    expect(fx('dock')).toBeInTheDocument()
+    const tiles = fxAll('tile')
+    expect(tiles.filter((t) => !t.hasAttribute('data-far'))).toHaveLength(9)
+    act(() => {
+      h.scroll(0.47)
+      h.step(120)
+    })
+    for (const t of tiles.filter((x) => !x.hasAttribute('data-far'))) {
+      expect(parseInt(t.style.fontSize, 10)).toBeGreaterThanOrEqual(12)
+    }
+    expect(fxAll('rival').every((r) => r.style.opacity === '1')).toBe(true)
+  })
+
+  it('con poca altura simplifica la ilustración', () => {
+    const { fx } = renderMotion({ W: 320, H: 560, p: 0 })
+    expect(fx('stage')).toHaveAttribute('data-tight')
+  })
+})
+
+describe('motor Pizarra · robustez', () => {
+  function minimalRoot() {
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<div data-fx="track"><div data-fx="stage"><div data-fx="text"></div><div data-fx="area"><div data-fx="field"><svg data-fx="svg"></svg></div></div></div></div>'
+    document.body.appendChild(root)
+    return root
+  }
+
+  it('funciona con un marcado mínimo (sin mapa, tarjetas ni pelota)', () => {
+    const geo = { W: 1280, H: 800, p: 0 }
+    const h = installHarness(geo)
+    const root = minimalRoot()
+    const engine = mount(root, { sport: 'basket', mesh: 0 })
+    expect(() => {
+      for (const p of [0.3, 0.6, 0.9, 1]) {
+        h.scroll(p)
+        h.step(20)
+      }
+      engine.setSport('futbol')
+      engine.setSport('futbol')
+      engine.layout()
+      h.step(5)
+    }).not.toThrow()
+    expect(root.querySelectorAll('[data-fx="svg"] g')).toHaveLength(2)
+    engine.destroy()
+    engine.layout()
+    h.step(2)
+    root.remove()
+  })
+
+  it('antes de que el track llegue arriba, el stage acompaña al track', () => {
+    const { h, fx } = renderMotion({ W: 1280, H: 800, p: -0.1 })
+    act(() => h.step(10))
+    expect(fx('cap').style.opacity).toBe('1')
+  })
+
+  it('el imán acerca la cara del CTA, como máximo 6 px, solo con el CTA visible', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('pz-cta') ? 150 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('pz-cta') ? 52 : 0
+    })
+    const { h, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => {
+      pointer('pointermove', { clientX: 140, clientY: 60, pointerType: 'mouse' })
+      h.step(60)
+    })
+    const intro = fxAll('magnet').filter((m) => !m.closest('[data-fx="late"]'))
+    const moved = intro.map((m) => /translate3d\(([-\d.]+)px, ?([-\d.]+)px/.exec(m.style.transform)?.slice(1).map(Number) ?? [0, 0])
+    expect(moved.some(([x, y]) => x > 5 && y > 5)).toBe(true)
+    for (const [x, y] of moved) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(MAGNET_MAX)
+      expect(Math.abs(y)).toBeLessThanOrEqual(MAGNET_MAX)
+    }
+    // Los CTA finales (invisibles) no se mueven.
+    for (const m of fxAll('magnet').filter((x) => x.closest('[data-fx="late"]'))) {
+      expect(m.style.transform).toBe('translate3d(0px,0px,0)')
+    }
+  })
+
+  it('usa ResizeObserver si existe y pausa fuera de la vista (IntersectionObserver)', () => {
+    const observed: Element[] = []
+    let ioCallback: IntersectionObserverCallback = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(el: Element) {
+          observed.push(el)
+        }
+        disconnect() {}
+      },
+    )
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          ioCallback = cb
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const { h, fx } = renderMotion({ W: 1280, H: 800, p: 0 })
+    expect(observed).toContain(fx('stage'))
+    act(() => {
+      ioCallback([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver)
+      h.step(1)
+    })
+    expect(h.pending()).toBe(0)
+    act(() => h.scroll(0.3))
+    expect(h.pending()).toBe(0)
+    act(() => ioCallback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver))
+    expect(h.pending()).toBe(1)
+  })
+})

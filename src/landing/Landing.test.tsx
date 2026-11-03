@@ -13,19 +13,10 @@ function renderLanding() {
 }
 
 describe('Landing pública (SCRUM-53)', () => {
-  it('titular legible de una sola vez, aunque se anime palabra a palabra', () => {
+  it('abre con el hero "Pizarra" (SCRUM-67) y su titular', () => {
     renderLanding()
-    const h1 = screen.getByRole('heading', { level: 1 })
-    expect(h1).toHaveAccessibleName('Arma tu equipo, encuentra cancha y rival.')
-    // Las palabras animadas son decorativas: el lector de pantalla no las repite.
-    expect(h1.querySelector('[aria-hidden="true"]')).not.toBeNull()
-  })
-
-  it('la cancha del hero se describe como figura con los equipos y la hora', () => {
-    renderLanding()
-    expect(
-      screen.getByRole('figure', { name: 'Partido de ejemplo: Halcones del Barrio contra Deportivo Ñuñoa, Sábado 19:00 · Cancha 2' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName('Arma tu equipo. Consigue partido.')
+    expect(screen.getByRole('region', { name: 'Presentación de Fénix' })).toBeInTheDocument()
   })
 
   it('tiene las secciones principales con sus títulos', () => {
@@ -41,7 +32,7 @@ describe('Landing pública (SCRUM-53)', () => {
     ])
   })
 
-  it('los CTA llevan a registro y login de la app; "Cómo funciona" baja a su sección', () => {
+  it('los CTA llevan a registro y login de la app; "Cómo funciona" y "Saltar intro" bajan a su sección', () => {
     renderLanding()
     const crear = screen.getAllByRole('link', { name: 'Crear cuenta' })
     expect(crear.length).toBeGreaterThanOrEqual(2)
@@ -52,7 +43,10 @@ describe('Landing pública (SCRUM-53)', () => {
     ]) {
       expect(link).toHaveAttribute('href', '/login')
     }
-    for (const link of screen.getAllByRole('link', { name: 'Cómo funciona' })) {
+    for (const link of [
+      ...screen.getAllByRole('link', { name: 'Cómo funciona' }),
+      ...screen.getAllByRole('link', { name: 'Saltar intro' }),
+    ]) {
       expect(link).toHaveAttribute('href', '#como-funciona')
     }
     expect(document.getElementById('como-funciona')).not.toBeNull()
