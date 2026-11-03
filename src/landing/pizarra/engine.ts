@@ -947,7 +947,10 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
       capOp[s] = cs.opacity
       el.style.opacity = String(cs.opacity)
       el.style.transform = tr3(0, cs.y)
-      const pe = cs.opacity < 0.02 ? 'none' : ''
+      // SCRUM-67 (QA): 'auto' explícito, no ''. Con '' se borra el estilo en línea y vuelve a mandar
+      // `.pz--motion .pz-cap:not(:first-child) { pointer-events: none }`: los CTA de la escena 4 no
+      // respondían al clic ni al toque (con teclado sí).
+      const pe = cs.opacity < 0.02 ? 'none' : 'auto'
       if (pe !== capPE[i]) {
         el.style.pointerEvents = pe
         capPE[i] = pe
