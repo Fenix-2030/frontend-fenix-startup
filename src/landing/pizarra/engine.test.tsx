@@ -82,7 +82,7 @@ describe('motor Pizarra · escritorio', () => {
     })
     expect(Number(fx('map').style.opacity)).toBeGreaterThan(0.9)
     const pins = fxAll('pin')
-    const dim = pins.find((p) => !p.dataset.hl) as HTMLElement
+    const dim = pins.find((p) => !p.hasAttribute('data-hl')) as HTMLElement
     // B2: se atenúa el punto; la tarjeta con el texto queda a opacidad 1.
     expect(dim.style.opacity).toBe('1')
     expect(Number(dim.querySelector<HTMLElement>('[data-fx="pin-dot"]')?.style.opacity)).toBeLessThan(0.5)
@@ -107,6 +107,34 @@ describe('motor Pizarra · escritorio', () => {
     expect(fx('done').style.opacity).toBe('1')
     expect(fx('stamp').style.opacity).toBe('1')
     expect(onProgress).toHaveBeenLastCalledWith(1)
+  })
+
+  it('la línea "Tú → rival" llega al pin destacado y este no se atenúa', () => {
+    const { h, fx, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => h.step(20))
+    act(() => {
+      h.scroll(0.47)
+      h.step(120)
+    })
+    const pins = fxAll('pin')
+    const hl = pins.filter((p) => p.hasAttribute('data-hl'))
+    expect(hl).toHaveLength(1)
+    expect(hl[0].textContent).toContain('Deportivo Ñuñoa')
+    // Que el destacado no sea el primer pin: sin el fix la línea iría a pins[0].
+    expect(pins.indexOf(hl[0])).toBeGreaterThan(0)
+    const pos = /translate3d\(([-\d.]+)px,([-\d.]+)px/.exec(hl[0].style.transform)
+    expect(pos).not.toBeNull()
+    const link = fx('link')
+    expect(Number(link.getAttribute('x2'))).toBeCloseTo(Number(pos?.[1]), 3)
+    expect(Number(link.getAttribute('y2'))).toBeCloseTo(Number(pos?.[2]), 3)
+    const first = /translate3d\(([-\d.]+)px,([-\d.]+)px/.exec(pins[0].style.transform)
+    expect([link.getAttribute('x2'), link.getAttribute('y2')]).not.toEqual([first?.[1], first?.[2]])
+    // El destacado conserva su punto a opacidad plena y crece; los demás se atenúan.
+    expect(hl[0].querySelector<HTMLElement>('[data-fx="pin-dot"]')?.style.opacity).toBe('')
+    expect(hl[0].style.transform).toMatch(/scale\(1\.0[1-8]/)
+    for (const p of pins.filter((x) => x !== hl[0])) {
+      expect(Number(p.querySelector<HTMLElement>('[data-fx="pin-dot"]')?.style.opacity)).toBeLessThan(0.5)
+    }
   })
 
   it('el puntero mueve la malla y los imanes (≤ 6 px) sin ocultar el cursor (A1)', () => {

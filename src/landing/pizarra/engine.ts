@@ -517,7 +517,7 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     const pinPos = pins.map((el) => tc(Number(el.dataset.c), Number(el.dataset.r)))
     const hlIdx = Math.max(
       0,
-      pins.findIndex((el) => el.dataset.hl),
+      pins.findIndex((el) => el.hasAttribute('data-hl')),
     )
     if ($.link && pinPos[hlIdx]) {
       $.link.setAttribute('x1', String(home.x))
@@ -832,7 +832,7 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
         const h = ease.out(seg(p, 0.43, 0.47))
         pins.forEach((el, i) => {
           const t = seg(p, 0.36 + i * 0.022, 0.41 + i * 0.022)
-          const hl = !!el.dataset.hl
+          const hl = el.hasAttribute('data-hl')
           const pp = Lc.pins[i]
           el.style.opacity = String(clamp(t * 2))
           el.style.transform = `${tr3(pp.x, pp.y + (1 - ease.back(t)) * -30)} scale(${hl ? 1 + 0.08 * h : 1})`
