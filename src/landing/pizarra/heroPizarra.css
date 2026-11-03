@@ -1285,13 +1285,42 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  padding: 44px 0 24px;
+  padding: 60px 0 24px;
 }
 
+/* Más chico, menos girado y más arriba (como en la versión animada): no tapa "TU EQUIPO". */
 .pz-stamp--static {
   left: 50%;
-  top: 22px;
-  font-size: 22px;
+  top: 24px;
+  padding: 6px 14px;
+  font-size: 18px;
   opacity: 1;
-  transform: translate(-50%, -50%) rotate(-8deg);
+  transform: translate(-50%, -50%) rotate(-5deg);
+}
+
+/* Teléfono en horizontal (≈ 844×390): los CTA del primer bloque se ven sin hacer scroll. */
+@media (max-height: 479px) {
+  .pz-header--static {
+    height: 52px;
+  }
+
+  .pz-sec--first {
+    align-items: start;
+    gap: 24px;
+    padding-top: 0;
+  }
+
+  .pz--static .pz-title--1 {
+    margin-top: 8px;
+    font-size: clamp(26px, 9vh, 40px);
+  }
+
+  .pz--static .pz-sec--first .pz-body {
+    margin-top: 10px;
+    font-size: 15px;
+  }
+
+  .pz-sec--first .pz-ctas {
+    margin-top: 14px;
+  }
 }
