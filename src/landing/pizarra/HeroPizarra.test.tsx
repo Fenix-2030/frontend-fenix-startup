@@ -80,6 +80,29 @@ describe('Hero "Pizarra" · versión animada (SCRUM-67)', () => {
     expect(screen.getByText('Aceptó el partido ✓').closest('[aria-hidden="true"]')).not.toBeNull()
   })
 
+  it('SCRUM-67: al llegar a una escena, su texto recibe puntero con "auto" explícito (los CTA finales responden al clic)', () => {
+    const { container } = renderHero()
+    const cap = (s: number) => container.querySelector<HTMLElement>(`[data-s="${s}"][data-fx="cap"]`) as HTMLElement
+    act(() => h.step(5))
+    // En p = 0 las escenas 2–4 están apagadas.
+    expect(cap(3).style.pointerEvents).toBe('none')
+
+    act(() => {
+      h.scroll(1)
+      h.step(80)
+    })
+    // El CSS deja sin puntero a las escenas 2–4 (`.pz--motion .pz-cap:not(:first-child)`), así que
+    // el motor debe escribir 'auto'. Con '' (el bug) se borra el estilo en línea y manda la regla CSS.
+    expect(cap(3).style.pointerEvents).toBe('auto')
+    expect(cap(0).style.pointerEvents).toBe('none')
+
+    act(() => {
+      h.scroll(0.5)
+      h.step(80)
+    })
+    expect(cap(3).style.pointerEvents).toBe('none')
+  })
+
   it('los CTA finales no reciben foco mientras no se ven y sí al llegar al final (B4)', () => {
     const { container } = renderHero()
     const late = finalCtaRow(container)
