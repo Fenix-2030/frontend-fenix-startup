@@ -21,6 +21,6 @@ export function createDepthTracker(send: (event: AnalyticsEvent) => void = track
 }
 
 export function trackHeroCta(kind: 'register' | 'login', placement: HeroCtaPlacement) {
-  const params = { location: 'hero', placement } as const
+  const params = { location: placement === 'cierre' ? 'landing' : 'hero', placement } as const
   track(kind === 'register' ? { name: 'cta_crear_cuenta', params } : { name: 'cta_login', params })
 }

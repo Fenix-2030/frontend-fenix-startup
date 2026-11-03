@@ -110,15 +110,81 @@ describe('Hero "Pizarra" · versión animada (SCRUM-67)', () => {
     expect(intro).not.toHaveAttribute('inert')
   })
 
-  it('los CTA llevan a registro y login; "Saltar intro" va a la sección siguiente', () => {
+  it('desktop: "Crear cuenta" en la cabecera solo mientras no se ve ningún CTA de escena (SCRUM-84 AC-5)', () => {
+    const { container } = renderHero()
+    const head = container.querySelector('[data-fx="head-cta"]') as HTMLElement
+    // Arranca apagado: en p = 0 están a la vista los CTA de la escena 1.
+    expect(head).toHaveAttribute('data-off')
+    expect(head).toHaveAttribute('inert')
+    act(() => h.step(5))
+    expect(head).toHaveAttribute('data-off')
+
+    for (const p of [0.25, 0.5, 0.85]) {
+      act(() => {
+        h.scroll(p)
+        h.step(80)
+      })
+      expect(head).not.toHaveAttribute('data-off')
+      expect(head).not.toHaveAttribute('inert')
+    }
+
+    // Al final vuelven los CTA de la escena 4: la cabecera se apaga (un solo azul por pantalla).
+    act(() => {
+      h.scroll(1)
+      h.step(80)
+    })
+    expect(head).toHaveAttribute('data-off')
+    expect(head).toHaveAttribute('inert')
+  })
+
+  it('en compacto (< 760 px) la cabecera nunca muestra "Crear cuenta": ya está la barra fija (SCRUM-84)', () => {
+    geo.W = 390
+    geo.H = 844
+    const { container } = renderHero()
+    const head = container.querySelector('[data-fx="head-cta"]') as HTMLElement
+    for (const p of [0, 0.5, 1]) {
+      act(() => {
+        h.scroll(p)
+        h.step(80)
+      })
+      expect(head).toHaveAttribute('data-off')
+      expect(head).toHaveAttribute('inert')
+    }
+  })
+
+  it('"Saltar intro" se apaga al final del recorrido (SCRUM-84 AC-2)', () => {
+    const { container } = renderHero()
+    const skips = Array.from(container.querySelectorAll<HTMLElement>('[data-fx="skip"]'))
+    expect(skips).toHaveLength(2) // cabecera y barra fija
+    act(() => {
+      h.scroll(0.6)
+      h.step(80)
+    })
+    for (const el of skips) expect(el).not.toHaveAttribute('data-off')
+    act(() => {
+      h.scroll(0.95)
+      h.step(80)
+    })
+    for (const el of skips) {
+      expect(el).toHaveAttribute('data-off')
+      expect(el).toHaveAttribute('inert')
+    }
+    act(() => {
+      h.scroll(0.3)
+      h.step(80)
+    })
+    for (const el of skips) expect(el).not.toHaveAttribute('data-off')
+  })
+
+  it('los CTA llevan a registro y login; "Saltar intro" va al cierre (#empezar)', () => {
     renderHero()
     const crear = screen.getAllByRole('link', { name: 'Crear cuenta' })
-    expect(crear).toHaveLength(3) // inicio, final y barra fija mobile
+    expect(crear).toHaveLength(4) // inicio, final, barra fija mobile y cabecera desktop (SCRUM-84)
     for (const link of crear) expect(link).toHaveAttribute('href', '/registro')
     const login = screen.getAllByRole('link', { name: 'Ya tengo cuenta' })
     expect(login).toHaveLength(2)
     for (const link of login) expect(link).toHaveAttribute('href', '/login')
-    for (const link of screen.getAllByRole('link', { name: 'Saltar intro' })) expect(link).toHaveAttribute('href', '#como-funciona')
+    for (const link of screen.getAllByRole('link', { name: 'Saltar intro' })) expect(link).toHaveAttribute('href', '#empezar')
     expect(screen.queryByRole('link', { name: /#crear-cuenta|#ingresar/ })).toBeNull()
   })
 

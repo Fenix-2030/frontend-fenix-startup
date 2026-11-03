@@ -6,9 +6,13 @@ import { pushDataLayer } from './dataLayer'
  */
 export type AuthMethod = 'email' | 'google'
 
-/** SCRUM-67 · Dónde estaba el CTA del hero: texto inicial, escena final o barra fija (mobile). */
-export type HeroCtaPlacement = 'inicio' | 'final' | 'barra'
-type HeroCtaParams = { location: 'hero'; placement: HeroCtaPlacement }
+/**
+ * SCRUM-67 · Dónde estaba el CTA: texto inicial, escena final o barra fija (mobile) del hero.
+ * SCRUM-84 · Cabecera del hero en desktop y cierre de la landing.
+ */
+export type HeroCtaPlacement = 'inicio' | 'final' | 'barra' | 'cabecera' | 'cierre'
+/** `hero` para los CTA del hero; `landing` para el cierre de la página (SCRUM-84). */
+type HeroCtaParams = { location: 'hero' | 'landing'; placement: HeroCtaPlacement }
 
 export type AnalyticsEvent =
   | { name: 'cta_crear_cuenta'; params: HeroCtaParams }

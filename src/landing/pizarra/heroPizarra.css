@@ -111,6 +111,46 @@
   color: var(--pz-amarillo);
 }
 
+/*
+ * SCRUM-84 · "Crear cuenta" de la cabecera (desktop) y "Saltar intro" al final del recorrido.
+ * El motor pone `data-off` (+ `inert`); son duplicados de acciones que ya están en pantalla,
+ * así que al apagarse también salen del árbol de accesibilidad.
+ */
+.pz-head-cta .pz-cta__face {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+.pz-head-cta,
+.pz-skip {
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0s;
+}
+
+.pz-head-cta[data-off],
+.pz-skip[data-off] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+.pz-stage[data-compact] .pz-head-cta {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pz-head-cta,
+  .pz-skip {
+    transition: none;
+  }
+}
+
 .pz-sport {
   display: flex;
   gap: 2px;
