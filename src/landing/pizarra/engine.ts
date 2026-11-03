@@ -302,6 +302,7 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     cardA: one('card-a'),
     cardB: one('card-b'),
     vsdisc: one('vsdisc'),
+    fieldVs: one('field-vs'),
     pulse: one('pulse'),
     details: one('details'),
     stamp: one('stamp'),
@@ -464,7 +465,8 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     const bench5 = [0, 1, 2, 3, 4].map((j): Pt => [fw - cs * 0.55 - (4 - j) * cs * 1.1, by])
     let counterFits = true
     if ($.counter) {
-      const cx = bench5[0][0] - cs * 0.6 - $.counter.offsetWidth
+      // La ficha mide cs (radio .5): .5 de margen extra para que "NB" (con su escala/imán) no tape "jugadores".
+      const cx = bench5[0][0] - cs * 1.0 - $.counter.offsetWidth
       // A3: si el contador no cabe junto a la banca, no se muestra (antes quedaba cortado).
       counterFits = fl + cx >= 0
       $.counter.style.transform = tr3(cx, by - $.counter.offsetHeight / 2)
@@ -693,6 +695,8 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     const fty = (L.home.y - L.fc.y) * z
     fld.style.transform = `${tr3(ftx, fty)} scale(${fs})`
     fld.style.opacity = String(1 - 0.6 * ease.out(seg(p, 0.52, 0.62)))
+    // El "vs" de la cancha se va antes de que entre el disco vs (escena 3), si no se asoma detrás.
+    if ($.fieldVs) $.fieldVs.style.opacity = String(1 - seg(p, 0.5, 0.56))
     // Rect de la cancha calculado (antes: getBoundingClientRect tras escribir el transform).
     const frW = L.fw * fs
     const frH = L.fh * fs

@@ -81,6 +81,7 @@ describe('motor Pizarra · escritorio', () => {
       h.step(120)
     })
     expect(Number(fx('map').style.opacity)).toBeGreaterThan(0.9)
+    expect(fx('field-vs').style.opacity).toBe('1')
     const pins = fxAll('pin')
     const dim = pins.find((p) => !p.hasAttribute('data-hl')) as HTMLElement
     // B2: se atenúa el punto; la tarjeta con el texto queda a opacidad 1.
@@ -98,6 +99,8 @@ describe('motor Pizarra · escritorio', () => {
     })
     expect(Number(fx('card-a').style.opacity)).toBe(1)
     expect(fx('ok').style.opacity).toBe('0')
+    // El "vs" dibujado en la cancha ya se fue cuando entra el disco vs.
+    expect(fx('field-vs').style.opacity).toBe('0')
 
     act(() => {
       h.scroll(1)

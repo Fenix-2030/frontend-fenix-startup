@@ -141,7 +141,9 @@ function Illustration() {
 
       <div className="pz-field" data-fx="field">
         <svg className="pz-field__lines" data-fx="svg" />
-        <div className="pz-field__vs">vs</div>
+        <div className="pz-field__vs" data-fx="field-vs">
+          vs
+        </div>
         <div className="pz-counter" data-fx="counter">
           <b className="pz-counter__n" data-fx="count">
             0
@@ -238,7 +240,7 @@ export function PizarraMotion({ onProgress }: { onProgress: (p: number) => void 
                   </button>
                 ))}
               </div>
-              <span id={hintId} className="sr-only">
+              <span id={hintId} className="sr-only" hidden>
                 Cambia la ilustración
               </span>
             </div>
