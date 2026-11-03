@@ -1,4 +1,4 @@
-import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { EASE_OUT } from './motionTokens'
 
@@ -32,11 +32,4 @@ export function Reveal({ children, as = 'div', delay = 0, y = 24, className, id 
       {children}
     </Tag>
   )
-}
-
-/** Línea amarilla de progreso de lectura, fija arriba. Decorativa. */
-export function ScrollProgress() {
-  const { scrollYProgress } = useScroll()
-  const scaleX = useSpring(scrollYProgress, { stiffness: 300, damping: 40, restDelta: 0.001 })
-  return <motion.div aria-hidden="true" className="scroll-progress" style={{ scaleX }} />
 }

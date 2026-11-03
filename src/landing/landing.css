@@ -188,20 +188,6 @@
     color: var(--superficie);
   }
 
-  /* ---------- Barra de progreso ---------- */
-
-  .scroll-progress {
-    position: fixed;
-    top: env(safe-area-inset-top, 0px);
-    left: 0;
-    right: 0;
-    height: 4px;
-    z-index: 50;
-    background: var(--linea);
-    transform-origin: 0 50%;
-    pointer-events: none;
-  }
-
   /* Fila de CTA (cierre de la landing). */
   .hero__ctas {
     display: flex;
