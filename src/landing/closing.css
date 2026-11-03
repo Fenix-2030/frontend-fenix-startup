@@ -9,6 +9,15 @@
   overflow: hidden;
 }
 
+/*
+ * SCRUM-86 (AC-4): con el banner de cookies abierto (publica su alto en --fx-consent-h), "Saltar
+ * intro" deja el cierre un poco más arriba, comiéndose parte del margen superior (como máximo
+ * 48 px, el título sigue entero), para que a 320 px los dos CTA queden sobre el banner.
+ */
+.pz-close {
+  scroll-margin-top: calc(-1 * min(var(--fx-consent-h, 0px), 48px));
+}
+
 .pz-close__inner {
   position: relative;
   z-index: 1;

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installHarness, stubMatchMedia } from '../../test/pizarra-harness'
 import type { Geometry } from '../../test/pizarra-harness'
 import { PizarraMotion } from './PizarraMotion'
-import { capState, FORMS, lateOpacity, linesFor, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
+import { capState, FORMS, lateOpacity, linesFor, liveScene, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -59,6 +59,60 @@ describe('motor Pizarra · funciones puras', () => {
       handle.layout()
       handle.destroy()
     }).not.toThrow()
+  })
+})
+
+describe('motor Pizarra · cruce de escenas 1 → 2 (SCRUM-86 AC-1)', () => {
+  // p de la transición, en pasos finos: la escena 1 se apaga en [.2, .235] y la 2 entra en [.205, .245].
+  const CROSS = Array.from({ length: 81 }, (_, i) => +(0.2 + i * 0.0005).toFixed(4))
+
+  it('una sola escena recibe el puntero: la que sale lo conserva mientras se ve (opacidad ≥ 0,5)', () => {
+    for (const p of CROSS) {
+      const live = liveScene(p)
+      const op0 = capState(0, p).opacity
+      if (op0 >= 0.5) expect(live, `p=${p}`).toBe(0)
+      if (live !== null) expect(capState(live, p).opacity, `p=${p}`).toBeGreaterThanOrEqual(0.5)
+    }
+    // Hay un tramo con ambas escenas a ≥ 0,5: ahí estaba el defecto (la 2 queda encima en el grid).
+    expect(CROSS.some((p) => capState(0, p).opacity >= 0.5 && capState(1, p).opacity >= 0.5)).toBe(true)
+    expect(liveScene(0.24)).toBe(1)
+    expect(liveScene(0)).toBe(0)
+    expect(liveScene(1)).toBe(3)
+  })
+
+  it('en el DOM: los CTA de la escena 1 son tocables si y solo si se ven, y la escena 2 no les roba el toque', () => {
+    for (const W of [320, 1280]) {
+      const geo = { W, H: W < 760 ? 640 : 800, p: 0 }
+      const { h, fxAll, unmount } = renderMotion(geo)
+      act(() => {
+        h.scroll(CROSS[0])
+        h.step(200)
+      })
+      const caps = fxAll('cap')
+      const row = caps[0].querySelector<HTMLElement>('[data-fx="ctas"]') as HTMLElement
+      // Pasos de 0,001 (el progreso suavizado converge al valor exacto en pocos frames).
+      for (const p of CROSS.filter((_, i) => i % 2 === 0)) {
+        act(() => {
+          h.scroll(p)
+          h.step(40)
+        })
+        const msg = `W=${W} p=${p}`
+        const ops = caps.map((c) => Number(c.style.opacity))
+        const live = caps.filter((c) => c.style.pointerEvents === 'auto')
+        // Nunca dos escenas con puntero a la vez.
+        expect(live.length, msg).toBeLessThanOrEqual(1)
+        caps.forEach((c, i) => {
+          if (c.style.pointerEvents === 'auto') expect(ops[i], msg).toBeGreaterThanOrEqual(0.5)
+        })
+        // CTA visible ⇔ su escena tiene el puntero ⇔ sin inert (coherente con B4).
+        const visible = ops[0] >= 0.5
+        expect(caps[0].style.pointerEvents === 'auto', msg).toBe(visible)
+        expect(row.hasAttribute('inert'), msg).toBe(!visible)
+        if (visible) expect(caps[1].style.pointerEvents, msg).toBe('none')
+      }
+      unmount()
+      vi.unstubAllGlobals()
+    }
   })
 })
 

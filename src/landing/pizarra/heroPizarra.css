@@ -888,6 +888,17 @@
   font-size: 11px;
 }
 
+/*
+ * SCRUM-86 (AC-2): a 320 px "04 Confirmado" no cabía en un cuarto exacto del ancho. Bajo 380 px
+ * cada columna parte del ancho de su etiqueta y el sobrante se reparte por igual (las barras
+ * quedan casi iguales). `minmax(0, …)` evita el desborde horizontal si aun así no alcanza.
+ */
+@media (max-width: 379px) {
+  .pz-nav {
+    grid-template-columns: repeat(4, minmax(0, auto));
+  }
+}
+
 .pz-stage[data-compact] .pz-cta__face {
   height: 48px;
 }
@@ -1175,7 +1186,7 @@
 .pz-scourt__vs {
   left: 50%;
   top: 50%;
-  width: 17%;
+  /* Ancho en línea (PizarraStatic: STATIC_VS_W). */
   border: 2.5px solid var(--pz-amarillo);
   background: var(--pz-carbon);
   color: var(--pz-amarillo);
@@ -1185,7 +1196,7 @@
 }
 
 .pz-scourt__chip {
-  width: 13%;
+  /* Ancho en línea (PizarraStatic: STATIC_CHIP_W). */
   background: var(--pz-blanco);
   color: var(--pz-tinta);
   font-family: var(--pz-display);
