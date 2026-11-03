@@ -65,7 +65,7 @@ describe('Home', () => {
     // timeout por defecto de findBy (1 s). Se le da margen (y al test, 15 s)
     // para no depender de la máquina.
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo, encuentra cancha y rival.' }, { timeout: 8_000 }),
+      await screen.findByRole('heading', { level: 1, name: 'Arma tu equipo. Consigue partido.' }, { timeout: 8_000 }),
     ).toBeInTheDocument()
     for (const link of screen.getAllByRole('link', { name: 'Inicia sesión' })) {
       expect(link).toHaveAttribute('href', '/login')

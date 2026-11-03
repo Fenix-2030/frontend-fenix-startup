@@ -34,32 +34,6 @@ export function Reveal({ children, as = 'div', delay = 0, y = 24, className, id 
   )
 }
 
-const word = {
-  hidden: { opacity: 0, y: '0.5em' },
-  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE_OUT } },
-}
-
-/**
- * Texto que aparece palabra a palabra; hereda "hidden"/"show" del contenedor.
- * Los lectores de pantalla leen la frase completa desde el span sr-only.
- */
-export function SplitText({ text, stagger = 0.06 }: { text: string; stagger?: number }) {
-  const words = text.split(' ')
-  return (
-    <>
-      <span className="sr-only">{text}</span>
-      <motion.span aria-hidden="true" variants={{ show: { transition: { staggerChildren: stagger } } }}>
-        {words.map((w, i) => (
-          <motion.span key={`${w}-${i}`} className="split-word" variants={word}>
-            {w}
-            {i < words.length - 1 ? ' ' : null}
-          </motion.span>
-        ))}
-      </motion.span>
-    </>
-  )
-}
-
 /** Línea amarilla de progreso de lectura, fija arriba. Decorativa. */
 export function ScrollProgress() {
   const { scrollYProgress } = useScroll()
