@@ -171,6 +171,8 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
     async (key: string, all: boolean): Promise<number> => {
       const start = listRef.current
       if (accessToken === null || start === null || start.key !== key) return start?.venues.length ?? 0
+      // Nada que pedir si ya está todo cargado.
+      if (start.venues.length >= start.total) return start.venues.length
       const controller = new AbortController()
       moreRef.current = controller
       setLoadingMore(true)
@@ -193,9 +195,13 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
         } while (all && offset < latestTotal)
         const base = listRef.current
         if (base && base.key === key) {
-          const next = { ...base, venues: [...base.venues, ...acc], total: latestTotal }
+          // Respaldo: nunca se agrega dos veces la misma cancha.
+          const seen = new Set(base.venues.map((v) => v.id))
+          const fresh = acc.filter((v) => !seen.has(v.id))
+          const next = { ...base, venues: [...base.venues, ...fresh], total: latestTotal }
           listRef.current = next
           setResult((r) => (r && r.key === key ? next : r))
+          return next.venues.length
         }
         return offset
       } catch (err) {
@@ -221,12 +227,14 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
     async (all = false): Promise<number> => {
       const key = listRef.current?.key
       if (key === undefined) return 0
-      if (inflightRef.current) {
+      // Cargas en serie: se espera cualquier carga en vuelo (también la que otro llamador lanzó
+      // mientras esperábamos) y se revalida antes de pedir, así dos "Fin" seguidos no duplican.
+      while (inflightRef.current) {
         const loaded = await inflightRef.current
         if (!all) return loaded
-        const now = listRef.current
-        if (!now || now.key !== key || now.venues.length >= now.total) return now?.venues.length ?? loaded
       }
+      const now = listRef.current
+      if (!now || now.key !== key || now.venues.length >= now.total) return now?.venues.length ?? 0
       const p = fetchMore(key, all)
       inflightRef.current = p
       try {

@@ -60,11 +60,13 @@ export function Venues() {
   // Durante la salida/preparación de un filtro, el listado visible ya no es el vigente.
   const transitioning = sel.phase === 'out' || sel.phase === 'pre'
   const prefetchTimer = useRef<number | null>(null)
+  // El prefetch programado pertenece al listado vigente: se cancela si cambia (filtro) o al salir.
   useEffect(
     () => () => {
       if (prefetchTimer.current !== null) window.clearTimeout(prefetchTimer.current)
+      prefetchTimer.current = null
     },
-    [],
+    [sel.listKey],
   )
   const setIdx = useCallback(
     (i: number, focus = false) => {
@@ -230,6 +232,11 @@ export function Venues() {
           </div>
         ) : null}
 
+        {showScene && sel.moreError ? (
+          <p role="alert" className="pzc-more-error">
+            No pudimos cargar más canchas. Sigue avanzando para reintentar.
+          </p>
+        ) : null}
         {showScene ? (
           <CoverflowScene
             venues={venues}

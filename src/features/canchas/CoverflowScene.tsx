@@ -107,9 +107,21 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
         const g = gesture.current
         const dx = e.clientX - g.x0
         if (!g.moved) {
-          if (Math.abs(dx) < DRAG_THRESHOLD) return
-          if (Math.abs(e.clientY - g.y0) > Math.abs(dx)) {
+          const dy = e.clientY - g.y0
+          if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return
+          if (Math.abs(dy) > Math.abs(dx)) {
+            // Gesto vertical (scroll): el clic que llega al soltar no debe elegir una tarjeta.
+            g.suppress = true
             h.detach()
+            const release = () => {
+              window.removeEventListener('pointerup', release)
+              window.removeEventListener('pointercancel', release)
+              window.setTimeout(() => {
+                g.suppress = false
+              }, 0)
+            }
+            window.addEventListener('pointerup', release)
+            window.addEventListener('pointercancel', release)
             return
           }
           g.moved = true

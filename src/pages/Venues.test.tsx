@@ -441,7 +441,6 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
     await waitFor(() => expect(listVenues).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('region', { name: 'Canchas' })).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByText('9 de 30')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
     await waitFor(() => expect(listVenues).toHaveBeenCalledTimes(3))
@@ -467,6 +466,56 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     await act(async () => release())
     expect(await screen.findByText('30 de 30')).toBeInTheDocument()
     await waitFor(() => expect(activeCard()).toHaveAccessibleName(/^Cancha 30,/))
+  })
+
+  it('"Fin" pulsado dos veces con un prefetch en vuelo: una sola carga del resto, sin duplicados', async () => {
+    const user = userEvent.setup()
+    const all = serve(30)
+    renderVenues()
+    await screen.findByText('1 de 30')
+    let release: () => void = () => undefined
+    vi.mocked(listVenues).mockImplementationOnce(
+      (params: VenueListParams) =>
+        new Promise((r) => {
+          release = () => r({ venues: all.slice(params.offset ?? 0, (params.offset ?? 0) + 12), total: 30, limit: 12, offset: params.offset ?? 0 })
+        }),
+    )
+    for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    await waitFor(() => expect(listVenues).toHaveBeenCalledTimes(2))
+    activeCard()?.focus()
+    await user.keyboard('{End}{End}')
+    await act(async () => release())
+    expect(await screen.findByText('30 de 30')).toBeInTheDocument()
+    const offsets = vi.mocked(listVenues).mock.calls.map((c) => c[0].offset)
+    expect(offsets).toEqual([0, 12, 24])
+    await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    expect(screen.getByText('30 de 30')).toBeInTheDocument()
+  })
+
+  it('3D: el aviso de prefetch fallido se ve en la escena', async () => {
+    const user = userEvent.setup()
+    serve(30)
+    renderVenues()
+    await screen.findByText('1 de 30')
+    vi.mocked(listVenues).mockRejectedValueOnce(new ApiError('No hay conexión', undefined, [], 'network'))
+    for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar más canchas')
+    expect(screen.getByRole('region', { name: 'Canchas' })).toBeInTheDocument()
+  })
+
+  it('un gesto vertical sobre una tarjeta no la elige al soltar', async () => {
+    serve(5)
+    const { router } = renderVenues()
+    await screen.findByText('1 de 5')
+    const target = screen.getByRole('button', { name: /^Cancha 2,/ })
+    act(() => {
+      target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 300, clientY: 300, button: 0 }))
+      window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 302, clientY: 360 }))
+      window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 302, clientY: 380 }))
+      target.click()
+    })
+    expect(screen.getByText('1 de 5')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/venues')
   })
 
   it('3D: durante la salida de un filtro no se navega al listado viejo (dock y flechas inactivos)', async () => {
