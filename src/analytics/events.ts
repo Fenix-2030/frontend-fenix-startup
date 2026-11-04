@@ -7,13 +7,25 @@ import { pushDataLayer } from './dataLayer'
 export type AuthMethod = 'email' | 'google'
 
 /**
- * SCRUM-67 · Dónde estaba el CTA: texto inicial, escena final o barra fija (mobile) del hero.
- * SCRUM-84 · Cabecera del hero en desktop y cierre de la landing.
+ * SCRUM-67 · Dónde estaba el CTA: texto inicial, escena final, barra fija (mobile) o cabecera
+ * (desktop) del hero. SCRUM-84 · Cierre de la landing.
+ * SCRUM-87 · Unión discriminada: `location` y `placement` no se combinan libremente.
+ * `hero` para los CTA del hero; `landing` solo para el cierre de la página.
  */
-export type HeroCtaPlacement = 'inicio' | 'final' | 'barra' | 'cabecera' | 'cierre'
-/** `hero` para los CTA del hero; `landing` para el cierre de la página (SCRUM-84). */
-type HeroCtaParams = { location: 'hero' | 'landing'; placement: HeroCtaPlacement }
+export type HeroCtaParams =
+  | { location: 'hero'; placement: 'inicio' | 'final' | 'barra' | 'cabecera' }
+  | { location: 'landing'; placement: 'cierre' }
+export type HeroCtaPlacement = HeroCtaParams['placement']
 
+/**
+ * CONTRATO CON GTM / GA4 (SCRUM-87, decisión del founder 2026-11-04). No cambiar sin avisar:
+ * - `hero_scroll`: UN solo evento; la profundidad va en el parámetro `percent` (25 | 50 | 75 | 100),
+ *   una vez por umbral y por visita, y solo con consentimiento. NO existen `hero_scroll_25/50/75/100`.
+ *   En GTM: variable de capa de datos `percent` y un único activador `hero_scroll`.
+ * - `cta_crear_cuenta` / `cta_login`: parámetros `location` ('hero' | 'landing') y `placement`
+ *   ('inicio' | 'final' | 'barra' | 'cabecera' | 'cierre'); `landing` solo con `cierre`.
+ *   Un activador que filtre `location = hero` NO verá los CTA del cierre.
+ */
 export type AnalyticsEvent =
   | { name: 'cta_crear_cuenta'; params: HeroCtaParams }
   | { name: 'cta_login'; params: HeroCtaParams }

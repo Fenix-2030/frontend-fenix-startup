@@ -1,5 +1,5 @@
 import { track } from '../../analytics/events'
-import type { AnalyticsEvent, HeroCtaPlacement } from '../../analytics/events'
+import type { AnalyticsEvent, HeroCtaParams, HeroCtaPlacement } from '../../analytics/events'
 
 /** Umbrales de profundidad del recorrido del hero (porcentaje). */
 export const DEPTH_STEPS = [25, 50, 75, 100] as const
@@ -20,7 +20,12 @@ export function createDepthTracker(send: (event: AnalyticsEvent) => void = track
   }
 }
 
+/** Un solo valor (`placement`) determina `location`: no hay combinaciones inválidas. */
+export function heroCtaParams(placement: HeroCtaPlacement): HeroCtaParams {
+  return placement === 'cierre' ? { location: 'landing', placement } : { location: 'hero', placement }
+}
+
 export function trackHeroCta(kind: 'register' | 'login', placement: HeroCtaPlacement) {
-  const params = { location: placement === 'cierre' ? 'landing' : 'hero', placement } as const
+  const params = heroCtaParams(placement)
   track(kind === 'register' ? { name: 'cta_crear_cuenta', params } : { name: 'cta_login', params })
 }

@@ -340,7 +340,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
   it('SCRUM-83: el toast "Propuesta enviada" se ve aunque el detalle siga cargando (dos role="status")', async () => {
     vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-new' }))
     // El detalle no termina de cargar: su Spinner (role="status") convive con el toast.
-    vi.mocked(getMatch).mockReturnValue(new Promise(() => {}))
+    vi.mocked(getMatch).mockReturnValueOnce(new Promise(() => {}))
     const { user, router } = renderNew()
     await toConfirmStep(user)
     await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
