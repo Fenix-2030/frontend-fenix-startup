@@ -73,7 +73,10 @@ describe('errores de red amigables (SCRUM-28)', () => {
     stubFetch({ withSession: true, rawError: 'Load failed' })
     renderAt('/venues')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE)
+    // SCRUM-76: el selector usa el copy del diseño (SPEC SCRUM-74 §4.4), igual de amigable.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No pudimos cargar las canchas')
+    expect(alert).toHaveTextContent('Revisa tu conexión e intenta de nuevo.')
     expect(screen.queryByText(/Load failed/)).not.toBeInTheDocument()
   })
 })

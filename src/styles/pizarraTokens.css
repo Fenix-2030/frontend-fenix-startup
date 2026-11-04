@@ -1,0 +1,29 @@
+/*
+ * Tokens de la identidad "Pizarra" (SCRUM-65/67), compartidos por la landing y por las
+ * pantallas inmersivas de la app (SCRUM-76, "Encuentra cancha"). Solo variables: cada
+ * pantalla decide su layout. `.pz-app` permite usarlos sin las reglas de layout del hero.
+ */
+.pz,
+.pz-app {
+  --pz-carbon: #2b2f33;
+  --pz-carbon-claro: #383d42;
+  --pz-amarillo: #f2c230;
+  --pz-azul: #1f5fae;
+  --pz-azul-hover: #2569be;
+  --pz-texto: #f4f1ea;
+  --pz-texto-2: #d5d0c6;
+  --pz-tile: #bdb8ae;
+  --pz-tinta: #1e2124;
+  --pz-blanco: #ffffff;
+  --pz-gris: #5b6168;
+  --pz-hueso: #e9e5dc;
+  --pz-naranja: #e0782f;
+  --pz-negro: #000000;
+  --pz-sombra: color-mix(in srgb, var(--pz-negro) 40%, transparent);
+
+  --pz-display: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --pz-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --pz-gutter: clamp(14px, 4vw, 56px);
+  --pz-nav-h: 64px;
+  --pz-dock-h: 0px;
+}
