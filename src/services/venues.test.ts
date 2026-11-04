@@ -36,7 +36,7 @@ describe('venues service', () => {
       archived: false,
       createdAt: '2026-10-20T00:00:00.000Z',
       updatedAt: '2026-10-20T00:00:00.000Z',
-      owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+      owner: { id: 'usr-1', nombre: 'Ana' },
     }
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
     vi.stubGlobal('fetch', fetchMock)
@@ -116,7 +116,7 @@ describe('venues service', () => {
       archived: false,
       createdAt: '2026-10-20T00:00:00.000Z',
       updatedAt: '2026-10-20T00:00:00.000Z',
-      owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+      owner: { id: 'usr-1', nombre: 'Ana' },
     }
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
     vi.stubGlobal('fetch', fetchMock)
@@ -143,7 +143,7 @@ describe('venues service', () => {
       archived: false,
       createdAt: '2026-10-20T00:00:00.000Z',
       updatedAt: '2026-10-20T01:00:00.000Z',
-      owner: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana' },
+      owner: { id: 'usr-1', nombre: 'Ana' },
     }
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
     vi.stubGlobal('fetch', fetchMock)
@@ -174,7 +174,7 @@ describe('venues service', () => {
           archived: false,
           createdAt: '2026-10-20T00:00:00.000Z',
           updatedAt: '2026-10-20T00:00:00.000Z',
-          owner: { id: 'usr-1', email: 'a@a.com', nombre: 'A' },
+          owner: { id: 'usr-1', nombre: 'A' },
         },
       }),
     )

@@ -31,9 +31,12 @@ export interface VenueSummary {
   inTeamComunas?: boolean
 }
 
+/**
+ * SCRUM-94: el backend ya no envía `email` del dueño (PII de un tercero). La UI
+ * solo usa `id` (¿soy el dueño?) y `nombre` ("Publicada por ...").
+ */
 export interface VenueOwner {
   id: string
-  email: string
   nombre: string
 }
 
