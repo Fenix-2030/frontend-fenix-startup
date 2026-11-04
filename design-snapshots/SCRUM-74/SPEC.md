@@ -41,9 +41,11 @@ Toda la experiencia usa la paleta del hero Pizarra (`--pz-*`, `src/landing/pizar
 | Punto de básquet (nunca texto) | `--pz-naranja` | #E0782F |
 | Flecha deshabilitada (borde) | `--pz-gris` | #5B6168 |
 
+Etiquetas de campo como "COMUNA" usan el estilo eyebrow pero en texto-2 (#D5D0C6), no en amarillo.
+
 Tipografía: Archivo variable (titulares 900, `font-stretch` 108 %; nombre de la cancha 900 **125 %** en mayúsculas). Instrument Sans para el cuerpo. Eyebrow: 13 px 600, mayúsculas, tracking .08em. CTA: 16 px 700, alto 52 px, radio 12 px. Foco: `outline 3px #F2C230`, offset 3 px.
 
-Contraste (WCAG 2.x, todos AA): tinta/amarillo 9,66 · texto/carbón 11,96 · texto-2/carbón 8,78 · texto-2/carbón-claro 7,14 · texto/carbón-claro 9,73 · amarillo/carbón (errores, eyebrow) 8,05 · tinta/hueso 12,87 · tinta/blanco 16,18 · blanco/azul 6,35. El borde #5B6168 solo aparece en controles deshabilitados (exentos de 1.4.11).
+Contraste (WCAG 2.x, todos AA): tinta/amarillo 9,66 · texto/carbón 11,96 · texto-2/carbón 8,78 · texto-2/carbón-claro 7,14 · texto/carbón-claro 9,73 · amarillo/carbón (errores, eyebrow) 8,05 · tinta/hueso 12,87 · tinta/blanco 16,18 · blanco/azul 6,35. #5B6168 aparece en el borde de controles deshabilitados (exentos de 1.4.11), en las líneas decorativas del esqueleto de carga y como texto secundario solo sobre blanco (6,26:1, AA; p. ej. "Cancha · puesta" en 03).
 
 ## 3. Tarjeta de cancha (`TarjetaCancha`, dirección A)
 
@@ -89,7 +91,7 @@ Deporte de la ilustración: el del filtro activo si la cancha lo tiene; si no, e
 - Línea de resultado (`aria-hidden`, 15 px texto-2): `"{n} cancha(s) de {fútbol|básquet|otros deportes}"` + `" · tus comunas primero"` / `" en todas las comunas"` / `" en {Comuna}"`. Mientras carga: "Buscando canchas…". El **mismo texto** se anuncia en el `role=status aria-live=polite` global.
 - Aviso si el capitán tiene equipo sin comunas y el filtro es `team`: caja carbón-claro con borde tile: "Agrega las comunas de tu equipo para ver primero las cercanas."
 
-Datos: `GET /api/venues?sport=…&forTeamId=<equipo del capitán>` (filtro "team") o `…&comunaId=<id>` (comuna concreta), `limit=12`, `offset` creciente. Con `forTeamId` el backend ya ordena primero las canchas de las comunas del equipo y marca `inTeamComunas`. Una cancha recién registrada en la sesión va primera (§10.4).
+Datos: `GET /api/venues?sport=…&forTeamId=<equipo del capitán>` (filtro "team") o `…&forTeamId=…&comunaId=<id>` (comuna concreta: se mantiene `forTeamId` para que una comuna del equipo conserve el sello "En tus comunas"; el backend acepta ambos juntos), `limit=12`, `offset` creciente. Con `forTeamId` el backend ya ordena primero las canchas de las comunas del equipo y marca `inTeamComunas`. Una cancha recién registrada en la sesión va primera (§10.4).
 
 ### 4.2 Escena 3D (coverflow "Marquesina")
 - Tamaños: `W = wide ? 300 : round(min(270, 0,66·viewportW))`, `H = round(W · 1,38)`. Escena: alto `H + 40`, `perspective: 1200px`, `perspective-origin: 50% 40%`, `overflow:hidden`, `touch-action: pan-y` (el scroll vertical de la página sigue funcionando), sin selección de texto.
@@ -129,7 +131,7 @@ Cambio de filtro (deporte o comuna), total ≤ 450 ms: fase `out` (200 ms) → s
 - **Carga:** 3 esqueletos en fila (los laterales a escala .86, solapados −0,2·W), radio 18, fondo carbón-claro, con barra de nombre, ilustración `Cancha` en #5B6168 y dos barras. Alto reservado = escena + 72 (sin layout shift). Texto sr-only "Cargando canchas…".
 - **Error** (`role=alert`, caja con borde discontinuo tile): ilustración en tile, H2 "No pudimos cargar las canchas", "Revisa tu conexión e intenta de nuevo. Tus filtros se mantienen.", CTA azul "Reintentar". Un 400 de la query restablece los filtros.
 - **Vacío:** H2 "Aún no hay canchas de {deporte}[ en {Comuna}]", "Si conoces una, regístrala en un par de pasos y los equipos la van a encontrar.", CTA azul "Registrar una cancha" + secundario "Ver todas las comunas" (solo si hay una comuna elegida: vuelve a "team").
-- **Una sola cancha:** sin carrusel, tarjeta centrada (activa) + "1 de 1".
+- **Una sola cancha:** sin carrusel, tarjeta centrada (activa) + "1 de 1", también en 2D, y el dock muestra "Ver cancha" (en 3D y en 2D). En 3D, al entrar: `scale(1.06)` + tilt 55°; al aterrizar una cancha nueva parte de `translateY(-40px) scale(.94)` con opacidad 0; transición `transform 500ms cubic-bezier(.34,1.35,.5,1), opacity 300ms`.
 - **Comuna `null`:** "Comuna sin indicar". **Sin fotos o foto rota:** ilustración del deporte.
 
 ## 5. Momento pico: "entrar a la cancha" (SCRUM-76)
@@ -141,7 +143,7 @@ Al elegir la activa (tap, Enter o "Ver cancha"), solo en la versión 3D:
 4. A los **620 ms** se abre el detalle. Scroll al tope y foco al H1 (`tabindex=-1`). El título se revela con `clip-path: inset(0 100% 0 0) → inset(0 0 0 0)` en 380 ms `cubic-bezier(.2,.7,.2,1)`.
 5. **Volver:** se monta el selector en la pose "entrando" sin transición y, tras dos rAF, vuelve a reposo con la transición del pico (camino inverso). Foco a la tarjeta activa.
 
-Duración total ≤ 700 ms.
+Duración: ≤ 700 ms hasta montar el detalle (620 ms); el título termina de revelarse ≈ 380 ms después (≈ 1 s en total).
 
 ## 6. Detalle de la cancha (SCRUM-76)
 
@@ -153,12 +155,13 @@ Duración total ≤ 700 ms.
   - **Cómo llegar ↗** (enlace externo, `target=_blank rel="noopener noreferrer"`, alto 52, borde 2 px amarillo, `aria-label="Cómo llegar a {nombre} (abre Google Maps en otra pestaña)"`): `https://www.google.com/maps/search/?api=1&query=` + `lat,lng` si existen; si no, `encodeURIComponent("{dirección}, {comuna}, {ciudad}")`. Nota bajo el botón: "Abre Google Maps con la ubicación marcada." / "Abre Google Maps buscando la dirección."
   - **Deportes:** pills carbón-claro 15 px 600.
 - **Dock** (ancho máximo 560): CTA azul **"Jugar aquí"**. Si el capitán no tiene equipo del deporte de la cancha: **"Arma tu equipo para jugar aquí"**, que lleva a una pantalla intermedia ("Tu plantel" · H1 "Arma tu equipo de {deporte}" · "Para proponer un partido en {cancha} tienes que ser capitán de un equipo de {deporte}…" · CTA "Armar mi equipo" → `/teams/new`).
-- Nunca se muestran el dueño de la cancha ni su email (SCRUM-94), horarios ni disponibilidad (AC-2).
+- **Acciones del dueño (se conservan; el prototipo no las dibuja):** hoy `VenueDetail` muestra "Publicada por {nombre}" y, si el usuario es el dueño (`owner.id`), "Editar" (`venueEditPath`) y "Archivar" (`archiveVenue` con `ConfirmModal`). En la 1a van en un bloque final de la columna derecha, después de "Deportes": línea "Publicada por {nombre}" (14 px, texto-2) y, para el dueño, dos botones secundarios (alto 48, fondo carbón-claro, borde tile; "Archivar" con confirmación). Nunca compiten con "Jugar aquí", el único CTA primario. Quitarlos sería una regresión y requeriría una DECISIÓN del founder.
+- Nunca se muestra el **email** del dueño (SCRUM-94 lo quitó del backend; `owner` trae solo `{id, nombre}`), ni horarios ni disponibilidad (AC-2).
 
 ## 7. Versión estática / 2D
 
 Se activa con `prefers-reduced-motion: reduce` (reacciona en vivo), alto de viewport < 480 px, `?reduced=1` (convención del hero, SCRUM-98) o **equipo lento**: al montar, si en los primeros 2 s con la pestaña visible hay más de 10 frames y menos de 40 fps.
-- Selector: grilla `repeat(auto-fill, minmax(min(100%, wide ? 240 : 150 px), 1fr))`, gap 14, tarjetas activas (sin dim) con `aspect-ratio 1/1.38`, en páginas de 12 con "Ver más canchas ({n} de {total})". El dock solo tiene "Registrar cancha" (ancho completo). Una tarjeta abre el detalle directo (sin momento pico).
+- Selector (con 2 o más canchas): grilla `repeat(auto-fill, minmax(min(100%, wide ? 240 : 150 px), 1fr))`, gap 14, tarjetas activas (sin dim) con `aspect-ratio 1/1.38`, en páginas de 12 con "Ver más canchas ({n} de {total})". El dock solo tiene "Registrar cancha" (ancho completo); con una sola cancha también muestra "Ver cancha" (§4.4). Una tarjeta abre el detalle directo (sin momento pico).
 - Detalle, registro y teaser: mismo contenido y acciones, sin transiciones (galería sin scroll suave, título sin clip-path).
 - Mismo contenido, mismas acciones y mismos anuncios que la 3D.
 
@@ -199,7 +202,7 @@ Tras el 201: vuelve al selector con el deporte y la comuna de la cancha nueva (s
 
 ## 11. Teaser de la landing, paso 2 (SCRUM-77)
 
-Sección diferida (patrón de SCRUM-72: hueco reservado, `React.lazy`, boundary), **sin requests**. Columna de texto: badge "2" (círculo amarillo de 44 px), eyebrow "Cómo funciona · Paso 2", H2 "Encuentra cancha", el párrafo de la promesa y CTA azul "Crear cuenta" (`placement` propio para medición). Columna del carrusel:
+Sección diferida (patrón de SCRUM-72: hueco reservado, `React.lazy`, boundary), **sin requests**. Columna de texto: badge "2" (círculo amarillo de 44 px), eyebrow "Cómo funciona · Paso 2", H2 "Encuentra cancha", el párrafo "Busca canchas por comuna y deporte, con dirección y fotos. Si tu cancha no está, la registras en un par de pasos." y CTA azul "Crear cuenta" (`placement` propio para medición). Columna del carrusel:
 - 4 canchas **ficticias** con sello "Ejemplo": Cancha Los Aromos (Ñuñoa, fútbol), Multicancha El Roble (La Florida, básquet), Cancha Villa Sur (Maipú, fútbol), Polideportivo Las Acacias (Recoleta, fútbol y básquet). Sin "En tus comunas".
 - Tarjeta `tW = wide ? 240 : round(min(220, 0,56·vw))`, `tH = 1,38·tW`, misma transformación §4.2 (sin wide), circular (`d` en −1..2), transición `transform 520ms cubic-bezier(.22,1.1,.36,1), opacity 300ms`.
 - **Recorrido automático:** cada 2 200 ms, solo con ≥ 40 % del teaser visible (IntersectionObserver) y la pestaña visible. Se pausa con hover y **se detiene solo tras 12 pasos (3 vueltas)**. "Detener recorrido" mientras corre, "Ver recorrido" para repetirlo. Al recibir foco se detiene.
@@ -212,7 +215,7 @@ Sección diferida (patrón de SCRUM-72: hueco reservado, `React.lazy`, boundary)
 
 ## 13. Datos y contrato (v1)
 
-- `GET /api/venues` acepta `sport`, `comunaId`, `city`, `forTeamId`, `limit` (1–50, por defecto 20) y `offset`, y rechaza parámetros desconocidos. El detalle es `GET /api/venues/:id`, sin email del dueño.
+- `GET /api/venues` acepta `sport`, `comunaId`, `city`, `forTeamId`, `limit` (1–50, por defecto 20), `offset` e `includeArchived` (no se usa en esta UI), y rechaza parámetros desconocidos. El detalle es `GET /api/venues/:id`, sin email del dueño.
 - **Hueco del frontend:** `listVenues()` todavía no envía `comunaId` → SCRUM-76 lo agrega.
 - Las comunas son el catálogo de `GET /api/comunas` (ids del backend, no los índices del prototipo).
 - Fotos: hoy son URLs externas (SCRUM-29 traerá S3). El patrón rayado "foto de la cancha" del prototipo es un placeholder: se reemplaza por `<img loading="lazy">` con tamaño fijo y onerror → ilustración.
@@ -226,4 +229,6 @@ Sección diferida (patrón de SCRUM-72: hueco reservado, `React.lazy`, boundary)
 
 - El header del prototipo (logo, nav "Mi equipo · Canchas · Partidos" desde 900 px, avatar del equipo con "C") es ilustrativo: la app usa su shell actual.
 - La 1b vive en el mismo export: ignorar todo lo condicionado a `dir === 'B'` (anillo cilíndrico, contador grande, banda carbón).
+- `a390-estatico.jpg` es una captura de página completa: el dock fijo aparece a media página por cómo se toma la captura; en pantalla va abajo.
+- El export no hace requests al abrirse (React, fuentes y subarchivos van empaquetados); solo trae `<link rel=preconnect>` a Google Fonts, que no se portan.
 - Verificado en Chrome headless: 320×640 sin scroll horizontal; capturas del selector, pico, detalle, proponer, registro con errores, teaser y estático.
