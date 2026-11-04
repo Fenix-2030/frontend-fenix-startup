@@ -20,7 +20,9 @@ export type HeroCtaPlacement = HeroCtaParams['placement']
 /**
  * CONTRATO CON GTM / GA4 (SCRUM-87, decisión del founder 2026-11-04). No cambiar sin avisar:
  * - `hero_scroll`: UN solo evento; la profundidad va en el parámetro `percent` (25 | 50 | 75 | 100),
- *   una vez por umbral y por visita, y solo con consentimiento. NO existen `hero_scroll_25/50/75/100`.
+ *   una vez por umbral y por visita. `track()` lo empuja al `dataLayer` SIEMPRE (con o sin
+ *   consentimiento); el consentimiento lo aplican las etiquetas de GTM vía Consent Mode (la etiqueta
+ *   GA4/Pixel debe seguir requiriéndolo). NO existen `hero_scroll_25/50/75/100`.
  *   En GTM: variable de capa de datos `percent` y un único activador `hero_scroll`.
  * - `cta_crear_cuenta` / `cta_login`: parámetros `location` ('hero' | 'landing') y `placement`
  *   ('inicio' | 'final' | 'barra' | 'cabecera' | 'cierre'); `landing` solo con `cierre`.
