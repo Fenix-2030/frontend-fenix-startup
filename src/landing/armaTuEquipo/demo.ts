@@ -17,15 +17,21 @@ export const SPORT_LABEL: Record<Sport, string> = { futbol: 'Fútbol', basket: '
 
 const STOPWORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'fc', 'cd'])
 
-/** "Halcones del Barrio" → "HB". Sin nombre: "TE" (tu equipo). */
+/** Solo letras y números (NFC): fuera emojis, banderas, signos y acentos sueltos. */
+const glyphs = (word: string) => [...word.normalize('NFC')].filter((ch) => /[\p{L}\p{N}]/u.test(ch))
+
+/** "Halcones del Barrio" → "HB". Sin nombre: "TE" (tu equipo). Siempre 1–2 caracteres. */
 export function initialsOf(name: string): string {
   const words = name
     .trim()
     .split(/\s+/)
-    .filter((w) => w && !STOPWORDS.has(w.toLowerCase()))
+    .filter((w) => !STOPWORDS.has(w.toLowerCase()))
+    .map(glyphs)
+    .filter((g) => g.length > 0)
   if (words.length === 0) return 'TE'
-  const letters = words.length === 1 ? [...words[0]].slice(0, 2) : [[...words[0]][0], [...words[1]][0]]
-  return letters.join('').toLocaleUpperCase('es-CL')
+  const letters = words.length === 1 ? words[0].slice(0, 2) : [words[0][0], words[1][0]]
+  // toUpperCase puede alargar ("ß" → "SS"): se recorta a 2 después.
+  return [...letters.join('').toLocaleUpperCase('es-CL')].slice(0, 2).join('')
 }
 
 export interface DemoState {
@@ -83,4 +89,13 @@ export function progressText(count: number): string {
  */
 export function slotPosition([x, y]: readonly [number, number]) {
   return { left: `${((x * 0.8) / 1000) * 100}%`, top: `${(y / 600) * 100}%` }
+}
+
+/**
+ * Texto del `aria-live`: cambia solo con gestos discretos (sumar, deporte, completar), nunca al
+ * escribir el nombre, para no anunciar cada tecla. El nombre lo lee el resumen al recibir el foco.
+ */
+export function liveText(count: number, sport: Sport): string {
+  if (count >= DEMO_TARGET) return `¡Ya tienen equipo! ${SPORT_LABEL[sport]}, ${count} jugadores.`
+  return `${SPORT_LABEL[sport]}: ${count} ${count === 1 ? 'jugador' : 'jugadores'}. ${progressText(count)}.`
 }

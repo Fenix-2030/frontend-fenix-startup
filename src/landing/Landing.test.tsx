@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { Landing } from './Landing'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DemoBoundary, Landing } from './Landing'
 
 function renderLanding() {
   return render(
@@ -44,12 +44,59 @@ describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84 · SCRUM-72)', () =
 
   it('SCRUM-72: la demo "Arma tu equipo" va entre el hero y el cierre, en carga diferida', async () => {
     renderLanding()
-    const demo = await screen.findByRole('region', { name: 'Pruébalo: arma tu equipo.' })
+    // Chunk diferido: en el runner de CI cargado el import puede pasar de 1 s.
+    const demo = await screen.findByRole('region', { name: 'Pruébalo: arma tu equipo.' }, { timeout: 10_000 })
     const hero = screen.getByRole('region', { name: 'Presentación de Fénix' })
     const cierre = screen.getByRole('region', { name: 'Tu próximo amistoso parte con un equipo.' })
     expect(hero.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(demo.compareDocumentPosition(cierre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByTestId('demo-placeholder')).toBeNull()
+    // El hueco reservado (demoSlot.css) contiene la sección: la carga no desplaza el cierre.
+    expect(screen.getByTestId('demo-slot')).toHaveClass('pz-demo-slot')
+    expect(screen.getByTestId('demo-slot')).toContainElement(demo)
+  })
+
+  it('SCRUM-72: lejos del viewport la demo no se pide, pero su hueco ya está reservado', () => {
+    const observe = vi.fn()
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe = observe
+        disconnect() {}
+        unobserve() {}
+        takeRecords() {
+          return []
+        }
+      },
+    )
+    try {
+      renderLanding()
+      expect(observe).toHaveBeenCalled()
+      expect(screen.getByTestId('demo-slot')).toBeEmptyDOMElement()
+      expect(screen.queryByRole('region', { name: 'Pruébalo: arma tu equipo.' })).toBeNull()
+      // El resto de la landing está completo.
+      expect(screen.getByRole('region', { name: 'Tu próximo amistoso parte con un equipo.' })).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('SCRUM-72: si el chunk de la demo falla, la landing sigue en pie (sin la demo)', () => {
+    function Broken(): never {
+      throw new Error('ChunkLoadError')
+    }
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(
+      <MemoryRouter>
+        <p>hero</p>
+        <DemoBoundary>
+          <Broken />
+        </DemoBoundary>
+        <p>cierre</p>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('hero')).toBeInTheDocument()
+    expect(screen.getByText('cierre')).toBeInTheDocument()
+    spy.mockRestore()
   })
 
   it('"Saltar intro" lleva al cierre (SCRUM-84 AC-2)', () => {

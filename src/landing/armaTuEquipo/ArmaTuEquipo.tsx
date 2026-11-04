@@ -15,6 +15,7 @@ import {
   demoReducer,
   initialsOf,
   isComplete,
+  liveText,
   progressText,
   slotPosition,
 } from './demo'
@@ -107,9 +108,7 @@ export default function ArmaTuEquipo() {
   const nameRef = useRef<HTMLInputElement>(null)
 
   const count = state.players.length
-  const live = complete
-    ? `¡Ya tienen equipo! ${teamName}, ${SPORT_LABEL[state.sport].toLowerCase()}, ${count} jugadores.`
-    : `${teamName}: ${count} ${count === 1 ? 'jugador' : 'jugadores'}. ${progressText(count)}.`
+  const live = liveText(count, state.sport)
 
   return (
     <section

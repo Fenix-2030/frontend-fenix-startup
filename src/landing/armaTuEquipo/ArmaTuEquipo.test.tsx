@@ -72,7 +72,7 @@ describe('SCRUM-72 · demo "1 · Arma tu equipo"', () => {
     expect(container.querySelectorAll('.pz-demo__slot')).toHaveLength(0)
     expect(container.querySelector('.pz-demo__chip[data-captain]')).toHaveTextContent('TÚC')
     expect(screen.queryByRole('button', { name: '+ Sumar jugador' })).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('¡Ya tienen equipo! Los Pumas, fútbol, 5 jugadores.')
+    expect(screen.getByRole('status')).toHaveTextContent('¡Ya tienen equipo! Fútbol, 5 jugadores.')
 
     const summary = screen.getByRole('heading', { level: 3, name: 'Los Pumas' })
     expect(summary).toHaveFocus()
@@ -113,6 +113,21 @@ describe('SCRUM-72 · demo "1 · Arma tu equipo"', () => {
     }
     expect(events('cta_crear_cuenta')).toEqual([{ event: 'cta_crear_cuenta', location: 'landing', placement: 'demo' }])
     expect(events('cta_login')).toEqual([{ event: 'cta_login', location: 'landing', placement: 'demo' }])
+  })
+
+  it('aria-live sin spam: escribir el nombre no cambia el anuncio; sumar y cambiar deporte sí', async () => {
+    const user = userEvent.setup()
+    renderDemo()
+    const status = screen.getByRole('status')
+    const before = status.textContent
+    await user.type(screen.getByLabelText('Nombre de tu equipo'), 'Halcones del Barrio')
+    expect(status.textContent).toBe(before)
+    expect(status).not.toHaveTextContent('Halcones')
+
+    await user.click(screen.getByRole('button', { name: '+ Sumar jugador' }))
+    expect(status).toHaveTextContent('Fútbol: 2 jugadores. Te faltan 3 para jugar 5 vs 5.')
+    await user.click(within(section()).getByRole('button', { name: 'Básquet' }))
+    expect(status).toHaveTextContent('Básquet: 2 jugadores.')
   })
 
   it('AC-2: la demo no hace requests', async () => {

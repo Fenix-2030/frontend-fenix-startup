@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { DEMO_TARGET, EXAMPLE_NAME, INITIAL, NAME_MAX, YOU, demoReducer, initialsOf, isComplete, progressText } from './demo'
+import {
+  DEMO_TARGET,
+  EXAMPLE_NAME,
+  INITIAL,
+  NAME_MAX,
+  YOU,
+  demoReducer,
+  initialsOf,
+  isComplete,
+  liveText,
+  progressText,
+} from './demo'
 
 describe('SCRUM-72 · lógica de la demo "Arma tu equipo"', () => {
   it('initialsOf: dos palabras con sentido, sin artículos; una palabra → dos letras; vacío → TE', () => {
@@ -8,6 +19,20 @@ describe('SCRUM-72 · lógica de la demo "Arma tu equipo"', () => {
     expect(initialsOf('Ñandúes')).toBe('ÑA')
     expect(initialsOf('')).toBe('TE')
     expect(initialsOf('de la')).toBe('TE')
+  })
+
+  it('initialsOf con Unicode: NFD, emojis y banderas fuera, "ß" no alarga el escudo', () => {
+    expect(initialsOf('E\u0301quipo Rojo')).toBe('ÉR')
+    expect(initialsOf('🇨🇱 Pumas')).toBe('PU')
+    expect(initialsOf('⚽ Los Tigres 🔥')).toBe('TI')
+    expect(initialsOf('ßx')).toBe('SS')
+    expect(initialsOf('11 de Septiembre')).toBe('1S')
+    for (const n of ['🇨🇱', '¡!', '— —']) expect(initialsOf(n)).toBe('TE')
+  })
+
+  it('liveText no incluye el nombre y anuncia el hito', () => {
+    expect(liveText(1, 'futbol')).toBe('Fútbol: 1 jugador. Te faltan 4 para jugar 5 vs 5.')
+    expect(liveText(5, 'basket')).toBe('¡Ya tienen equipo! Básquet, 5 jugadores.')
   })
 
   it('empieza contigo como única ficha y suma de a uno hasta el hito, sin pasarse', () => {

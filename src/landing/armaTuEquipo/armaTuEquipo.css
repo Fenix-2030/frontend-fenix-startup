@@ -5,8 +5,7 @@
  * contenido, sin animaciones.
  */
 .pz-demo {
-  /* Alto reservado igual al del placeholder de Landing (CLS < 0,05). */
-  min-height: 640px;
+  /* El alto lo reserva el contenedor `.pz-demo-slot` de Landing (demoSlot.css). */
   padding: clamp(48px, 8vw, 96px) var(--pz-gutter);
   border-top: 1px solid color-mix(in srgb, var(--pz-amarillo) 18%, transparent);
 }

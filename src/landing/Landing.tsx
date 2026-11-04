@@ -1,15 +1,27 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { LandingFinalCta, LandingFooter } from './Closing'
 import { HeroPizarra } from './pizarra/HeroPizarra'
+import './demoSlot.css'
 
 /** SCRUM-72: la demo "Arma tu equipo" va en su propio chunk y se pide cerca del viewport. */
 const ArmaTuEquipo = lazy(() => import('./armaTuEquipo/ArmaTuEquipo'))
 
-/** Alto mínimo reservado para la demo (el mismo `min-height` de `.pz-demo`), así no hay salto. */
-export const DEMO_MIN_HEIGHT = 640
+/**
+ * Si el chunk de la demo no carga (deploy que retiró el hash viejo, red inestable), la landing
+ * sigue en pie: se quita el hueco de la demo y nada más. Sin esto, el rechazo de `lazy()`
+ * desmontaría toda la página, hero incluido.
+ */
+export class DemoBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
 
-function DemoPlaceholder() {
-  return <div className="pz" style={{ minHeight: DEMO_MIN_HEIGHT }} data-testid="demo-placeholder" aria-hidden="true" />
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
 }
 
 /** true cuando el marcador está a menos de ~1 pantalla del viewport (sin IntersectionObserver: ya). */
@@ -45,15 +57,16 @@ export function Landing() {
     <div className="landing">
       <HeroPizarra />
       <main>
-        <div ref={demoRef}>
-          {demoNear ? (
-            <Suspense fallback={<DemoPlaceholder />}>
-              <ArmaTuEquipo />
-            </Suspense>
-          ) : (
-            <DemoPlaceholder />
-          )}
-        </div>
+        <DemoBoundary>
+          {/* El alto se reserva en el contenedor (demoSlot.css): la carga del chunk no mueve nada. */}
+          <div ref={demoRef} className="pz pz-demo-slot" data-testid="demo-slot">
+            {demoNear ? (
+              <Suspense fallback={null}>
+                <ArmaTuEquipo />
+              </Suspense>
+            ) : null}
+          </div>
+        </DemoBoundary>
         <LandingFinalCta />
       </main>
       <LandingFooter />
