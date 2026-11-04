@@ -22,7 +22,8 @@ export function createDepthTracker(send: (event: AnalyticsEvent) => void = track
 
 /** Un solo valor (`placement`) determina `location`: no hay combinaciones inválidas. */
 export function heroCtaParams(placement: HeroCtaPlacement): HeroCtaParams {
-  return placement === 'cierre' ? { location: 'landing', placement } : { location: 'hero', placement }
+  if (placement === 'cierre' || placement === 'demo') return { location: 'landing', placement }
+  return { location: 'hero', placement }
 }
 
 export function trackHeroCta(kind: 'register' | 'login', placement: HeroCtaPlacement) {
