@@ -172,7 +172,7 @@ trail ×5 + ball     position:fixed, pointer-events:none, z 60/61 (cursor-pelota
 ## 9. Movimiento reducido
 - Se activa si `matchMedia('(prefers-reduced-motion: reduce)')` (escucha cambios en vivo), o `?reduced=1`, o prop `reducedMotion`. **No se monta el motor**: sin track, sin sticky, sin cursor, sin listeners.
 - Página estática de 4 secciones (`max-width 1200px`, grid `auto-fit minmax(min(100%,340px),1fr)`, gap 36 px, separadas por borde superior rgba(244,241,234,.1)):
-  1. H1 + párrafo + CTAs | cancha estática 5:3 (borde amarillo, línea media, círculo "vs", 5 fichas, MV con anillo de capitán) + "8/10 jugadores · capitán: MV" + banca NB/DL/IP + 2 cupos.
+  1. H1 + párrafo + CTAs | cancha estática 5:3 (borde amarillo, línea media, círculo "vs", 5 fichas, MV con anillo de capitán) + "8/10 jugadores · capitán: MV" + banca NB/DL/IP + 2 cupos. SCRUM-86: la formación estática es propia (JP 8/50 · CR 19/26 · SA 19/74 · MV 34/32 · TF 34/68, en % de ancho/alto; fichas 13 % y "vs" 17 % del ancho) para que ninguna ficha toque el "vs" ni otra ficha; no copia la del motor.
   2. H2 + párrafo | lista de 4 rivales (Deportivo Ñuñoa destacado con borde azul).
   3. H2 + párrafo | tarjetas Tu equipo — vs — Rival + 3 chips de detalle.
   4. H2 + párrafo + CTAs | 2 tarjetas ("Sáb 14 nov · 20:00" / "Aceptó el partido ✓") con sello CONFIRMADO rotado −8°.

@@ -172,6 +172,17 @@ export function capState(s: number, p: number) {
   return { opacity: i * (1 - out), y: (1 - i) * 28 - out * 28 }
 }
 
+/**
+ * SCRUM-86 (AC-1): escena que recibe el puntero en `p`, o `null` si ninguna se ve.
+ * Solo una a la vez y solo con opacidad ≥ 0,5 (el mismo umbral del `inert` de B4). En un cruce
+ * la escena que sale la conserva mientras se ve: así un toque en su CTA visible no cae en la
+ * escena que entra, que va encima en el grid aunque aún esté casi transparente.
+ */
+export function liveScene(p: number): number | null {
+  for (let s = 0; s < WINDOWS.length; s++) if (capState(s, p).opacity >= 0.5) return s
+  return null
+}
+
 /** Opacidad del párrafo + CTA finales (escena 4). */
 export const lateOpacity = (p: number) => ease.out(seg(p, 0.86, 0.93))
 
@@ -941,6 +952,7 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
 
     // B3: los textos nunca salen del árbol de accesibilidad; los ocultos no reciben clics.
     const capOp: number[] = []
+    const live = liveScene(p)
     caps.forEach((el, i) => {
       const s = Number(el.dataset.s)
       const cs = capState(s, p)
@@ -950,7 +962,8 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
       // SCRUM-67 (QA): 'auto' explícito, no ''. Con '' se borra el estilo en línea y vuelve a mandar
       // `.pz--motion .pz-cap:not(:first-child) { pointer-events: none }`: los CTA de la escena 4 no
       // respondían al clic ni al toque (con teclado sí).
-      const pe = cs.opacity < 0.02 ? 'none' : 'auto'
+      // SCRUM-86 (AC-1): puntero solo en la escena dominante (`liveScene`), nunca en dos a la vez.
+      const pe = s === live ? 'auto' : 'none'
       if (pe !== capPE[i]) {
         el.style.pointerEvents = pe
         capPE[i] = pe
@@ -961,10 +974,11 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
       el.style.opacity = String(lo)
       el.style.transform = tr3(0, (1 - lo) * 16)
     })
-    // B4: un CTA que no se ve (opacidad < .5) no recibe foco.
+    // B4: un CTA que no se ve (opacidad < .5) no recibe foco. SCRUM-86: tampoco si su escena no
+    // tiene el puntero (coherencia foco/puntero en el cruce de escenas).
     ctaRows.forEach((row) => {
       const eff = (capOp[row.cap] ?? 1) * (row.late ? lo : 1)
-      const inert = eff < 0.5
+      const inert = eff < 0.5 || row.cap !== live
       if (inert !== row.inert) {
         row.el.toggleAttribute('inert', inert)
         row.inert = inert

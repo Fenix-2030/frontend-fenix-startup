@@ -2,14 +2,21 @@ import { useEffect, useRef } from 'react'
 import { AWAY_TEAM, BENCH, HOME_TEAM, MATCH_DETAILS, PLAYERS, RIVALS_BY_RELEVANCE, SCENES, commonLabel } from './content'
 import { HeroCta, Logo, SceneTitle } from './parts'
 
-/** Posiciones de la formación en la cancha estática (% del ancho / alto). */
+/**
+ * Posiciones de la formación en la cancha estática (% del ancho / alto; la cancha es 5:3).
+ * SCRUM-86 (AC-3): arquero, dos defensas y dos delanteros abiertos, para que ninguna ficha toque
+ * el "vs" del círculo central (antes "TF" quedaba encima) ni a otra ficha. Lo cubre un test.
+ */
 const STATIC_FORMATION = [
   { id: 'JP', x: 8, y: 50 },
-  { id: 'CR', x: 22, y: 50 },
-  { id: 'MV', x: 33, y: 24, captain: true },
-  { id: 'SA', x: 33, y: 76 },
-  { id: 'TF', x: 43, y: 50 },
+  { id: 'CR', x: 19, y: 26 },
+  { id: 'SA', x: 19, y: 74 },
+  { id: 'MV', x: 34, y: 32, captain: true },
+  { id: 'TF', x: 34, y: 68 },
 ]
+/** Diámetros (% del ancho de la cancha) de las fichas y del "vs" central. */
+const STATIC_CHIP_W = 13
+const STATIC_VS_W = 17
 
 /**
  * Versión estática del hero (SPEC §9): "reducir movimiento" o pantallas de
@@ -55,12 +62,14 @@ export function PizarraStatic({ onProgress }: { onProgress: (p: number) => void 
         <div aria-hidden="true">
           <div className="pz-scourt">
             <div className="pz-scourt__mid" />
-            <div className="pz-scourt__vs">vs</div>
+            <div className="pz-scourt__vs" style={{ width: `${STATIC_VS_W}%` }}>
+              vs
+            </div>
             {STATIC_FORMATION.map((c) => (
               <div
                 key={c.id}
                 className={`pz-scourt__chip${c.captain ? ' pz-scourt__chip--captain' : ''}`}
-                style={{ left: `${c.x}%`, top: `${c.y}%` }}
+                style={{ left: `${c.x}%`, top: `${c.y}%`, width: `${STATIC_CHIP_W}%` }}
               >
                 {c.id}
               </div>

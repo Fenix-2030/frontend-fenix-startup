@@ -290,6 +290,34 @@ describe('Hero "Pizarra" · versión estática', () => {
     ])
   })
 
+  it('SCRUM-86 (AC-3): en la cancha estática ninguna ficha toca el "vs" ni otra ficha, y todas quedan dentro', () => {
+    stubMatchMedia('prefers-reduced-motion')
+    const { container } = renderHero()
+    // Geometría en unidades del ancho de la cancha (aspect-ratio 5/3), desde los estilos en línea.
+    // Sin ancho en línea se usan los del CSS anterior (13 % y 17 %).
+    const RATIO = 3 / 5
+    const circle = (el: HTMLElement, fallbackW: number) => ({
+      id: el.textContent,
+      x: parseFloat(el.style.left || '50'),
+      y: parseFloat(el.style.top || '50') * RATIO,
+      r: parseFloat(el.style.width || String(fallbackW)) / 2,
+    })
+    const vs = circle(container.querySelector('.pz-scourt__vs') as HTMLElement, 17)
+    const chips = Array.from(container.querySelectorAll<HTMLElement>('.pz-scourt__chip')).map((el) => circle(el, 13))
+    expect(chips.map((c) => c.id).sort()).toEqual(['CR', 'JP', 'MV', 'SA', 'TF'])
+    const gap = (a: typeof vs, b: typeof vs) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r
+    // ≥ 2 % del ancho de separación: más que el anillo de 3 px del capitán aun a 320 px.
+    for (const c of chips) {
+      expect(gap(c, vs), `${c.id} vs "vs"`).toBeGreaterThanOrEqual(2)
+      expect(c.x - c.r, `${c.id} izq`).toBeGreaterThanOrEqual(0)
+      expect(c.x + c.r, `${c.id} der`).toBeLessThanOrEqual(50)
+      expect(c.y - c.r, `${c.id} arriba`).toBeGreaterThanOrEqual(0)
+      expect(c.y + c.r, `${c.id} abajo`).toBeLessThanOrEqual(100 * RATIO)
+    }
+    for (let i = 0; i < chips.length; i++)
+      for (let j = i + 1; j < chips.length; j++) expect(gap(chips[i], chips[j]), `${chips[i].id}-${chips[j].id}`).toBeGreaterThanOrEqual(2)
+  })
+
   it('mide clics y profundidad también en la versión estática', async () => {
     stubMatchMedia('prefers-reduced-motion')
     const user = userEvent.setup()
