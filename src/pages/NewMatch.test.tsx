@@ -108,7 +108,7 @@ async function findToast(text: string) {
 
 describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     vi.mocked(getCachedComunas).mockReturnValue(null)
     vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
     vi.mocked(listTeams).mockResolvedValue([teamSummary, secondTeamSummary])
@@ -118,6 +118,10 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     vi.mocked(listVenues).mockResolvedValue(
       venuesPage([makeVenue('v-1', 'Cancha Ñuñoa', true), makeVenue('v-2', 'Cancha Maipú', false)]),
     )
+  })
+
+  it('arranca sin implementación previa de createMatch (sin mocks filtrados entre tests)', () => {
+    expect(vi.mocked(createMatch).getMockImplementation()).toBeUndefined()
   })
 
   it('sin equipos que capitanee: mensaje y enlace a crear equipo', async () => {
