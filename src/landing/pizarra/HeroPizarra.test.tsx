@@ -233,6 +233,12 @@ describe('Hero "Pizarra" · versión animada (SCRUM-67)', () => {
       })
     }
     expect(events('hero_scroll').map((e) => e.percent)).toEqual([25, 50, 75, 100])
+    // SCRUM-87 · contrato: un solo evento `hero_scroll` con `percent`; nada de `hero_scroll_25` y similares.
+    expect(events('hero_scroll')).toEqual(
+      [25, 50, 75, 100].map((percent) => ({ event: 'hero_scroll', percent })),
+    )
+    const names = (window.dataLayer ?? []).map((e) => (e as Record<string, unknown>).event)
+    expect(names.filter((n) => typeof n === 'string' && /^hero_scroll_/.test(n))).toEqual([])
   })
 
   it('el selector de deporte refleja el deporte activo', async () => {
