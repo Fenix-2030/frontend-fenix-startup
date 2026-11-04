@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import type { SportToken } from '../../constants/sports'
 import type { VenueSummary } from '../../services/venues'
@@ -29,6 +29,8 @@ interface SceneProps {
   onChoose: (v: VenueSummary) => void
   onEnd: () => void
   phase: Phase
+  /** Transición de filtro en curso: el listado visible no es el vigente (sin navegación). */
+  busy?: boolean
   sport: SportToken
   viewportW: number
 }
@@ -42,7 +44,7 @@ const WHEEL_GAP_MS = 220
  * swipe con impulso, rueda, teclado (← → Inicio Fin) y tabindex itinerante. Solo se animan
  * `transform` y `opacity`; `will-change` solo en la activa.
  */
-export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, phase, sport, viewportW }: SceneProps) {
+export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, phase, busy = false, sport, viewportW }: SceneProps) {
   const wide = isWide(viewportW)
   const W = cardWidth(viewportW)
   const H = cardHeight(W)
@@ -51,18 +53,15 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
 
   const [drag, setDragState] = useState(0)
   const dragRef = useRef(0)
-  const setDrag = (d: number) => {
-    dragRef.current = d
-    setDragState(d)
-  }
   const [dragging, setDragging] = useState(false)
   const sceneRef = useRef<HTMLDivElement>(null)
   const nodeRefs = useRef<(HTMLButtonElement | null)[]>([])
   const gesture = useRef({ x0: 0, y0: 0, moved: false, lastX: 0, lastT: 0, vel: 0, suppress: false })
-  const wheel = useRef({ acc: 0, last: 0 })
-  const live = useRef({ idx, count, sp })
+  const wheel = useRef({ acc: 0, last: -Infinity })
+  // Valores vigentes para los handlers del gesto (registrados una vez por gesto).
+  const live = useRef({ idx, count, sp, onIdx })
   useEffect(() => {
-    live.current = { idx, count, sp }
+    live.current = { idx, count, sp, onIdx }
   })
 
   const pos = idx + drag
@@ -91,63 +90,63 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
       wheel.current.acc += d
       const now = performance.now()
       if (Math.abs(wheel.current.acc) > WHEEL_STEP && now - wheel.current.last > WHEEL_GAP_MS) {
-        onIdx(live.current.idx + (wheel.current.acc > 0 ? 1 : -1))
+        live.current.onIdx(live.current.idx + (wheel.current.acc > 0 ? 1 : -1))
         wheel.current.acc = 0
         wheel.current.last = now
       }
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [onIdx])
-
-  const onMove = useCallback((e: PointerEvent) => {
-    const g = gesture.current
-    const dx = e.clientX - g.x0
-    if (!g.moved) {
-      if (Math.abs(dx) < DRAG_THRESHOLD) return
-      if (Math.abs(e.clientY - g.y0) > Math.abs(dx)) {
-        cleanup()
-        return
-      }
-      g.moved = true
-    }
-    const now = performance.now()
-    g.vel = (e.clientX - g.lastX) / Math.max(1, now - g.lastT)
-    g.lastX = e.clientX
-    g.lastT = now
-    setDragging(true)
-    setDrag(dragOffset(dx, live.current.idx, live.current.count, live.current.sp))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup es estable (usa refs)
   }, [])
 
-  const onUp = useCallback(() => {
-    cleanup()
-    const g = gesture.current
-    if (!g.moved) return
-    g.suppress = true
-    window.setTimeout(() => {
-      g.suppress = false
-    }, 0)
-    const { idx: i, count: n, sp: s } = live.current
-    const target = releaseTarget(i, dragRef.current, g.vel, s, n)
-    setDrag(0)
-    setDragging(false)
-    onIdx(target)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onIdx])
-
-  function cleanup() {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-    window.removeEventListener('pointercancel', onUp)
-  }
-
-  // Solo al desmontar (con dependencias vacías: un re-render a mitad de gesto no debe soltarlo).
-  const cleanupRef = useRef(cleanup)
-  useEffect(() => {
-    cleanupRef.current = cleanup
+  // Handlers estables (creados una vez): se registran en pointerdown y se quitan en pointerup/cancel.
+  // Leen los valores vigentes desde `live`, así un prefetch a mitad de gesto no los deja viejos.
+  const [handlers] = useState(() => {
+    const h = {
+      move: (e: PointerEvent) => {
+        const g = gesture.current
+        const dx = e.clientX - g.x0
+        if (!g.moved) {
+          if (Math.abs(dx) < DRAG_THRESHOLD) return
+          if (Math.abs(e.clientY - g.y0) > Math.abs(dx)) {
+            h.detach()
+            return
+          }
+          g.moved = true
+        }
+        const now = performance.now()
+        g.vel = (e.clientX - g.lastX) / Math.max(1, now - g.lastT)
+        g.lastX = e.clientX
+        g.lastT = now
+        const d = dragOffset(dx, live.current.idx, live.current.count, live.current.sp)
+        dragRef.current = d
+        setDragging(true)
+        setDragState(d)
+      },
+      up: () => {
+        h.detach()
+        const g = gesture.current
+        if (!g.moved) return
+        g.suppress = true
+        window.setTimeout(() => {
+          g.suppress = false
+        }, 0)
+        const { idx: i, count: n, sp: s2, onIdx: go } = live.current
+        const target = releaseTarget(i, dragRef.current, g.vel, s2, n)
+        dragRef.current = 0
+        setDragState(0)
+        setDragging(false)
+        go(target)
+      },
+      detach: () => {
+        window.removeEventListener('pointermove', h.move)
+        window.removeEventListener('pointerup', h.up)
+        window.removeEventListener('pointercancel', h.up)
+      },
+    }
+    return h
   })
-  useEffect(() => () => cleanupRef.current(), [])
+  useEffect(() => () => handlers.detach(), [handlers])
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button) return
@@ -158,12 +157,14 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
     g.lastX = e.clientX
     g.lastT = performance.now()
     g.vel = 0
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
+    if (busy) return
+    window.addEventListener('pointermove', handlers.move)
+    window.addEventListener('pointerup', handlers.up)
+    window.addEventListener('pointercancel', handlers.up)
   }
 
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (busy) return
     if (e.key === 'ArrowRight') onIdx(idx + 1, true)
     else if (e.key === 'ArrowLeft') onIdx(idx - 1, true)
     else if (e.key === 'Home') onIdx(0, true)
@@ -173,8 +174,8 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
   }
 
   const vis = visibleNeighbors(wide)
-  const atStart = idx <= 0
-  const atEnd = idx >= total - 1
+  const atStart = busy || idx <= 0
+  const atEnd = busy || idx >= total - 1
 
   return (
     <div role="region" aria-roledescription="carrusel" aria-label="Canchas" onKeyDown={onKeyDown} className="pzc-carousel">

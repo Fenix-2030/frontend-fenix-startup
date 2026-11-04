@@ -7,7 +7,7 @@ import { ROUTES, venueDetailPath } from '../constants/routes'
 import { SPORT_TOKENS } from '../constants/sports'
 import { Cancha } from '../features/canchas/Cancha'
 import { CoverflowScene } from '../features/canchas/CoverflowScene'
-import { PREFETCH_AHEAD, cardHeight, cardWidth, isWide } from '../features/canchas/coverflow'
+import { PREFETCH_AHEAD, PREFETCH_DELAY_MS, cardHeight, cardWidth, isWide } from '../features/canchas/coverflow'
 import { TarjetaCancha } from '../features/canchas/TarjetaCancha'
 import { useMotionMode, useViewportWidth } from '../features/canchas/useMotionMode'
 import { useVenueSelector } from '../features/canchas/useVenueSelector'
@@ -57,15 +57,30 @@ export function Venues() {
   })
 
   const { loadMore, loadingMore } = sel
+  // Durante la salida/preparación de un filtro, el listado visible ya no es el vigente.
+  const transitioning = sel.phase === 'out' || sel.phase === 'pre'
+  const prefetchTimer = useRef<number | null>(null)
+  useEffect(
+    () => () => {
+      if (prefetchTimer.current !== null) window.clearTimeout(prefetchTimer.current)
+    },
+    [],
+  )
   const setIdx = useCallback(
     (i: number, focus = false) => {
-      if (venues.length === 0) return
+      if (venues.length === 0 || transitioning) return
       const next = Math.max(0, Math.min(venues.length - 1, i))
       focusNext.current = focus
       setIdxState(next)
-      if (next >= venues.length - PREFETCH_AHEAD && venues.length < total && !loadingMore) void loadMore()
+      // Prefetch de la página siguiente a los 250 ms (SPEC §4.3); un fallo previo se reintenta aquí.
+      if (next >= venues.length - PREFETCH_AHEAD && venues.length < total && !loadingMore && prefetchTimer.current === null) {
+        prefetchTimer.current = window.setTimeout(() => {
+          prefetchTimer.current = null
+          void loadMore()
+        }, PREFETCH_DELAY_MS)
+      }
     },
-    [venues.length, total, loadingMore, loadMore, setIdxState],
+    [venues.length, total, loadingMore, loadMore, setIdxState, transitioning],
   )
 
   /** "Fin": carga lo que falte y va a la última. */
@@ -76,6 +91,7 @@ export function Venues() {
   }
 
   function choose(v: VenueSummary) {
+    if (transitioning) return
     navigate(venueDetailPath(v.id))
   }
 
@@ -223,6 +239,7 @@ export function Venues() {
             onChoose={choose}
             onEnd={() => void goEnd()}
             phase={sel.phase}
+            busy={transitioning}
             sport={sport}
             viewportW={viewportW}
           />
@@ -257,6 +274,11 @@ export function Venues() {
                 </li>
               ))}
             </ul>
+            {sel.moreError ? (
+              <p role="alert" className="pzc-more-error">
+                No pudimos cargar más canchas. Revisa tu conexión y vuelve a intentar.
+              </p>
+            ) : null}
             {venues.length < total ? (
               <div className="pzc-more">
                 <button type="button" className="pzc-secondary" disabled={loadingMore} onClick={() => void loadMore()}>
@@ -274,7 +296,7 @@ export function Venues() {
             <Link to={ROUTES.venuesNew} className="pzc-secondary" data-grow={!(is3d || total === 1) ? '' : undefined}>
               Registrar cancha
             </Link>
-            {(is3d || total === 1) && activeVenue ? (
+            {(is3d || total === 1) && activeVenue && !transitioning ? (
               <button type="button" className="pzc-cta pzc-dock__primary" onClick={() => choose(total === 1 ? venues[0] : activeVenue)}>
                 Ver cancha
               </button>

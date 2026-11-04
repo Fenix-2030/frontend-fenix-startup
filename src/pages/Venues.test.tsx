@@ -144,16 +144,18 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     serve(5)
     renderVenues()
     const first = await screen.findByRole('button', { name: 'Cancha 1, Providencia, Fútbol, en tus comunas' })
-    expect(first).toHaveAttribute('tabindex', '0')
+    await waitFor(() => expect(first).toHaveAttribute('tabindex', '0'))
     expect(first).toHaveAttribute('data-active', '1')
     const second = screen.getByRole('button', { name: 'Cancha 2, Macul, Fútbol' })
     expect(second).toHaveAttribute('tabindex', '-1')
     expect(screen.getByText('1 de 5')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancha anterior' })).toHaveAttribute('aria-disabled', 'true')
-    // Las tarjetas invisibles quedan inert (mobile: 1 vecina por lado).
-    const hidden = document.querySelectorAll('[data-hidden="1"]')
-    expect(hidden.length).toBeGreaterThan(0)
-    hidden.forEach((el) => expect(el).toHaveAttribute('inert'))
+    // Las tarjetas invisibles quedan inert (se aplica en un efecto tras el render).
+    await waitFor(() => {
+      const hidden = document.querySelectorAll('[data-hidden="1"]')
+      expect(hidden.length).toBeGreaterThan(0)
+      hidden.forEach((el) => expect(el).toHaveAttribute('inert'))
+    })
   })
 
   it('AC-1: flechas, teclado (← → Inicio Fin) y foco itinerante', async () => {
@@ -415,15 +417,95 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     await waitFor(() => expect(activeCard()?.style.opacity).toBe('1'))
   })
 
-  it('si falla la página siguiente, se muestra el error con "Reintentar"', async () => {
+  it('2D: si falla "Ver más", se conserva la grilla con un aviso y se puede reintentar', async () => {
     const user = userEvent.setup()
     motion.mode = '2d'
     serve(15)
     renderVenues()
-    await screen.findByRole('list', { name: 'Canchas' })
+    const grid = await screen.findByRole('list', { name: 'Canchas' })
     vi.mocked(listVenues).mockRejectedValueOnce(new ApiError('No hay conexión', undefined, [], 'network'))
     await user.click(screen.getByRole('button', { name: 'Ver más canchas (12 de 15)' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar las canchas')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar más canchas')
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Ver más canchas (12 de 15)' }))
+    await waitFor(() => expect(within(grid).getAllByRole('listitem')).toHaveLength(15))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('3D: si falla el prefetch, el carrusel sigue y se reintenta al seguir navegando', async () => {
+    const user = userEvent.setup()
+    serve(30)
+    renderVenues()
+    await screen.findByText('1 de 30')
+    vi.mocked(listVenues).mockRejectedValueOnce(new ApiError('No hay conexión', undefined, [], 'network'))
+    for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    await waitFor(() => expect(listVenues).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('region', { name: 'Canchas' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('9 de 30')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    await waitFor(() => expect(listVenues).toHaveBeenCalledTimes(3))
+    expect(lastParams()).toMatchObject({ offset: 12 })
+  })
+
+  it('"Fin" con un prefetch en vuelo: espera y carga todo lo que falte hasta la última', async () => {
+    const user = userEvent.setup()
+    const all = serve(30)
+    renderVenues()
+    await screen.findByText('1 de 30')
+    let release: () => void = () => undefined
+    vi.mocked(listVenues).mockImplementationOnce(
+      (params: VenueListParams) =>
+        new Promise((r) => {
+          release = () => r({ venues: all.slice(params.offset ?? 0, (params.offset ?? 0) + 12), total: 30, limit: 12, offset: params.offset ?? 0 })
+        }),
+    )
+    for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    await waitFor(() => expect(listVenues).toHaveBeenCalledTimes(2))
+    activeCard()?.focus()
+    await user.keyboard('{End}')
+    await act(async () => release())
+    expect(await screen.findByText('30 de 30')).toBeInTheDocument()
+    await waitFor(() => expect(activeCard()).toHaveAccessibleName(/^Cancha 30,/))
+  })
+
+  it('3D: durante la salida de un filtro no se navega al listado viejo (dock y flechas inactivos)', async () => {
+    const user = userEvent.setup()
+    serve(5)
+    const { router } = renderVenues()
+    await screen.findByText('1 de 5')
+    vi.mocked(listVenues).mockReturnValueOnce(new Promise(() => undefined))
+    await user.click(screen.getByRole('button', { name: 'Otro' }))
+    expect(screen.queryByRole('button', { name: 'Ver cancha' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancha siguiente' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    expect(screen.getByText('1 de 5')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/venues')
+  })
+
+  it('si fallan equipos y comunas, el selector sigue sin afinidad y con "Todas las comunas"', async () => {
+    vi.mocked(listTeams).mockRejectedValue(new ApiError('No hay conexión', undefined, [], 'network'))
+    vi.mocked(getComunas).mockRejectedValue(new ApiError('No hay conexión', undefined, [], 'network'))
+    serve(3)
+    renderVenues()
+    expect(await screen.findByText('1 de 3')).toBeInTheDocument()
+    expect(lastParams()?.forTeamId).toBeUndefined()
+    const options = within(screen.getByLabelText('Comuna')).getAllByRole('option')
+    expect(options).toHaveLength(1)
+    expect(options[0]).toHaveTextContent('Todas las comunas')
+  })
+
+  it('"Cancha anterior" retrocede; otras teclas no mueven el carrusel', async () => {
+    const user = userEvent.setup()
+    serve(4)
+    renderVenues()
+    await screen.findByText('1 de 4')
+    await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'Cancha anterior' }))
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
+    activeCard()?.focus()
+    await user.keyboard('a')
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
   })
 
   it('estado de carga inicial: esqueleto sin layout shift', () => {

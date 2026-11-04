@@ -66,6 +66,7 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
 
   const [result, setResult] = useState<ListResult | null>(null)
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null)
+  const [moreError, setMoreError] = useState<{ key: string; message: string } | null>(null)
   const [phaseState, setPhaseState] = useState<Phase>('idle')
   const [loadingMore, setLoadingMore] = useState(false)
   const moreRef = useRef<AbortController | null>(null)
@@ -158,18 +159,26 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
   } else status = 'loading'
   const shown = current ?? (status === 'ready' ? result : null)
 
-  /** Pide la página siguiente (o todas las que falten con `all`). Devuelve cuántas quedan cargadas. */
-  const loadMore = useCallback(
-    async (all = false): Promise<number> => {
-      if (accessToken === null || moreRef.current !== null || current === null) return current?.venues.length ?? 0
+  // Último listado aplicado, legible desde callbacks async sin cierres viejos.
+  const listRef = useRef<ListResult | null>(null)
+  useEffect(() => {
+    listRef.current = current
+  }, [current])
+  const inflightRef = useRef<Promise<number> | null>(null)
+
+  /** Una página (o todas las que falten con `all`) del listado `key`. Devuelve cuántas quedan cargadas. */
+  const fetchMore = useCallback(
+    async (key: string, all: boolean): Promise<number> => {
+      const start = listRef.current
+      if (accessToken === null || start === null || start.key !== key) return start?.venues.length ?? 0
       const controller = new AbortController()
       moreRef.current = controller
       setLoadingMore(true)
-      const key = current.key
+      setMoreError(null)
+      let offset = start.venues.length
       try {
-        let offset = current.venues.length
         let acc: VenueSummary[] = []
-        let latestTotal = current.total
+        let latestTotal = start.total
         do {
           const data = await listVenues(
             { sport: effectiveSport, forTeamId: teamId, comunaId, limit: all ? 50 : PAGE_SIZE, offset },
@@ -182,19 +191,51 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
           latestTotal = data.total
           if (data.venues.length === 0) break
         } while (all && offset < latestTotal)
-        setResult((r) => (r && r.key === key ? { ...r, venues: [...r.venues, ...acc], total: latestTotal } : r))
+        const base = listRef.current
+        if (base && base.key === key) {
+          const next = { ...base, venues: [...base.venues, ...acc], total: latestTotal }
+          listRef.current = next
+          setResult((r) => (r && r.key === key ? next : r))
+        }
         return offset
       } catch (err) {
+        // Un fallo de una página siguiente NO tira el listado: se conserva lo cargado y se
+        // reintenta al seguir navegando (3D) o con "Ver más" (2D).
         if (!controller.signal.aborted && !logoutOn401(err)) {
-          setFailure({ key, message: errorMessage(err, 'No pudimos cargar las canchas.') })
+          setMoreError({ key, message: errorMessage(err, 'No pudimos cargar más canchas.') })
         }
-        return current.venues.length
+        return start.venues.length
       } finally {
         if (moreRef.current === controller) moreRef.current = null
         setLoadingMore(false)
       }
     },
-    [accessToken, current, effectiveSport, teamId, comunaId, logoutOn401],
+    [accessToken, effectiveSport, teamId, comunaId, logoutOn401],
+  )
+
+  /**
+   * Pide la página siguiente (o todas con `all`). Si ya hay una en vuelo, la espera; con `all`
+   * sigue pidiendo después hasta completar ("Fin", SPEC §4.3).
+   */
+  const loadMore = useCallback(
+    async (all = false): Promise<number> => {
+      const key = listRef.current?.key
+      if (key === undefined) return 0
+      if (inflightRef.current) {
+        const loaded = await inflightRef.current
+        if (!all) return loaded
+        const now = listRef.current
+        if (!now || now.key !== key || now.venues.length >= now.total) return now?.venues.length ?? loaded
+      }
+      const p = fetchMore(key, all)
+      inflightRef.current = p
+      try {
+        return await p
+      } finally {
+        if (inflightRef.current === p) inflightRef.current = null
+      }
+    },
+    [fetchMore],
   )
 
   useEffect(() => () => moreRef.current?.abort(), [])
@@ -210,6 +251,8 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
     setComuna: (c: ComunaFilter) => setComuna(c),
     status,
     error: failed ? failure.message : null,
+    /** Error de una página siguiente (el listado cargado se conserva). */
+    moreError: moreError !== null && moreError.key === queryKey ? moreError.message : null,
     venues: shown?.venues ?? [],
     total: shown?.total ?? 0,
     phase,

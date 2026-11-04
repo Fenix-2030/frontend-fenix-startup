@@ -81,3 +81,36 @@ describe('SCRUM-76 · useMotionMode (SPEC SCRUM-74 §7)', () => {
     expect(result.current).toBe(390)
   })
 })
+
+describe('SCRUM-76 · medición de fps con la pestaña oculta', () => {
+  it('si la pestaña se oculta a mitad de la medición, se descarta y se vuelve a medir (sin falso "lento")', () => {
+    const queue: FrameRequestCallback[] = []
+    let now = 0
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queue.push(cb))
+    vi.stubGlobal('cancelAnimationFrame', () => queue.splice(0, queue.length))
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    let visibility: DocumentVisibilityState = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    const step = (ms: number, n: number) => {
+      for (let i = 0; i < n && queue.length; i++) {
+        now += ms
+        const cb = queue.shift() as FrameRequestCallback
+        act(() => cb(now))
+      }
+    }
+    const { result } = renderHook(() => useMotionMode(), { wrapper: wrapper() })
+    step(16, 20)
+    // Oculta 30 s y vuelve: la medición vieja se descarta.
+    act(() => {
+      visibility = 'hidden'
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    now += 30_000
+    act(() => {
+      visibility = 'visible'
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    step(16, 200)
+    expect(result.current).toBe('3d')
+  })
+})

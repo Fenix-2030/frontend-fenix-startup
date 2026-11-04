@@ -12,6 +12,8 @@ export const PERSPECTIVE = 1200
 export const PAGE_SIZE = 12
 /** Se pide la página siguiente cuando el activo está a esta distancia del final cargado. */
 export const PREFETCH_AHEAD = 4
+/** Espera antes de pedir la página siguiente (SPEC §4.3). */
+export const PREFETCH_DELAY_MS = 250
 
 export const isWide = (viewportW: number) => viewportW >= WIDE_MIN
 

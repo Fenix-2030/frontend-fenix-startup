@@ -10,8 +10,8 @@ const PROBE_MS = 2000
 
 /**
  * SCRUM-76 · '3d' o '2d' según "reducir movimiento" (en vivo), alto < 480 px, `?reduced=1`
- * (convención del hero, SCRUM-98) o equipo lento: si en los primeros 2 s con la pestaña
- * visible hay más de 10 frames y menos de 40 fps, queda en 2D para toda la visita.
+ * (convención del hero, SCRUM-98) o equipo lento: si en 2 s seguidos con la pestaña visible
+ * hay más de 10 frames y menos de 40 fps, queda en 2D para toda la visita.
  */
 export function useMotionMode(): '3d' | '2d' {
   const reduce = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -24,18 +24,36 @@ export function useMotionMode(): '3d' | '2d' {
     if (typeof requestAnimationFrame !== 'function' || typeof performance === 'undefined') return undefined
     let frames = 0
     let raf = 0
-    const t0 = performance.now()
+    let t0 = 0
+    let done = false
     const tick = (t: number) => {
       frames++
       if (t - t0 < PROBE_MS) {
         raf = requestAnimationFrame(tick)
         return
       }
+      done = true
       const fps = frames / ((t - t0) / 1000)
-      if (document.visibilityState === 'visible' && frames > 10 && fps < MIN_FPS) setSlow(true)
+      if (frames > 10 && fps < MIN_FPS) setSlow(true)
     }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    const start = () => {
+      cancelAnimationFrame(raf)
+      frames = 0
+      t0 = performance.now()
+      raf = requestAnimationFrame(tick)
+    }
+    // Solo se mide con la pestaña visible: si se oculta a mitad, se descarta y se vuelve a medir.
+    const onVisibility = () => {
+      if (done) return
+      if (document.visibilityState === 'hidden') cancelAnimationFrame(raf)
+      else start()
+    }
+    if (document.visibilityState !== 'hidden') start()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [])
 
   return reduce || short || forced || slow ? '2d' : '3d'

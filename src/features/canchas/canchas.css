@@ -520,6 +520,13 @@
   height: 100%;
 }
 
+.pzc-more-error {
+  margin: 16px auto 0;
+  max-width: 44ch;
+  text-align: center;
+  color: var(--pz-texto);
+}
+
 .pzc-more {
   display: flex;
   justify-content: center;
