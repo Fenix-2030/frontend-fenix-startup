@@ -159,6 +159,12 @@ export const STOPS = [0, 0.495, 0.79, 1] as const
 export const SKIP_OFF_AT = 0.9
 /** A3: bajo este ancho el texto va arriba y el mapa se simplifica. */
 export const COMPACT_MAX = 760
+/**
+ * SCRUM-98 (AC-2): alto mínimo de la ilustración en compacto (cancha de 60 px + banca con fichas
+ * de 32 px). Si sobre el nav y la barra fija queda menos, la ilustración no se muestra: antes se
+ * forzaba a 160 px y la banca quedaba encima del nav (320×568, o con el banner de cookies abierto).
+ */
+export const ART_MIN_H = 60 + 32 * 1.75
 /** A1: amplitud máxima del imán de los CTA. */
 export const MAGNET_MAX = 6
 
@@ -436,17 +442,32 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     const compact = W < COMPACT_MAX
     if (compact) stage.dataset.compact = ''
     else delete stage.dataset.compact
-    const t = text.getBoundingClientRect()
     const navH = $.nav ? $.nav.offsetHeight : 64
     const dockH = compact && $.dock ? $.dock.offsetHeight : 0
+    // SCRUM-98 (AC-1): con el banner de cookies abierto el stage se acorta y, en teléfonos bajos
+    // (320×568), el texto ya no cabe sobre el nav. Se recorta por niveles —1: sin eyebrow, 2: sin
+    // párrafo— solo visualmente (siguen en el árbol de accesibilidad, B3). Se decide desde cero en
+    // cada layout; el texto no es observado, así que no hay bucle con el ResizeObserver del stage.
+    delete stage.dataset.squeeze
+    let t = text.getBoundingClientRect()
+    for (let level = 1; compact && level <= 2 && t.bottom - sr.top > H - navH - dockH; level++) {
+      stage.dataset.squeeze = String(level)
+      t = text.getBoundingClientRect()
+    }
     let a: Box
+    let noArt = false
     if (!compact) {
       const x = t.right - sr.left + 12
       a = { x, y: 76, w: Math.max(200, W - x - Math.min(56, W * 0.04)), h: Math.max(160, H - 64 - navH - 20) }
     } else {
       const y = t.bottom - sr.top + 12
-      a = { x: 14, y, w: W - 28, h: Math.max(160, H - y - navH - dockH - 8) }
+      const room = H - y - navH - dockH - 8
+      // SCRUM-98 (AC-2): el área nunca invade el nav ni la barra fija; si no cabe, se oculta.
+      a = { x: 14, y, w: W - 28, h: room >= ART_MIN_H ? room : ART_MIN_H }
+      noArt = room < ART_MIN_H
     }
+    if (noArt) stage.dataset.noart = ''
+    else delete stage.dataset.noart
     Object.assign(area.style, { left: a.x + 'px', top: a.y + 'px', width: a.w + 'px', height: a.h + 'px' })
     // A3: con poco alto la ilustración se simplifica (tarjetas sin avatares, sin fila de detalles).
     const tight = compact && a.h < 300
