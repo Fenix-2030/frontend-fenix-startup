@@ -20,14 +20,14 @@ beforeEach(() => {
   window.dataLayer = []
 })
 
-describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84)', () => {
+describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84 · SCRUM-72)', () => {
   it('abre con el hero "Pizarra" (SCRUM-67) y su titular', () => {
     renderLanding()
     expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName('Arma tu equipo. Consigue partido.')
     expect(screen.getByRole('region', { name: 'Presentación de Fénix' })).toBeInTheDocument()
   })
 
-  it('una sola narrativa: hero → cierre → pie, sin "Cómo funciona" ni la tarjeta de ejemplo (SCRUM-84 AC-1)', () => {
+  it('una sola narrativa: hero → (demo) → cierre → pie, sin "Cómo funciona" ni la tarjeta de ejemplo (SCRUM-84 AC-1)', () => {
     const { container } = renderLanding()
     const hero = screen.getByRole('region', { name: 'Presentación de Fénix' })
     const cierre = screen.getByRole('region', { name: 'Tu próximo amistoso parte con un equipo.' })
@@ -40,6 +40,16 @@ describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84)', () => {
     expect(screen.queryByText('Cada partido en una tarjeta clara')).toBeNull()
     expect(screen.queryByRole('article', { name: 'Partido de ejemplo' })).toBeNull()
     expect(container.querySelector('#como-funciona')).toBeNull()
+  })
+
+  it('SCRUM-72: la demo "Arma tu equipo" va entre el hero y el cierre, en carga diferida', async () => {
+    renderLanding()
+    const demo = await screen.findByRole('region', { name: 'Pruébalo: arma tu equipo.' })
+    const hero = screen.getByRole('region', { name: 'Presentación de Fénix' })
+    const cierre = screen.getByRole('region', { name: 'Tu próximo amistoso parte con un equipo.' })
+    expect(hero.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(demo.compareDocumentPosition(cierre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId('demo-placeholder')).toBeNull()
   })
 
   it('"Saltar intro" lleva al cierre (SCRUM-84 AC-2)', () => {
