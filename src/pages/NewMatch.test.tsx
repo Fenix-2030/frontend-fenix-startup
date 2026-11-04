@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
@@ -106,8 +106,17 @@ async function findToast(text: string) {
   return toast as HTMLElement
 }
 
+// SCRUM-115: reloj congelado (START cae en 2031, fuera del tope de 1 año respecto a la fecha real).
+const NOW = new Date(2031, 2, 1, 12, 0)
+
 describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
     vi.clearAllMocks()
     vi.mocked(getCachedComunas).mockReturnValue(null)
     vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
@@ -362,6 +371,43 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     // Review: el mensaje técnico del BE no llega a la UI; se usa el propio en español.
     expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
     expect(screen.queryByText(/ISO 8601/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+  })
+
+  it('SCRUM-115 AC-1: #match-start tiene max = hoy + 365 d junto a su min', async () => {
+    const { user } = renderNew()
+    await toVenueStep(user)
+    const input = await screen.findByLabelText('Inicio')
+    expect(input).toHaveAttribute('min', '2031-03-01T12:00')
+    expect(input).toHaveAttribute('max', '2032-02-29T12:00')
+  })
+
+  it('SCRUM-115 AC-2: inicio a hoy + 366 d → mensaje de horizonte, foco en Inicio y sin createMatch', async () => {
+    const { user } = renderNew()
+    await toVenueStep(user)
+    await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: '2032-03-01T12:00' } })
+    expect(screen.getByText('El partido debe ser dentro del próximo año')).toBeInTheDocument()
+    expect(screen.queryByText('El inicio debe ser en el futuro')).not.toBeInTheDocument()
+    await next(user)
+    expect(screen.getByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+    expect(screen.getByLabelText('Inicio')).toHaveAttribute('aria-invalid', 'true')
+    expect(createMatch).not.toHaveBeenCalled()
+  })
+
+  it('SCRUM-115 AC-4: 400 de horizonte del BE (reloj del cliente desfasado) muestra el mensaje de horizonte', async () => {
+    vi.mocked(createMatch).mockRejectedValue(
+      new ApiError('Datos de partido inválidos', 400, [
+        { field: 'startAt', message: 'startAt no puede superar 1 año desde hoy' },
+      ]),
+    )
+    const { user } = renderNew()
+    await toConfirmStep(user)
+    await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+    expect(await screen.findByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
+    expect(screen.getByText('El partido debe ser dentro del próximo año')).toBeInTheDocument()
+    expect(screen.queryByText('El inicio debe ser en el futuro')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
   })
 
