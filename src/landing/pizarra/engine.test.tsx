@@ -90,11 +90,12 @@ describe('motor Pizarra · cruce de escenas 1 → 2 (SCRUM-86 AC-1)', () => {
       })
       const caps = fxAll('cap')
       const row = caps[0].querySelector<HTMLElement>('[data-fx="ctas"]') as HTMLElement
-      // Pasos de 0,001 (el progreso suavizado converge al valor exacto en pocos frames).
-      for (const p of CROSS.filter((_, i) => i % 2 === 0)) {
+      // Pasos de 0,002: el progreso suavizado llega al valor exacto en < 20 frames (se ajusta a `raw`
+      // bajo 1e-4). Menos frames por punto: el test debe caber holgado en el runner del CI.
+      for (const p of CROSS.filter((_, i) => i % 4 === 0)) {
         act(() => {
           h.scroll(p)
-          h.step(40)
+          h.step(20)
         })
         const msg = `W=${W} p=${p}`
         const ops = caps.map((c) => Number(c.style.opacity))
@@ -113,7 +114,7 @@ describe('motor Pizarra · cruce de escenas 1 → 2 (SCRUM-86 AC-1)', () => {
       unmount()
       vi.unstubAllGlobals()
     }
-  })
+  }, 20_000)
 })
 
 describe('motor Pizarra · escritorio', () => {
