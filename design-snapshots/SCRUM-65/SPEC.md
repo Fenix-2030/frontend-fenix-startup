@@ -170,7 +170,7 @@ trail ×5 + ball     position:fixed, pointer-events:none, z 60/61 (cursor-pelota
 - **Copy corregido propuesto** (aplicar en SCRUM-67): ver B1, M4, M5, B-baja en la auditoría.
 
 ## 9. Movimiento reducido
-- Se activa si `matchMedia('(prefers-reduced-motion: reduce)')` (escucha cambios en vivo), o `?reduced=1`, o prop `reducedMotion`. **No se monta el motor**: sin track, sin sticky, sin cursor, sin listeners.
+- Se activa si `matchMedia('(prefers-reduced-motion: reduce)')` (escucha cambios en vivo), o `?reduced=1` (implementado en SCRUM-98: solo el valor `1`, leído de la URL de la página), o con poca altura (`max-height: 479px`, A3). La prop `reducedMotion` del prototipo no se portó: `HeroPizarra` no recibe props. **No se monta el motor**: sin track, sin sticky, sin cursor, sin listeners.
 - Página estática de 4 secciones (`max-width 1200px`, grid `auto-fit minmax(min(100%,340px),1fr)`, gap 36 px, separadas por borde superior rgba(244,241,234,.1)):
   1. H1 + párrafo + CTAs | cancha estática 5:3 (borde amarillo, línea media, círculo "vs", 5 fichas, MV con anillo de capitán) + "8/10 jugadores · capitán: MV" + banca NB/DL/IP + 2 cupos. SCRUM-86: la formación estática es propia (JP 8/50 · CR 19/26 · SA 19/74 · MV 34/32 · TF 34/68, en % de ancho/alto; fichas 13 % y "vs" 17 % del ancho) para que ninguna ficha toque el "vs" ni otra ficha; no copia la del motor.
   2. H2 + párrafo | lista de 4 rivales (Deportivo Ñuñoa destacado con borde azul).

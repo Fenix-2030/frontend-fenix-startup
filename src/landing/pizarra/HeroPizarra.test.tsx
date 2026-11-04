@@ -336,6 +336,35 @@ describe('Hero "Pizarra" · versión estática', () => {
     expect(container.querySelector('.pz--static')).not.toBeNull()
   })
 
+  it('SCRUM-98 (AC-3): con ?reduced=1 usa la versión estática aunque el sistema no pida reducir movimiento', () => {
+    installHarness({ W: 1280, H: 800, p: 0 })
+    stubMatchMedia()
+    const raf = vi.spyOn(window, 'requestAnimationFrame')
+    const { container } = render(
+      <MemoryRouter initialEntries={['/?reduced=1']}>
+        <HeroPizarra />
+      </MemoryRouter>,
+    )
+    expect(container.querySelector('[data-fx="track"]')).toBeNull()
+    expect(container.querySelector('.pz--static')).not.toBeNull()
+    expect(raf).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(SCENE_HEADINGS)
+  })
+
+  it('SCRUM-98 (AC-3): otro valor de "reduced" no fuerza nada (se monta el recorrido)', () => {
+    installHarness({ W: 1280, H: 800, p: 0 })
+    stubMatchMedia()
+    for (const q of ['?reduced=0', '?reduced=true', '?reduced']) {
+      const { container, unmount } = render(
+        <MemoryRouter initialEntries={[`/${q}`]}>
+          <HeroPizarra />
+        </MemoryRouter>,
+      )
+      expect(container.querySelector('[data-fx="track"]'), q).not.toBeNull()
+      unmount()
+    }
+  })
+
   it('reacciona en vivo al cambio de preferencia', () => {
     installHarness({ W: 1280, H: 800, p: 0 })
     const mm = stubMatchMedia()

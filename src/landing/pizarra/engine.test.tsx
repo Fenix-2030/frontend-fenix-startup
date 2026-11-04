@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installHarness, stubMatchMedia } from '../../test/pizarra-harness'
 import type { Geometry } from '../../test/pizarra-harness'
 import { PizarraMotion } from './PizarraMotion'
-import { capState, FORMS, lateOpacity, linesFor, liveScene, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
+import { ART_MIN_H, capState, FORMS, lateOpacity, linesFor, liveScene, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -307,6 +307,56 @@ describe('motor Pizarra · mobile (A3/A4)', () => {
     const { fx } = renderMotion({ W: 320, H: 560, p: 0 })
     expect(fx('stage')).toHaveAttribute('data-tight')
   })
+
+  // SCRUM-98 (AC-2): el área se forzaba a 160 px aunque no cupiera y la banca pisaba el nav.
+  // En el harness el texto termina en y=356, el área arranca en 368 y nav/barra miden 0 (jsdom).
+  it('SCRUM-98 (AC-2): el área nunca pasa del espacio sobre el nav; si no cabe la ilustración, se oculta', () => {
+    for (const H of [480, 520, 560, 640, 844]) {
+      const { fx, unmount } = renderMotion({ W: 320, H, p: 0 })
+      const area = fx('area')
+      const room = H - 368 - 8
+      if (room >= ART_MIN_H) {
+        expect(fx('stage'), `H=${H}`).not.toHaveAttribute('data-noart')
+        expect(parseFloat(area.style.top) + parseFloat(area.style.height), `H=${H}`).toBeLessThanOrEqual(H - 8)
+      } else {
+        expect(fx('stage'), `H=${H}`).toHaveAttribute('data-noart')
+      }
+      unmount()
+    }
+  })
+
+  it('SCRUM-98 (AC-1): si el texto no cabe sobre el nav, lo recorta por niveles y lo restablece al haber alto', () => {
+    // Texto fijo hasta y=356 (harness): con 340 px de stage no cabe ni recortado → nivel 2.
+    const geo = { W: 320, H: 340, p: 0 }
+    const { fx, h } = renderMotion(geo)
+    expect(fx('stage').dataset.squeeze).toBe('2')
+    // El texto sigue en el DOM (solo se oculta a la vista por CSS: B3).
+    expect(fx('text').querySelectorAll('.pz-eyebrow, .pz-body')).toHaveLength(8)
+    // El banner se cierra → el stage recupera el alto → sin recorte en el siguiente layout.
+    geo.H = 844
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+      h.step(2)
+    })
+    expect(fx('stage')).not.toHaveAttribute('data-squeeze')
+  })
+
+  it('SCRUM-98 (AC-1): con alto suficiente, o fuera de compacto, no recorta el texto', () => {
+    for (const geo of [
+      { W: 320, H: 640, p: 0 },
+      { W: 1280, H: 300, p: 0 },
+    ]) {
+      const { fx, unmount } = renderMotion(geo)
+      expect(fx('stage'), `${geo.W}x${geo.H}`).not.toHaveAttribute('data-squeeze')
+      unmount()
+    }
+  })
+
+  it('SCRUM-98 (AC-2): fuera de compacto nunca oculta la ilustración', () => {
+    const { fx } = renderMotion({ W: 1280, H: 520, p: 0 })
+    expect(fx('stage')).not.toHaveAttribute('data-noart')
+  })
+
 })
 
 describe('motor Pizarra · robustez', () => {

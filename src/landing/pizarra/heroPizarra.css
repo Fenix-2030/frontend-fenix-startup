@@ -49,8 +49,13 @@
 .pz-stage {
   position: sticky;
   top: 0;
-  height: 100vh;
-  height: 100svh;
+  /*
+   * SCRUM-98 (AC-1): con el banner de cookies abierto (fijo abajo, publica su alto en
+   * --fx-consent-h) el stage se acorta en ese alto, así la barra fija y el nav quedan sobre el
+   * banner. El motor relee el alto del stage (ResizeObserver) y reacomoda la ilustración.
+   */
+  height: calc(100vh - var(--fx-consent-h, 0px));
+  height: calc(100svh - var(--fx-consent-h, 0px));
   overflow: hidden;
 }
 
@@ -302,6 +307,32 @@
   width: 0;
   height: 0;
   pointer-events: none;
+}
+
+/* SCRUM-98 (AC-2): sin alto para la ilustración sobre el nav (lo decide el motor), no se muestra. */
+.pz-stage[data-noart] .pz-area {
+  opacity: 0;
+}
+
+/*
+ * SCRUM-98 (AC-1): si el texto no cabe sobre el nav (lo decide el motor, por niveles), se oculta
+ * solo a la vista —primero el eyebrow, después el párrafo—; los lectores de pantalla lo siguen leyendo (B3).
+ */
+.pz-stage[data-compact][data-squeeze] .pz-text {
+  padding-top: 4px;
+}
+
+.pz-stage[data-squeeze] .pz-eyebrow,
+.pz-stage[data-squeeze='2'] .pz-body {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .pz-map {
