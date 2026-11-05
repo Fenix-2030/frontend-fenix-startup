@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,8 +7,35 @@ import type { AuthContextValue } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
+import { listTeams } from '../services/teams'
+import type { TeamSummary } from '../services/teams'
 import { archiveVenue, getVenue, listVenues } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
+import { resetSelectorMemory } from '../features/canchas/selectorMemory'
+
+vi.mock('../services/teams', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/teams')>()),
+  listTeams: vi.fn(),
+}))
+
+const motion = vi.hoisted(() => ({ mode: '3d' as '3d' | '2d' }))
+vi.mock('../features/canchas/useMotionMode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/canchas/useMotionMode')>()),
+  useMotionMode: () => motion.mode,
+}))
+
+function captain(sport: TeamSummary['sport'], id = 'team-1'): TeamSummary {
+  return {
+    id,
+    name: 'Los Halcones',
+    sport,
+    logoUrl: null,
+    memberCount: 6,
+    myRole: 'capitan',
+    createdAt: '2026-10-20T00:00:00.000Z',
+    comunas: [],
+  }
+}
 
 vi.mock('../services/venues', () => ({
   createVenue: vi.fn(),
@@ -33,11 +60,14 @@ const venueDetail: VenueDetail = {
   owner: { id: 'usr-1', nombre: 'Ana' },
 }
 
-function renderDetail(userId: string): {
+function renderDetail(
+  userId: string,
+  entry: string | { pathname: string; state?: unknown } = '/venues/v-1',
+): {
   logout: ReturnType<typeof vi.fn>
   router: ReturnType<typeof createMemoryRouter>
 } {
-  const router = createMemoryRouter(routes, { initialEntries: ['/venues/v-1'] })
+  const router = createMemoryRouter(routes, { initialEntries: [entry] })
   const logout = vi.fn()
   const value: AuthContextValue = {
     user: {
@@ -64,10 +94,15 @@ function renderDetail(userId: string): {
   return { logout, router }
 }
 
+beforeEach(() => {
+  vi.clearAllMocks()
+  resetSelectorMemory()
+  motion.mode = '3d'
+  vi.mocked(listTeams).mockResolvedValue([captain('futbol')])
+  vi.mocked(listVenues).mockResolvedValue({ venues: [], total: 0, limit: 12, offset: 0 })
+})
+
 describe('VenueDetail (AC-F5, AC-F7)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
 
   it('el owner ve Editar y Archivar (AC-F5)', async () => {
     vi.mocked(getVenue).mockResolvedValue(venueDetail)
@@ -95,17 +130,24 @@ describe('VenueDetail (AC-F5, AC-F7)', () => {
     expect(screen.getByRole('link', { name: 'Volver a canchas' })).toBeInTheDocument()
   })
 
-  it('muestra datos, galería, coordenadas y owner', async () => {
+  it('muestra datos, galería, "Cómo llegar" por coordenadas y owner (SCRUM-118, SPEC §6)', async () => {
     vi.mocked(getVenue).mockResolvedValue(venueDetail)
     renderDetail('usr-1')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })).toBeInTheDocument()
     expect(screen.getByText('Córdoba')).toBeInTheDocument()
     expect(screen.getByText('Av. Siempre Viva 742')).toBeInTheDocument()
-    expect(screen.getByText('-31.4, -64.18')).toBeInTheDocument()
+    const maps = screen.getByRole('link', { name: 'Cómo llegar a Cancha Los Robles (abre Google Maps en otra pestaña)' })
+    expect(maps).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=-31.4,-64.18')
+    expect(maps).toHaveAttribute('target', '_blank')
+    expect(maps).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getByText('Abre Google Maps con la ubicación marcada.')).toBeInTheDocument()
     expect(screen.getByText('Publicada por Ana')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Foto de Cancha Los Robles' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ver foto 2' })).toBeInTheDocument()
+    const gallery = screen.getByRole('region', { name: 'Fotos de Cancha Los Robles' })
+    expect(within(gallery).getByRole('img', { name: 'Foto 1 de 2' })).toBeInTheDocument()
+    expect(within(gallery).getByText('Foto 1 de 2', { selector: 'p' })).toBeInTheDocument()
+    // Nunca el email del dueño (SCRUM-94).
+    expect(screen.queryByText(/@/)).toBeNull()
   })
 
   it('muestra el badge Archivada y no ofrece Archivar cuando ya está archivada', async () => {
@@ -266,10 +308,106 @@ describe('VenueDetail identidad por JWT (sesión restaurada por refresh)', () =>
     expect(await screen.findByRole('link', { name: 'Editar' })).toBeInTheDocument()
   })
 
-  it('SCRUM-47: muestra la comuna cuando existe', async () => {
+  it('SCRUM-47: muestra la comuna en la marquesina y junto a la ciudad', async () => {
     vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, comuna: { id: 'nunoa', nombre: 'Ñuñoa' } })
     renderDetail('usr-1')
     expect(await screen.findByText('Ñuñoa')).toBeInTheDocument()
-    expect(screen.getByText('Comuna')).toBeInTheDocument()
+    expect(screen.getByText('Ñuñoa · Córdoba')).toBeInTheDocument()
   })
 })
+
+describe('SCRUM-118 · detalle "Marquesina" y "Jugar aquí"', () => {
+  it('foco al título; "Jugar aquí" lleva a proponer con equipo y cancha preseleccionados (AC-3)', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2')
+    const title = await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })
+    expect(title).toHaveFocus()
+    expect(await screen.findByRole('link', { name: 'Jugar aquí' })).toHaveAttribute(
+      'href',
+      '/partidos/nuevo?teamId=team-1&venueId=v-1',
+    )
+  })
+
+  it('sin equipo capitaneado del deporte: "Arma tu equipo para jugar aquí" → pantalla intermedia → /teams/new', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams).mockResolvedValue([])
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, sports: ['basquetbol'] })
+    renderDetail('usr-2')
+    await user.click(await screen.findByRole('button', { name: 'Arma tu equipo para jugar aquí' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Arma tu equipo de básquet' })).toHaveFocus()
+    expect(screen.getByText(/tienes que ser capitán de un equipo de básquet/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Armar mi equipo' })).toHaveAttribute('href', '/teams/new')
+    await user.click(screen.getByRole('button', { name: 'Volver a la cancha' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Cancha Los Robles' })).toBeInTheDocument()
+  })
+
+  it('si los equipos no se pueden leer, "Jugar aquí" lleva solo la cancha', async () => {
+    vi.mocked(listTeams).mockRejectedValue(new ApiError('No hay conexión', undefined, [], 'network'))
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2')
+    expect(await screen.findByRole('link', { name: 'Jugar aquí' })).toHaveAttribute('href', '/partidos/nuevo?venueId=v-1')
+  })
+
+  it('cancha archivada: sin CTA para jugar', async () => {
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, archived: true })
+    renderDetail('usr-2')
+    expect(await screen.findByText('Archivada')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Jugar aquí' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Arma tu equipo/ })).toBeNull()
+  })
+
+  it('galería: anterior/siguiente con contador; foto rota y sin fotos → ilustración con pie', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2')
+    const gallery = await screen.findByRole('region', { name: 'Fotos de Cancha Los Robles' })
+    await user.click(within(gallery).getByRole('button', { name: 'Foto siguiente' }))
+    expect(within(gallery).getByText('Foto 2 de 2', { selector: 'p' })).toBeInTheDocument()
+    await user.click(within(gallery).getByRole('button', { name: 'Foto anterior' }))
+    expect(within(gallery).getByText('Foto 1 de 2', { selector: 'p' })).toBeInTheDocument()
+    // Deslizar con el dedo (scroll-snap) también mueve el contador.
+    const track = gallery.querySelector('.pzc-gallery__track') as HTMLElement
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 300 })
+    track.scrollLeft = 300
+    fireEvent.scroll(track)
+    expect(within(gallery).getByText('Foto 2 de 2', { selector: 'p' })).toBeInTheDocument()
+    track.scrollLeft = 0
+    fireEvent.scroll(track)
+    expect(within(gallery).getByText('Foto 1 de 2', { selector: 'p' })).toBeInTheDocument()
+    fireEvent.error(within(gallery).getByRole('img', { name: 'Foto 1 de 2' }))
+    expect(within(gallery).getByText('No pudimos cargar esta foto')).toBeInTheDocument()
+  })
+
+  it('sin fotos: ilustración con "Aún no hay fotos de esta cancha"; "Cómo llegar" por dirección', async () => {
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, photos: [], lat: null, lng: null })
+    renderDetail('usr-2')
+    expect(await screen.findByText('Aún no hay fotos de esta cancha')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Cómo llegar/ }).getAttribute('href')).toContain('query=Av.%20Siempre%20Viva%20742')
+    expect(screen.getByText('Abre Google Maps buscando la dirección.')).toBeInTheDocument()
+  })
+
+  it('"Volver a las canchas" vuelve al selector indicando la cancha (camino inverso)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    const { router } = renderDetail('usr-2')
+    await user.click(await screen.findByRole('button', { name: 'Volver a las canchas' }))
+    expect(router.state.location.pathname).toBe('/venues')
+    expect(router.state.location.state).toEqual({ returnTo: 'v-1' })
+  })
+
+  it('desde el momento pico (3D) el título se revela con clip-path; en 2D aparece entero', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2', { pathname: '/venues/v-1', state: { enter: true } })
+    const title = await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })
+    await waitFor(() => expect(title.style.clipPath).toBe('inset(0 0 0 0)'))
+  })
+
+  it('en 2D no hay revelado: el título aparece entero desde el inicio', async () => {
+    motion.mode = '2d'
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2', { pathname: '/venues/v-1', state: { enter: true } })
+    const title = await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })
+    expect(title.style.clipPath).toBe('inset(0 0 0 0)')
+  })
+})
+

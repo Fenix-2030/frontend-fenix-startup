@@ -35,7 +35,14 @@ export function matchDetailPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}`
 }
 
-/** Path de la propuesta de partido; `teamId` preselecciona el equipo proponente. */
-export function newMatchPath(teamId?: string): string {
-  return teamId ? `/partidos/nuevo?teamId=${encodeURIComponent(teamId)}` : '/partidos/nuevo'
+/**
+ * Path de la propuesta de partido; `teamId` preselecciona el equipo proponente y
+ * `venueId` (SCRUM-118, "Jugar aquí") la cancha.
+ */
+export function newMatchPath(teamId?: string, venueId?: string): string {
+  const query = new URLSearchParams()
+  if (teamId) query.set('teamId', teamId)
+  if (venueId) query.set('venueId', venueId)
+  const qs = query.toString()
+  return qs ? `/partidos/nuevo?${qs}` : '/partidos/nuevo'
 }

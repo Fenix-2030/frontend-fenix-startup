@@ -96,3 +96,14 @@ export function releaseTarget(idx: number, drag: number, vel: number, sp: number
   const fling = Math.max(-3, Math.min(3, (-vel * 160) / sp))
   return Math.max(0, Math.min(count - 1, Math.round(idx + drag + fling)))
 }
+
+/** SCRUM-118 · Momento pico "entrar a la cancha" (SPEC §5). */
+export const PICO_MS = 620
+export const PICO_TILT = 55
+export const PICO_TRANSITION = 'transform 650ms cubic-bezier(.2,.7,.2,1), opacity 400ms ease'
+/**
+ * `enter`: la activa avanza y se inclina, el resto se aleja (con transición).
+ * `pose`: esa misma pose sin transición (al volver del detalle).
+ * `leave`: de la pose al reposo con la transición del pico (camino inverso).
+ */
+export type PicoPhase = 'enter' | 'pose' | 'leave'

@@ -2,12 +2,15 @@ import '@fontsource/instrument-sans/latin-400.css'
 import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES, venueDetailPath } from '../constants/routes'
 import { SPORT_TOKENS } from '../constants/sports'
 import { Cancha } from '../features/canchas/Cancha'
 import { CoverflowScene } from '../features/canchas/CoverflowScene'
-import { PREFETCH_AHEAD, PREFETCH_DELAY_MS, cardHeight, cardWidth, isWide } from '../features/canchas/coverflow'
+import { PICO_MS, PICO_TILT, PREFETCH_AHEAD, PREFETCH_DELAY_MS, cardHeight, cardWidth, isWide } from '../features/canchas/coverflow'
+import type { PicoPhase } from '../features/canchas/coverflow'
+import { rememberSelector } from '../features/canchas/selectorMemory'
+import type { VenueNavState } from '../features/canchas/selectorMemory'
 import { TarjetaCancha } from '../features/canchas/TarjetaCancha'
 import { useMotionMode, useViewportWidth } from '../features/canchas/useMotionMode'
 import { useVenueSelector } from '../features/canchas/useVenueSelector'
@@ -38,7 +41,18 @@ export function Venues() {
   const { venues, total, status, sport, comuna, teamComunas, comunas, team } = sel
 
   // El índice pertenece a un listado: con un listado nuevo (filtro, reintento) vuelve a 0.
-  const [pick, setPick] = useState({ list: 0, idx: 0 })
+  // SCRUM-118: al volver del detalle (state.returnTo) se parte en esa cancha, en la pose del pico.
+  const location = useLocation()
+  const returnTo = (location.state as VenueNavState | null)?.returnTo ?? null
+  const [pick, setPick] = useState(() => {
+    const found = returnTo ? venues.findIndex((v) => v.id === returnTo) : -1
+    return { list: sel.listKey, idx: Math.max(0, found) }
+  })
+  const [pico, setPico] = useState<PicoPhase | null>(() =>
+    returnTo && is3d && total > 1 && venues.some((v) => v.id === returnTo) ? 'pose' : null,
+  )
+  const [singleEnter, setSingleEnter] = useState(false)
+  const picoTimer = useRef<number | null>(null)
   const rawIdx = pick.list === sel.listKey ? pick.idx : 0
   const idx = Math.max(0, Math.min(rawIdx, venues.length - 1))
   const setIdxState = useCallback((i: number) => setPick({ list: sel.listKey, idx: i }), [sel.listKey])
@@ -92,10 +106,80 @@ export function Venues() {
     setIdxState(Math.max(0, loaded - 1))
   }
 
+  const openDetail = useCallback(
+    (v: VenueSummary, enter: boolean) => {
+      if (picoTimer.current !== null) window.clearTimeout(picoTimer.current)
+      picoTimer.current = null
+      rememberSelector({ venueId: v.id })
+      const state: VenueNavState = { enter }
+      navigate(venueDetailPath(v.id), { state })
+    },
+    [navigate],
+  )
+
+  /** Elegir la activa: momento pico (SPEC §5) en 3D; en 2D, directo al detalle. */
   function choose(v: VenueSummary) {
-    if (transitioning) return
-    navigate(venueDetailPath(v.id))
+    if (transitioning || pico === 'pose' || pico === 'leave') return
+    if (pico === 'enter' || singleEnter) {
+      openDetail(v, true)
+      return
+    }
+    if (!is3d) {
+      openDetail(v, false)
+      return
+    }
+    if (total === 1) setSingleEnter(true)
+    else setPico('enter')
+    picoTimer.current = window.setTimeout(() => openDetail(v, true), PICO_MS)
   }
+
+  // Escape durante el pico: directo al detalle.
+  const entering = pico === 'enter' || singleEnter
+  const enteringVenue = entering ? (total === 1 ? venues[0] : venues[idx]) : null
+  useEffect(() => {
+    if (!enteringVenue) return undefined
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') openDetail(enteringVenue, true)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enteringVenue, openDetail])
+  useEffect(
+    () => () => {
+      if (picoTimer.current !== null) window.clearTimeout(picoTimer.current)
+    },
+    [],
+  )
+
+  // Camino inverso al volver del detalle: pose sin transición → dos frames → reposo animado.
+  useEffect(() => {
+    if (pico !== 'pose') return undefined
+    let raf = 0
+    let timer = 0
+    raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        setPico('leave')
+        timer = window.setTimeout(() => {
+          setPico(null)
+          rootRef.current?.querySelector<HTMLElement>('[data-active="1"]')?.focus({ preventScroll: true })
+        }, 650)
+      })
+    })
+    return () => {
+      cancelAnimationFrame(raf)
+      window.clearTimeout(timer)
+    }
+    // Solo al montar en la pose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Sin animación (2D o una sola cancha): el foco vuelve directo a la cancha de la que se volvió.
+  useEffect(() => {
+    if (returnTo && pico === null) {
+      rootRef.current?.querySelector<HTMLElement>('[data-active="1"]')?.focus({ preventScroll: true })
+    }
+    // Solo al montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const wide = isWide(viewportW)
   const W = cardWidth(viewportW)
@@ -247,6 +331,8 @@ export function Venues() {
             onEnd={() => void goEnd()}
             phase={sel.phase}
             busy={transitioning}
+            pico={pico}
+            onSkipPico={() => enteringVenue && openDetail(enteringVenue, true)}
             sport={sport}
             viewportW={viewportW}
           />
@@ -259,10 +345,15 @@ export function Venues() {
               className="pzc-single__card"
               data-active="1"
               aria-label={venueLabel(venues[0])}
-              style={{ width: W, height: H }}
+              style={{
+                width: W,
+                height: H,
+                transform: singleEnter ? 'scale(1.06)' : 'none',
+                transition: is3d ? 'transform 500ms cubic-bezier(.34,1.35,.5,1)' : 'none',
+              }}
               onClick={() => choose(venues[0])}
             >
-              <TarjetaCancha dim={false} card={cardOf(venues[0], sport)} />
+              <TarjetaCancha dim={false} tilt={singleEnter ? PICO_TILT : 0} card={cardOf(venues[0], sport)} />
             </button>
             <p className="pzc-counter" aria-hidden="true">
               1 de 1
@@ -275,7 +366,13 @@ export function Venues() {
             <ul className="pzc-grid" aria-label="Canchas" style={{ ['--pzc-grid-min' as string]: `${wide ? 240 : 150}px` }}>
               {venues.map((v) => (
                 <li key={v.id}>
-                  <button type="button" className="pzc-grid__card" aria-label={venueLabel(v)} onClick={() => choose(v)}>
+                  <button
+                    type="button"
+                    className="pzc-grid__card"
+                    data-active={v.id === returnTo ? '1' : undefined}
+                    aria-label={venueLabel(v)}
+                    onClick={() => choose(v)}
+                  >
                     <TarjetaCancha dim={false} card={cardOf(v, sport)} />
                   </button>
                 </li>
