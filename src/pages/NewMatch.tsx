@@ -33,7 +33,8 @@ import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { createMatch } from '../services/matches'
 import { listTeams, updateTeam } from '../services/teams'
 import type { RivalTeam, TeamSummary } from '../services/teams'
-import type { VenueSummary } from '../services/venues'
+import { getVenue } from '../services/venues'
+import type { VenueDetail, VenueSummary } from '../services/venues'
 import { errorMessage } from '../utils/errors'
 import {
   END_BEFORE_START_ERROR,
@@ -91,6 +92,8 @@ export function NewMatch() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const presetTeamId = searchParams.get('teamId')
+  // SCRUM-118: "Jugar aquí" desde una cancha llega con `?venueId=`.
+  const presetVenueId = searchParams.get('venueId')
 
   const [teamsState, setTeamsState] = useState<TeamsState>({ status: 'loading' })
   const [teamsRetry, setTeamsRetry] = useState(0)
@@ -101,7 +104,8 @@ export function NewMatch() {
   const [savingComunas, setSavingComunas] = useState(false)
   const [comunasSaved, setComunasSaved] = useState(false)
   const [rival, setRival] = useState<RivalTeam | null>(null)
-  const [venue, setVenue] = useState<VenueSummary | null>(null)
+  const [venueChoice, setVenue] = useState<VenueSummary | null>(null)
+  const [presetVenue, setPresetVenue] = useState<VenueDetail | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [endEdited, setEndEdited] = useState(false)
@@ -144,6 +148,22 @@ export function NewMatch() {
     return () => controller.abort()
   }, [accessToken, presetTeamId, teamsRetry, logoutOn401])
 
+  // SCRUM-118: la cancha de `?venueId=` se lee una vez; si falla, se ignora (paso normal).
+  useEffect(() => {
+    if (accessToken === null || !presetVenueId) {
+      return undefined
+    }
+    const controller = new AbortController()
+    getVenue(presetVenueId, accessToken, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setPresetVenue(data)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) logoutOn401(error)
+      })
+    return () => controller.abort()
+  }, [accessToken, presetVenueId, logoutOn401])
+
   useEffect(() => {
     if (focusRequest) {
       document.getElementById(focusRequest.target)?.focus()
@@ -166,6 +186,11 @@ export function NewMatch() {
 
   const teams = teamsState.status === 'ready' ? teamsState.teams : []
   const team = teams.find((item) => item.id === teamId) ?? null
+  // La cancha preseleccionada vale solo si es del deporte del equipo y no está archivada; una
+  // elección manual en el paso "Cancha y horario" la reemplaza.
+  const presetFits =
+    presetVenue !== null && team !== null && !presetVenue.archived && presetVenue.sports.includes(team.sport)
+  const venue = venueChoice ?? (presetFits ? presetVenue : null)
   const teamNeedsComunas = team !== null && (team.comunas.length === 0 || noComunasTeams.includes(team.id))
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
   const isFinalStep = step === CONFIRM_STEP

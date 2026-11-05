@@ -240,6 +240,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pzc-skip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 300;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 10px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font: 700 15px var(--pz-body);
+  cursor: pointer;
+}
+
 /* ---------- Tarjeta (§3) ---------- */
 
 .pzc-card {
@@ -611,4 +626,291 @@
   .pzc-card {
     border-color: CanvasText;
   }
+}
+
+/* ---------- SCRUM-118 · Detalle "Marquesina" (§6) ---------- */
+
+.pzc-detail {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px 16px 132px;
+}
+
+.pzc-detail--narrow {
+  max-width: 720px;
+}
+
+.pzc-detail__eyebrow {
+  margin-top: 20px;
+}
+
+.pzc-detail__lead {
+  max-width: 42ch;
+  margin-top: 14px;
+}
+
+.pzc-backbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px 0 8px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: 700 16px var(--pz-body);
+  cursor: pointer;
+}
+
+.pzc-marquee {
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--pz-carbon);
+}
+
+.pzc-marquee__text {
+  padding: 18px 18px 16px;
+  background: var(--pz-amarillo);
+}
+
+.pzc-marquee[data-loading] .pzc-marquee__text {
+  min-height: 120px;
+}
+
+.pzc-marquee__comuna {
+  margin: 0;
+  color: var(--pz-tinta);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzc-marquee__name {
+  margin: 6px 0 0;
+  outline: none;
+  color: var(--pz-tinta);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-size: clamp(34px, 6.4vw, 74px);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  transition: clip-path 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pzc-marquee__name:focus-visible {
+  outline: 3px solid var(--pz-tinta);
+  outline-offset: 3px;
+}
+
+.pzc-archived {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--pz-tinta);
+  color: var(--pz-amarillo);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pzc-marquee__court {
+  height: clamp(110px, 16vw, 180px);
+  overflow: hidden;
+  background: var(--pz-carbon);
+  perspective: 700px;
+}
+
+.pzc-marquee__tilt {
+  height: 100%;
+  padding: 12px 10%;
+  transform: rotateX(55deg);
+  transform-origin: 50% 70%;
+}
+
+.pzc-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.pzc-detail__info {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.pzc-address {
+  margin: 6px 0 0;
+  font-size: clamp(18px, 1.6vw, 22px);
+  font-weight: 600;
+}
+
+.pzc-tight {
+  margin-top: 2px;
+}
+
+.pzc-maps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pzc-maps__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 2px solid var(--pz-amarillo);
+  border-radius: 12px;
+  color: var(--pz-texto);
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.pzc-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--pz-texto-2);
+}
+
+.pzc-sports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzc-sports li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--pz-carbon-claro);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pzc-owner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--pz-carbon-claro);
+}
+
+.pzc-row--start {
+  justify-content: flex-start;
+}
+
+.pzc-secondary--sm,
+.pzc-danger {
+  min-height: 48px;
+}
+
+.pzc-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pz-peligro);
+  color: var(--pz-blanco);
+  font: 700 16px var(--pz-body);
+  cursor: pointer;
+}
+
+.pzc-danger:disabled {
+  cursor: progress;
+}
+
+.pzc-inline-error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 2px solid var(--pz-amarillo);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzc-dock__inner--narrow {
+  max-width: 560px;
+}
+
+.pzc-dock__primary {
+  flex: 1 1 auto;
+}
+
+/* Galería */
+.pzc-gallery__track {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 16px;
+}
+
+.pzc-gallery__track::-webkit-scrollbar {
+  display: none;
+}
+
+.pzc-gallery__slide {
+  position: relative;
+  flex: 0 0 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--pz-carbon-claro);
+  scroll-snap-align: center;
+}
+
+.pzc-gallery__slide img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pzc-gallery__ill {
+  position: absolute;
+  inset: 14% 10% 22%;
+}
+
+.pzc-gallery__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--pz-carbon);
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzc-gallery__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.pzc[data-mode='2d'] .pzc-marquee__name {
+  transition: none;
 }

@@ -11,6 +11,7 @@ import { listTeams } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
 import { getVenue, listVenues } from '../services/venues'
 import type { VenueListData, VenueListParams, VenueSummary } from '../services/venues'
+import { rememberSelector, resetSelectorMemory } from '../features/canchas/selectorMemory'
 
 vi.mock('../services/venues', () => ({
   createVenue: vi.fn(),
@@ -88,7 +89,7 @@ function serve(count: number, make: (i: number) => VenueSummary = (i) => venue(i
   return all
 }
 
-function renderVenues(path = '/venues') {
+function renderVenues(path: string | { pathname: string; state?: unknown } = '/venues') {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   const logout = vi.fn()
   render(
@@ -117,6 +118,7 @@ const activeCard = () => document.querySelector<HTMLElement>('[data-active="1"]'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetSelectorMemory()
   motion.mode = '3d'
   vi.mocked(listTeams).mockResolvedValue([team()])
   vi.mocked(getComunas).mockResolvedValue(COMUNAS)
@@ -190,7 +192,7 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     expect(router.state.location.pathname).toBe('/venues')
 
     await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
-    expect(router.state.location.pathname).toBe('/venues/v-2')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/venues/v-2'), { timeout: 2000 })
   })
 
   it('tocar la tarjeta activa abre su detalle', async () => {
@@ -198,7 +200,7 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     serve(3)
     const { router } = renderVenues()
     await user.click(await screen.findByRole('button', { name: /^Cancha 1,/ }))
-    expect(router.state.location.pathname).toBe('/venues/v-1')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/venues/v-1'), { timeout: 2000 })
   })
 
   it('swipe: arrastrar a la izquierda avanza; un arrastre vertical no mueve el carrusel', async () => {
@@ -294,7 +296,7 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     expect(await screen.findByText('1 de 1')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Canchas' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
-    expect(router.state.location.pathname).toBe('/venues/v-1')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/venues/v-1'), { timeout: 2000 })
   })
 
   it('error de red: alerta con "Reintentar" que conserva los filtros', async () => {
@@ -568,5 +570,151 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     renderVenues()
     await screen.findByText('1 de 3')
     expect(screen.getByRole('link', { name: 'Registrar cancha' })).toHaveAttribute('href', '/venues/new')
+  })
+
+  describe('SCRUM-118 · momento pico "entrar a la cancha" (SPEC §5)', () => {
+    it('elegir la activa: avanza en Z, la cancha pasa a rasante, "Saltar" visible y a los 620 ms el detalle', async () => {
+      const user = userEvent.setup()
+      serve(5)
+      const { router } = renderVenues()
+      await screen.findByText('1 de 5')
+      await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
+      const card = activeCard() as HTMLElement
+      expect(card.style.transform).toContain('translateZ(260px)')
+      expect(card.style.transition).toBe('transform 650ms cubic-bezier(.2,.7,.2,1), opacity 400ms ease')
+      expect((card.querySelector('.pzc-card__art') as HTMLElement).style.transform).toBe('rotateX(55deg)')
+      expect(screen.getByRole('button', { name: 'Saltar' })).toBeInTheDocument()
+      // Las demás se alejan y quedan inert.
+      const others = document.querySelectorAll<HTMLElement>('.pzc-node[data-active="0"]')
+      others.forEach((el) => expect(el.style.opacity).toBe('0'))
+      expect(router.state.location.pathname).toBe('/venues')
+      await waitFor(() => expect(router.state.location.pathname).toBe('/venues/v-1'), { timeout: 2000 })
+      expect(router.state.location.state).toEqual({ enter: true })
+    })
+
+    it('"Saltar" y Escape van directo al detalle', async () => {
+      const user = userEvent.setup()
+      serve(5)
+      const first = renderVenues()
+      await screen.findByText('1 de 5')
+      await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
+      await user.click(screen.getByRole('button', { name: 'Saltar' }))
+      expect(first.router.state.location.pathname).toBe('/venues/v-1')
+    })
+
+    it('tocar de nuevo la tarjeta durante el pico abre el detalle sin esperar', async () => {
+      const user = userEvent.setup()
+      serve(5)
+      const { router } = renderVenues()
+      await screen.findByText('1 de 5')
+      await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
+      expect(router.state.location.pathname).toBe('/venues')
+      fireEvent.click(activeCard() as HTMLElement)
+      expect(router.state.location.pathname).toBe('/venues/v-1')
+    })
+
+    it('una sola cancha: tocarla otra vez durante el pico abre sin esperar', async () => {
+      const user = userEvent.setup()
+      serve(1)
+      const { router } = renderVenues()
+      await screen.findByText('1 de 1')
+      await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
+      fireEvent.click(activeCard() as HTMLElement)
+      expect(router.state.location.pathname).toBe('/venues/v-1')
+    })
+
+    it('Escape durante el pico abre el detalle sin esperar', async () => {
+      const user = userEvent.setup()
+      serve(5)
+      const { router } = renderVenues()
+      await screen.findByText('1 de 5')
+      await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
+      await user.keyboard('{Escape}')
+      expect(router.state.location.pathname).toBe('/venues/v-1')
+    })
+
+    it('2D: sin pico, abre el detalle directo', async () => {
+      const user = userEvent.setup()
+      motion.mode = '2d'
+      serve(3)
+      const { router } = renderVenues()
+      await user.click(await screen.findByRole('button', { name: /^Cancha 2,/ }))
+      expect(router.state.location.pathname).toBe('/venues/v-2')
+      expect(router.state.location.state).toEqual({ enter: false })
+    })
+
+    it('una sola cancha en 3D: se agranda y se inclina antes de abrir', async () => {
+      const user = userEvent.setup()
+      serve(1)
+      const { router } = renderVenues()
+      await screen.findByText('1 de 1')
+      await user.click(screen.getByRole('button', { name: 'Ver cancha' }))
+      const card = activeCard() as HTMLElement
+      expect(card.style.transform).toBe('scale(1.06)')
+      expect((card.querySelector('.pzc-card__art') as HTMLElement).style.transform).toBe('rotateX(55deg)')
+      await waitFor(() => expect(router.state.location.pathname).toBe('/venues/v-1'), { timeout: 2000 })
+    })
+
+    it('volver del detalle: misma cancha activa, sin volver a pedir, camino inverso y foco en la tarjeta', async () => {
+      const all = serve(5)
+      rememberSelector('usr-1', {
+        sport: 'futbol',
+        comuna: 'team',
+        teams: [team()],
+        list: { key: 'futbol||team-1|0', venues: all, total: 5, seq: 1 },
+        venueId: 'v-3',
+      })
+      renderVenues({ pathname: '/venues', state: { returnTo: 'v-3' } })
+      expect(screen.getByText('3 de 5')).toBeInTheDocument()
+      // Pose del pico sin transición…
+      expect(activeCard()?.style.transform).toContain('translateZ(260px)')
+      expect(activeCard()?.style.transition).toBe('none')
+      // …y luego al reposo con la transición del pico; el foco vuelve a la tarjeta.
+      await waitFor(() => expect(activeCard()?.style.transform).not.toContain('translateZ(260px)'))
+      await waitFor(() => expect(activeCard()).toHaveFocus(), { timeout: 2000 })
+      expect(activeCard()).toHaveAccessibleName(/^Cancha 3,/)
+      expect(listVenues).not.toHaveBeenCalled()
+    })
+
+    it('(B1) entrar a /venues sin volver del detalle pide el listado aunque haya uno recordado', async () => {
+      const all = serve(5)
+      rememberSelector('usr-1', {
+        sport: 'futbol',
+        comuna: 'team',
+        teams: [team()],
+        list: { key: 'futbol||team-1|0', venues: all.slice(0, 2), total: 2, seq: 1 },
+      })
+      renderVenues()
+      expect(await screen.findByText('1 de 5')).toBeInTheDocument()
+      expect(listVenues).toHaveBeenCalledTimes(1)
+    })
+
+    it('(B2) la memoria de otro usuario no se restaura ni siquiera al volver', async () => {
+      serve(5)
+      rememberSelector('usr-otro', {
+        sport: 'basquetbol',
+        comuna: 'team',
+        teams: [team()],
+        list: { key: 'basquetbol||team-1|0', venues: [], total: 0, seq: 1 },
+        venueId: 'v-3',
+      })
+      renderVenues({ pathname: '/venues', state: { returnTo: 'v-3' } })
+      expect(await screen.findByText('1 de 5')).toBeInTheDocument()
+      expect(listVenues).toHaveBeenCalledWith(expect.objectContaining({ sport: 'futbol' }), 'at-1', expect.anything())
+    })
+
+    it('volver en 2D: la tarjeta de la que se volvió recibe el foco', async () => {
+      motion.mode = '2d'
+      const all = serve(5)
+      rememberSelector('usr-1', {
+        sport: 'futbol',
+        comuna: 'team',
+        teams: [team()],
+        list: { key: 'futbol||team-1|0', venues: all, total: 5, seq: 1 },
+        venueId: 'v-4',
+      })
+      renderVenues({ pathname: '/venues', state: { returnTo: 'v-4' } })
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Cancha 4,/ })).toHaveFocus())
+    })
   })
 })

@@ -20,7 +20,7 @@ export interface TarjetaData {
  * escena con foto o ilustración y la info. `dim` = vecina (colores apagados, sin bajar la
  * opacidad del texto). Todo `aria-hidden`: el nombre accesible lo da el botón que la envuelve.
  */
-export function TarjetaCancha({ card, dim }: { card: TarjetaData; dim: boolean }) {
+export function TarjetaCancha({ card, dim, tilt = 0 }: { card: TarjetaData; dim: boolean; tilt?: number }) {
   const [failed, setFailed] = useState<string | null>(null)
   const showPhoto = Boolean(card.photo) && failed !== card.photo
   return (
@@ -29,7 +29,8 @@ export function TarjetaCancha({ card, dim }: { card: TarjetaData; dim: boolean }
         <span className="pzc-card__name">{card.name}</span>
       </div>
       <div className="pzc-card__scene">
-        <div className="pzc-card__art">
+        {/* SCRUM-118: en el momento pico la cancha pasa de vista de pájaro a rasante. */}
+        <div className="pzc-card__art" style={tilt ? { transform: `rotateX(${tilt}deg)` } : undefined}>
           {showPhoto ? (
             <img
               className="pzc-card__photo"

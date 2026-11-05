@@ -4,6 +4,8 @@ import type { SportToken } from '../../constants/sports'
 import type { VenueSummary } from '../../services/venues'
 import {
   PERSPECTIVE,
+  PICO_TILT,
+  PICO_TRANSITION,
   cardHeight,
   cardOpacity,
   cardTransform,
@@ -17,7 +19,7 @@ import {
   spacing,
   visibleNeighbors,
 } from './coverflow'
-import type { Phase } from './coverflow'
+import type { Phase, PicoPhase } from './coverflow'
 import { TarjetaCancha } from './TarjetaCancha'
 import { comunaLabel, illustrationSport, venueLabel } from './venueText'
 
@@ -31,6 +33,10 @@ interface SceneProps {
   phase: Phase
   /** Transición de filtro en curso: el listado visible no es el vigente (sin navegación). */
   busy?: boolean
+  /** SCRUM-118: momento pico (ver `PicoPhase`). */
+  pico?: PicoPhase | null
+  /** Ir al detalle ya (Saltar, Escape u otro toque durante el pico). */
+  onSkipPico?: () => void
   sport: SportToken
   viewportW: number
 }
@@ -44,7 +50,20 @@ const WHEEL_GAP_MS = 220
  * swipe con impulso, rueda, teclado (← → Inicio Fin) y tabindex itinerante. Solo se animan
  * `transform` y `opacity`; `will-change` solo en la activa.
  */
-export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, phase, busy = false, sport, viewportW }: SceneProps) {
+export function CoverflowScene({
+  venues,
+  total,
+  idx,
+  onIdx,
+  onChoose,
+  onEnd,
+  phase,
+  busy = false,
+  pico = null,
+  onSkipPico,
+  sport,
+  viewportW,
+}: SceneProps) {
   const wide = isWide(viewportW)
   const W = cardWidth(viewportW)
   const H = cardHeight(W)
@@ -162,6 +181,11 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button) return
+    if (pico === 'enter') {
+      // Otro toque durante el pico: directo al detalle.
+      onSkipPico?.()
+      return
+    }
     const g = gesture.current
     g.x0 = e.clientX
     g.y0 = e.clientY
@@ -169,14 +193,14 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
     g.lastX = e.clientX
     g.lastT = performance.now()
     g.vel = 0
-    if (busy) return
+    if (busy || pico) return
     window.addEventListener('pointermove', handlers.move)
     window.addEventListener('pointerup', handlers.up)
     window.addEventListener('pointercancel', handlers.up)
   }
 
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
-    if (busy) return
+    if (busy || pico) return
     if (e.key === 'ArrowRight') onIdx(idx + 1, true)
     else if (e.key === 'ArrowLeft') onIdx(idx - 1, true)
     else if (e.key === 'Home') onIdx(0, true)
@@ -186,8 +210,8 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
   }
 
   const vis = visibleNeighbors(wide)
-  const atStart = busy || idx <= 0
-  const atEnd = busy || idx >= total - 1
+  const atStart = busy || Boolean(pico) || idx <= 0
+  const atEnd = busy || Boolean(pico) || idx >= total - 1
 
   return (
     <div role="region" aria-roledescription="carrusel" aria-label="Canchas" onKeyDown={onKeyDown} className="pzc-carousel">
@@ -224,7 +248,18 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
             tf += ' translateZ(-500px)'
             op = 0
           }
-          const hidden = op < 0.5
+          // Momento pico: la activa avanza (+260 px) y su cancha pasa a rasante; el resto se aleja.
+          const posed = pico === 'enter' || pico === 'pose'
+          if (posed) {
+            if (active) tf += ' translateZ(260px)'
+            else {
+              tf += ' translateZ(-200px)'
+              op = 0
+            }
+          }
+          const transition =
+            pico === 'pose' ? 'none' : pico === 'enter' || pico === 'leave' ? PICO_TRANSITION : cardTransition({ d, wide, dragging, phase })
+          const hidden = op < 0.5 || (posed && !active)
           return (
             <button
               key={k}
@@ -239,6 +274,10 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
               tabIndex={active ? 0 : -1}
               onClick={() => {
                 if (gesture.current.suppress) return
+                if (pico) {
+                  if (pico === 'enter') onSkipPico?.()
+                  return
+                }
                 if (active) onChoose(v)
                 else onIdx(i, true)
               }}
@@ -249,13 +288,14 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
                 transform: tf,
                 opacity: op,
                 zIndex: cardZ(d),
-                transition: cardTransition({ d, wide, dragging, phase }),
+                transition,
                 willChange: active ? 'transform' : 'auto',
                 display: Math.abs(d) >= vis + 1.5 && op === 0 ? 'none' : 'block',
               }}
             >
               <TarjetaCancha
                 dim={i !== center}
+                tilt={active && posed ? PICO_TILT : 0}
                 card={{
                   name: v.name,
                   comuna: comunaLabel(v),
@@ -268,6 +308,11 @@ export function CoverflowScene({ venues, total, idx, onIdx, onChoose, onEnd, pha
             </button>
           )
         })}
+        {pico === 'enter' ? (
+          <button type="button" className="pzc-skip" onClick={() => onSkipPico?.()}>
+            Saltar
+          </button>
+        ) : null}
       </div>
       <div className="pzc-arrows">
         <button

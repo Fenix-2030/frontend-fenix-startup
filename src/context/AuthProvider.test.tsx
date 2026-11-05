@@ -6,6 +6,7 @@ import { useAuth } from './auth-context'
 import type { AuthContextValue } from './auth-context'
 import { login, logout, refresh } from '../services/auth'
 import { getMe } from '../services/users'
+import { getSelectorMemory, rememberSelector } from '../features/canchas/selectorMemory'
 
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
@@ -145,6 +146,22 @@ describe('AuthProvider', () => {
     expect(logout).toHaveBeenCalledTimes(1)
     expect(captured?.user).toBeNull()
     expect(captured?.accessToken).toBeNull()
+  })
+
+  it('SCRUM-118: logout borra la memoria del selector de canchas', async () => {
+    vi.mocked(refresh).mockRejectedValue(new Error('sin cookie'))
+    vi.mocked(login).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
+    vi.mocked(logout).mockResolvedValue(undefined)
+    renderProvider()
+    await waitFor(() => expect(captured?.status).toBe('ready'))
+    await act(async () => {
+      await captured?.login('ana@example.com', 'password123')
+    })
+    rememberSelector(anaUser.id, { sport: 'basquetbol' })
+    await act(async () => {
+      await captured?.logout()
+    })
+    expect(getSelectorMemory(anaUser.id).sport).toBeNull()
   })
 
   it('logout limpia el estado local aunque la API falle (FE-06)', async () => {

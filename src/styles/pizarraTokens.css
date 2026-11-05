@@ -18,6 +18,8 @@
   --pz-gris: #5b6168;
   --pz-hueso: #e9e5dc;
   --pz-naranja: #e0782f;
+  /* SCRUM-118: acciones destructivas (blanco encima: 6,6:1). */
+  --pz-peligro: #b3261e;
   --pz-negro: #000000;
   --pz-sombra: color-mix(in srgb, var(--pz-negro) 40%, transparent);
 
