@@ -11,7 +11,7 @@ import { listTeams } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
 import { archiveVenue, getVenue, listVenues } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
-import { resetSelectorMemory } from '../features/canchas/selectorMemory'
+import { getSelectorMemory, rememberSelector, resetSelectorMemory } from '../features/canchas/selectorMemory'
 
 vi.mock('../services/teams', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/teams')>()),
@@ -193,6 +193,27 @@ describe('VenueDetail (AC-F5, AC-F7)', () => {
     expect(screen.getByText('Cancha archivada')).toBeInTheDocument()
   })
 
+  it('SCRUM-118 (B1): archivar invalida el listado recordado y el selector lo vuelve a pedir', async () => {
+    const user = userEvent.setup()
+    const summary = { ...venueDetail }
+    rememberSelector('usr-1', {
+      teams: [captain('futbol')],
+      list: { key: 'futbol||team-1|0', venues: [summary], total: 1, seq: 1 },
+      venueId: 'v-1',
+    })
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    vi.mocked(archiveVenue).mockResolvedValue(undefined)
+    vi.mocked(listVenues).mockResolvedValue({ venues: [], total: 0, limit: 12, offset: 0 })
+    renderDetail('usr-1')
+    await user.click(await screen.findByRole('button', { name: 'Archivar' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Archivar cancha' })).getByRole('button', { name: 'Archivar' }))
+    await screen.findByRole('heading', { level: 1, name: 'Elige tu cancha' })
+    await waitFor(() => expect(listVenues).toHaveBeenCalled())
+    // El listado recordado ahora es el recién pedido (sin la archivada).
+    await waitFor(() => expect(getSelectorMemory('usr-1').list?.venues).toEqual([]))
+    expect(screen.queryByText('Cancha Los Robles')).not.toBeInTheDocument()
+  })
+
   it('muestra el error del body si falla el archivo', async () => {
     const user = userEvent.setup()
     vi.mocked(getVenue).mockResolvedValue(venueDetail)
@@ -339,6 +360,27 @@ describe('SCRUM-118 · detalle "Marquesina" y "Jugar aquí"', () => {
     expect(screen.getByRole('link', { name: 'Armar mi equipo' })).toHaveAttribute('href', '/teams/new')
     await user.click(screen.getByRole('button', { name: 'Volver a la cancha' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Cancha Los Robles' })).toBeInTheDocument()
+  })
+
+  it('(B2) los equipos recordados de otro usuario no se usan para "Jugar aquí"', async () => {
+    rememberSelector('usr-otro', { teams: [captain('futbol', 'team-DE-A')], sport: 'futbol' })
+    vi.mocked(listTeams).mockRejectedValue(new ApiError('Error del servidor', 500))
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2')
+    const cta = await screen.findByRole('link', { name: 'Jugar aquí' })
+    await waitFor(() => expect(listTeams).toHaveBeenCalled())
+    expect(cta.getAttribute('href')).not.toContain('team-DE-A')
+    expect(cta).toHaveAttribute('href', '/partidos/nuevo?venueId=v-1')
+  })
+
+  it('(B2) si leer los equipos falla, se descartan los recordados del mismo usuario', async () => {
+    rememberSelector('usr-2', { teams: [captain('futbol', 'team-viejo')] })
+    vi.mocked(listTeams).mockRejectedValue(new ApiError('Error del servidor', 500))
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-2')
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Jugar aquí' })).toHaveAttribute('href', '/partidos/nuevo?venueId=v-1'),
+    )
   })
 
   it('si los equipos no se pueden leer, "Jugar aquí" lleva solo la cancha', async () => {

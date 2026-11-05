@@ -10,6 +10,7 @@ import {
 import type { RegisterPayload, User } from '../services/auth'
 import { getMe } from '../services/users'
 import { AuthContext } from './auth-context'
+import { resetSelectorMemory } from '../features/canchas/selectorMemory'
 import type { AuthContextValue, AuthStatus } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -64,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // El logout es idempotente en el BE: ante un fallo de red se limpia el estado local igual.
     }
+    resetSelectorMemory() // SCRUM-118: la memoria del selector no pasa a la próxima sesión.
     setUser(null)
     setAccessToken(null)
   }, [])

@@ -32,3 +32,9 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
   }
   globalThis.IntersectionObserver = IntersectionObserverMock as unknown as typeof IntersectionObserver
 }
+
+/*
+ * SCRUM-118: jsdom no implementa window.scrollTo (avisa "Not implemented" en consola).
+ * El detalle de cancha lo usa al abrir; en tests es un no-op.
+ */
+window.scrollTo = (() => undefined) as typeof window.scrollTo

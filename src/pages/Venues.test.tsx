@@ -657,7 +657,7 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
 
     it('volver del detalle: misma cancha activa, sin volver a pedir, camino inverso y foco en la tarjeta', async () => {
       const all = serve(5)
-      rememberSelector({
+      rememberSelector('usr-1', {
         sport: 'futbol',
         comuna: 'team',
         teams: [team()],
@@ -676,10 +676,37 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
       expect(listVenues).not.toHaveBeenCalled()
     })
 
+    it('(B1) entrar a /venues sin volver del detalle pide el listado aunque haya uno recordado', async () => {
+      const all = serve(5)
+      rememberSelector('usr-1', {
+        sport: 'futbol',
+        comuna: 'team',
+        teams: [team()],
+        list: { key: 'futbol||team-1|0', venues: all.slice(0, 2), total: 2, seq: 1 },
+      })
+      renderVenues()
+      expect(await screen.findByText('1 de 5')).toBeInTheDocument()
+      expect(listVenues).toHaveBeenCalledTimes(1)
+    })
+
+    it('(B2) la memoria de otro usuario no se restaura ni siquiera al volver', async () => {
+      serve(5)
+      rememberSelector('usr-otro', {
+        sport: 'basquetbol',
+        comuna: 'team',
+        teams: [team()],
+        list: { key: 'basquetbol||team-1|0', venues: [], total: 0, seq: 1 },
+        venueId: 'v-3',
+      })
+      renderVenues({ pathname: '/venues', state: { returnTo: 'v-3' } })
+      expect(await screen.findByText('1 de 5')).toBeInTheDocument()
+      expect(listVenues).toHaveBeenCalledWith(expect.objectContaining({ sport: 'futbol' }), 'at-1', expect.anything())
+    })
+
     it('volver en 2D: la tarjeta de la que se volvió recibe el foco', async () => {
       motion.mode = '2d'
       const all = serve(5)
-      rememberSelector({
+      rememberSelector('usr-1', {
         sport: 'futbol',
         comuna: 'team',
         teams: [team()],

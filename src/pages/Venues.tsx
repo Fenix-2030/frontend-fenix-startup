@@ -4,6 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ROUTES, venueDetailPath } from '../constants/routes'
+import { useAuth } from '../context/auth-context'
 import { SPORT_TOKENS } from '../constants/sports'
 import { Cancha } from '../features/canchas/Cancha'
 import { CoverflowScene } from '../features/canchas/CoverflowScene'
@@ -37,13 +38,15 @@ export function Venues() {
   const is3d = mode === '3d'
   const viewportW = useViewportWidth()
   const navigate = useNavigate()
-  const sel = useVenueSelector({ animated: is3d })
-  const { venues, total, status, sport, comuna, teamComunas, comunas, team } = sel
-
-  // El índice pertenece a un listado: con un listado nuevo (filtro, reintento) vuelve a 0.
-  // SCRUM-118: al volver del detalle (state.returnTo) se parte en esa cancha, en la pose del pico.
+  // SCRUM-118: al volver del detalle (state.returnTo) se reutiliza el listado y se parte en
+  // esa cancha, en la pose del pico. Cualquier otra entrada pide el listado de nuevo.
   const location = useLocation()
   const returnTo = (location.state as VenueNavState | null)?.returnTo ?? null
+  const sel = useVenueSelector({ animated: is3d, restore: returnTo !== null })
+  const { venues, total, status, sport, comuna, teamComunas, comunas, team } = sel
+  const userId = useAuth().user?.id
+
+  // El índice pertenece a un listado: con un listado nuevo (filtro, reintento) vuelve a 0.
   const [pick, setPick] = useState(() => {
     const found = returnTo ? venues.findIndex((v) => v.id === returnTo) : -1
     return { list: sel.listKey, idx: Math.max(0, found) }
@@ -52,6 +55,7 @@ export function Venues() {
     returnTo && is3d && total > 1 && venues.some((v) => v.id === returnTo) ? 'pose' : null,
   )
   const [singleEnter, setSingleEnter] = useState(false)
+  const [enteringTarget, setEnteringTarget] = useState<VenueSummary | null>(null)
   const picoTimer = useRef<number | null>(null)
   const rawIdx = pick.list === sel.listKey ? pick.idx : 0
   const idx = Math.max(0, Math.min(rawIdx, venues.length - 1))
@@ -110,24 +114,26 @@ export function Venues() {
     (v: VenueSummary, enter: boolean) => {
       if (picoTimer.current !== null) window.clearTimeout(picoTimer.current)
       picoTimer.current = null
-      rememberSelector({ venueId: v.id })
+      rememberSelector(userId, { venueId: v.id })
       const state: VenueNavState = { enter }
       navigate(venueDetailPath(v.id), { state })
     },
-    [navigate],
+    [navigate, userId],
   )
 
   /** Elegir la activa: momento pico (SPEC §5) en 3D; en 2D, directo al detalle. */
   function choose(v: VenueSummary) {
     if (transitioning || pico === 'pose' || pico === 'leave') return
     if (pico === 'enter' || singleEnter) {
-      openDetail(v, true)
+      openDetail(enteringTarget ?? v, true)
       return
     }
     if (!is3d) {
       openDetail(v, false)
       return
     }
+    // La cancha queda fijada: si el listado cambia durante el pico, Escape/"Saltar" abren esta.
+    setEnteringTarget(v)
     if (total === 1) setSingleEnter(true)
     else setPico('enter')
     picoTimer.current = window.setTimeout(() => openDetail(v, true), PICO_MS)
@@ -135,7 +141,7 @@ export function Venues() {
 
   // Escape durante el pico: directo al detalle.
   const entering = pico === 'enter' || singleEnter
-  const enteringVenue = entering ? (total === 1 ? venues[0] : venues[idx]) : null
+  const enteringVenue = entering ? enteringTarget : null
   useEffect(() => {
     if (!enteringVenue) return undefined
     const onKey = (e: KeyboardEvent) => {

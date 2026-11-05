@@ -9,7 +9,7 @@ import type { SportToken } from '../constants/sports'
 import { useAuth } from '../context/auth-context'
 import { useToast } from '../context/toast-context'
 import { Cancha } from '../features/canchas/Cancha'
-import { getSelectorMemory } from '../features/canchas/selectorMemory'
+import { forgetSelectorList, getSelectorMemory } from '../features/canchas/selectorMemory'
 import type { VenueNavState } from '../features/canchas/selectorMemory'
 import { useMotionMode } from '../features/canchas/useMotionMode'
 import { NO_COMUNA, SPORT_CHIP, comunaLabel } from '../features/canchas/venueText'
@@ -55,7 +55,9 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'notfound' | 'error'>('loading')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [retryKey, setRetryKey] = useState(0)
-  const [teams, setTeams] = useState<TeamSummary[] | null>(() => getSelectorMemory().teams)
+  // Memoria del selector de ESTE usuario (vacía si es de otro): equipos y deporte elegido.
+  const [saved] = useState(() => getSelectorMemory(user?.id))
+  const [teams, setTeams] = useState<TeamSummary[] | null>(() => saved.teams)
   const [screen, setScreen] = useState<'detail' | 'team'>('detail')
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [archiving, setArchiving] = useState(false)
@@ -63,6 +65,17 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
   // Título: se revela con clip-path al llegar desde el momento pico (solo en 3D).
   const [revealed, setRevealed] = useState(!(fromPico && is3d))
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const teamTitleRef = useRef<HTMLHeadingElement>(null)
+
+  // SPEC §5.4: el detalle abre arriba (desde una grilla 2D ya scrolleada, por ejemplo).
+  useEffect(() => {
+    window.scrollTo?.(0, 0)
+  }, [venueId])
+
+  // Pantalla intermedia "Arma tu equipo": foco a su título al entrar (una vez).
+  useEffect(() => {
+    if (screen === 'team') teamTitleRef.current?.focus({ preventScroll: true })
+  }, [screen])
 
   useEffect(() => {
     if (venueId === undefined || accessToken === null) return undefined
@@ -92,7 +105,8 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
     listTeams(accessToken, controller.signal)
       .then((list) => setTeams(list))
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) logoutOn401(error)
+        if (controller.signal.aborted || logoutOn401(error)) return
+        setTeams(null) // Sin equipos confiables: "Jugar aquí" sin equipo preseleccionado.
       })
     return () => controller.abort()
   }, [accessToken, logoutOn401])
@@ -123,6 +137,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
     setArchiveError(null)
     try {
       await archiveVenue(venue.id, accessToken)
+      forgetSelectorList()
       showToast('Cancha archivada')
       navigate(ROUTES.venues)
     } catch (error) {
@@ -196,7 +211,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
   // Identidad: user del login o, tras boot por refresh (user null), el sub del JWT.
   const myUserId = user?.id ?? decodeJwtSubject(accessToken ?? '')
   const isOwner = myUserId !== null && myUserId === venue.owner.id
-  const plan = playPlan(venue, teams, getSelectorMemory().sport)
+  const plan = playPlan(venue, teams, saved.sport)
   const comuna = comunaLabel(venue)
   const hasLatLng = venue.lat !== null && venue.lng !== null
 
@@ -208,7 +223,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
             <span aria-hidden="true">←</span> Volver a la cancha
           </button>
           <p className="pzc-eyebrow pzc-detail__eyebrow">Tu plantel</p>
-          <h1 id="team-title" className="pzc-h1" tabIndex={-1} ref={(el) => el?.focus({ preventScroll: true })}>
+          <h1 id="team-title" className="pzc-h1" tabIndex={-1} ref={teamTitleRef}>
             Arma tu equipo de {SPORT_NAME[plan.sport]}
           </h1>
           <p className="pzc-muted pzc-detail__lead">

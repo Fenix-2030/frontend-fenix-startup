@@ -55,19 +55,23 @@ interface ListResult {
  * El estado se deriva de una clave de consulta: el efecto solo pide datos y aplica resultados
  * en callbacks (sin setState síncrono dentro del efecto).
  */
-export function useVenueSelector({ animated }: { animated: boolean }) {
-  const { accessToken } = useAuth()
+export function useVenueSelector({ animated, restore = false }: { animated: boolean; restore?: boolean }) {
+  const { user, accessToken } = useAuth()
+  const owner = user?.id ?? null
+  // Memoria del usuario actual (vacía si es de otro). El listado solo se reutiliza al volver.
+  const [saved] = useState(() => getSelectorMemory(owner))
+  const savedList = restore ? saved.list : null
   const logoutOn401 = useLogoutOn401()
 
-  const [teams, setTeams] = useState<TeamSummary[] | null>(() => getSelectorMemory().teams)
+  const [teams, setTeams] = useState<TeamSummary[] | null>(() => saved.teams)
   const [comunas, setComunas] = useState<Comuna[]>(() => getCachedComunas() ?? [])
   // SCRUM-118: al volver del detalle se parte de los filtros y del listado recordados.
-  const [sport, setSport] = useState<SportToken | null>(() => getSelectorMemory().sport)
-  const [comuna, setComuna] = useState<ComunaFilter>(() => getSelectorMemory().comuna)
+  const [sport, setSport] = useState<SportToken | null>(() => saved.sport)
+  const [comuna, setComuna] = useState<ComunaFilter>(() => saved.comuna)
   const [retryKey, setRetryKey] = useState(0)
 
-  const [result, setResult] = useState<ListResult | null>(() => getSelectorMemory().list)
-  const restoredRef = useRef<ListResult | null>(getSelectorMemory().list)
+  const [result, setResult] = useState<ListResult | null>(() => savedList)
+  const restoredRef = useRef<ListResult | null>(savedList)
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null)
   const [moreError, setMoreError] = useState<{ key: string; message: string } | null>(null)
   const [phaseState, setPhaseState] = useState<Phase>('idle')
@@ -88,7 +92,7 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
       .then((list) => {
         // Si son los mismos equipos, se conserva la referencia (no cambia la consulta).
         setTeams((prev) => (prev && JSON.stringify(prev) === JSON.stringify(list) ? prev : list))
-        rememberSelector({ teams: list })
+        rememberSelector(owner, { teams: list })
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || logoutOn401(err)) return
@@ -100,7 +104,7 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
       })
       .catch(() => undefined) // El combobox queda solo con "Todas las comunas".
     return () => controller.abort()
-  }, [accessToken, logoutOn401])
+  }, [accessToken, logoutOn401, owner])
 
   const captainTeam = teams?.find((t) => t.myRole === 'capitan')
   const effectiveSport: SportToken = sport ?? captainTeam?.sport ?? 'futbol'
@@ -176,11 +180,11 @@ export function useVenueSelector({ animated }: { animated: boolean }) {
   const listRef = useRef<ListResult | null>(null)
   useEffect(() => {
     listRef.current = current
-    if (current) rememberSelector({ list: current })
-  }, [current])
+    if (current) rememberSelector(owner, { list: current })
+  }, [current, owner])
   useEffect(() => {
-    rememberSelector({ sport, comuna })
-  }, [sport, comuna])
+    rememberSelector(owner, { sport, comuna })
+  }, [sport, comuna, owner])
   const inflightRef = useRef<Promise<number> | null>(null)
 
   /** Una página (o todas las que falten con `all`) del listado `key`. Devuelve cuántas quedan cargadas. */
