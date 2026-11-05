@@ -3,7 +3,10 @@ import {
   DURATION_ERROR,
   END_BEFORE_START_ERROR,
   END_REQUIRED_ERROR,
+  MATCH_MAX_START_DAYS,
+  START_HORIZON_ERROR,
   START_PAST_ERROR,
+  maxStartLocalValue,
   START_REQUIRED_ERROR,
   addMinutesToLocalInput,
   formatLongDay,
@@ -61,6 +64,16 @@ describe('matchSchedule', () => {
 
     it('el inicio debe ser futuro', () => {
       expect(validateSchedule('2026-10-20T11:00', '2026-10-20T12:30', now).startAt).toBe(START_PAST_ERROR)
+    })
+
+    it('SCRUM-115 AC-3: tope de 1 año inclusivo (+365 d ok; +365 d y 1 min → error)', () => {
+      const limit = new Date(now.getTime() + MATCH_MAX_START_DAYS * 24 * 60 * 60 * 1000)
+      const at = (date: Date) => toLocalInputValue(date)
+      const end = (date: Date) => toLocalInputValue(new Date(date.getTime() + 90 * 60_000))
+      expect(validateSchedule(at(limit), end(limit), now).startAt).toBeUndefined()
+      const over = new Date(limit.getTime() + 60_000)
+      expect(validateSchedule(at(over), end(over), now).startAt).toBe(START_HORIZON_ERROR)
+      expect(maxStartLocalValue(now)).toBe(at(limit))
     })
 
     it('el fin debe ser posterior al inicio', () => {

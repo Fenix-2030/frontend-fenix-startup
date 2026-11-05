@@ -2,30 +2,11 @@
  * SCRUM-67 · Hero "Pizarra" (SPEC SCRUM-65 §7). Los colores viven solo en los
  * tokens de `.pz`; el resto del archivo los consume. Las transformaciones y
  * opacidades animadas las escribe el motor (engine.ts) en línea.
+ * SCRUM-76: los tokens `--pz-*` viven en styles/pizarraTokens.css (compartidos con la app).
  */
+@import '../../styles/pizarraTokens.css';
+
 .pz {
-  --pz-carbon: #2b2f33;
-  --pz-carbon-claro: #383d42;
-  --pz-amarillo: #f2c230;
-  --pz-azul: #1f5fae;
-  --pz-azul-hover: #2569be;
-  --pz-texto: #f4f1ea;
-  --pz-texto-2: #d5d0c6;
-  --pz-tile: #bdb8ae;
-  --pz-tinta: #1e2124;
-  --pz-blanco: #ffffff;
-  --pz-gris: #5b6168;
-  --pz-hueso: #e9e5dc;
-  --pz-naranja: #e0782f;
-  --pz-negro: #000000;
-  --pz-sombra: color-mix(in srgb, var(--pz-negro) 40%, transparent);
-
-  --pz-display: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
-  --pz-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --pz-gutter: clamp(14px, 4vw, 56px);
-  --pz-nav-h: 64px;
-  --pz-dock-h: 0px;
-
   position: relative;
   background: var(--pz-carbon);
   color: var(--pz-texto);

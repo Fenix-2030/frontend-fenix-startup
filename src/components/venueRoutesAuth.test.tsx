@@ -41,7 +41,8 @@ describe('RequireAuth en rutas de canchas', () => {
 
   it('renderiza los children cuando hay accessToken', async () => {
     renderProtected({ accessToken: 'at-1' })
-    expect(await screen.findByRole('heading', { name: 'Canchas' })).toBeInTheDocument()
+    // SCRUM-76: el listado es el selector "Encuentra cancha".
+    expect(await screen.findByRole('heading', { level: 1, name: 'Elige tu cancha' })).toBeInTheDocument()
   })
 
   it('renderiza directamente los children autenticados (uso unitario)', () => {

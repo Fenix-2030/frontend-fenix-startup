@@ -28,7 +28,8 @@ export interface TeamSummary {
 
 export interface MemberUser {
   id: string
-  email: string
+  /** SCRUM-96: solo viene si el viewer es capitán; para un jugador la clave no existe. */
+  email?: string
   name: string
 }
 

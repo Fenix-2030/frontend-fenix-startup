@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
@@ -10,7 +10,8 @@ import { getCachedComunas, getComunas } from '../services/comunas'
 import { createMatch, getMatch } from '../services/matches'
 import { listRivals, listTeams, updateTeam } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
-import { listVenues } from '../services/venues'
+import { getVenue, listVenues } from '../services/venues'
+import type { VenueDetail } from '../services/venues'
 import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
 import { makeMatchDetail, makeRival, makeVenue, rivalsPage, venuesPage } from '../test/matches-fixtures'
 import { makeTeamDetail, secondTeamSummary, teamSummary } from '../test/teams-fixtures'
@@ -29,6 +30,7 @@ vi.mock('../services/teams', async (importOriginal) => ({
 vi.mock('../services/venues', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/venues')>()),
   listVenues: vi.fn(),
+  getVenue: vi.fn(),
 }))
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
@@ -106,8 +108,17 @@ async function findToast(text: string) {
   return toast as HTMLElement
 }
 
+// SCRUM-115: reloj congelado (START cae en 2031, fuera del tope de 1 año respecto a la fecha real).
+const NOW = new Date(2031, 2, 1, 12, 0)
+
 describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
     vi.resetAllMocks()
     vi.mocked(getCachedComunas).mockReturnValue(null)
     vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
@@ -369,6 +380,43 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
   })
 
+  it('SCRUM-115 AC-1: #match-start tiene max = hoy + 365 d junto a su min', async () => {
+    const { user } = renderNew()
+    await toVenueStep(user)
+    const input = await screen.findByLabelText('Inicio')
+    expect(input).toHaveAttribute('min', '2031-03-01T12:00')
+    expect(input).toHaveAttribute('max', '2032-02-29T12:00')
+  })
+
+  it('SCRUM-115 AC-2: inicio a hoy + 366 d → mensaje de horizonte, foco en Inicio y sin createMatch', async () => {
+    const { user } = renderNew()
+    await toVenueStep(user)
+    await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: '2032-03-01T12:00' } })
+    expect(screen.getByText('El partido debe ser dentro del próximo año')).toBeInTheDocument()
+    expect(screen.queryByText('El inicio debe ser en el futuro')).not.toBeInTheDocument()
+    await next(user)
+    expect(screen.getByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+    expect(screen.getByLabelText('Inicio')).toHaveAttribute('aria-invalid', 'true')
+    expect(createMatch).not.toHaveBeenCalled()
+  })
+
+  it('SCRUM-115 AC-4: 400 de horizonte del BE (reloj del cliente desfasado) muestra el mensaje de horizonte', async () => {
+    vi.mocked(createMatch).mockRejectedValue(
+      new ApiError('Datos de partido inválidos', 400, [
+        { field: 'startAt', message: 'startAt no puede superar 1 año desde hoy' },
+      ]),
+    )
+    const { user } = renderNew()
+    await toConfirmStep(user)
+    await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+    expect(await screen.findByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
+    expect(screen.getByText('El partido debe ser dentro del próximo año')).toBeInTheDocument()
+    expect(screen.queryByText('El inicio debe ser en el futuro')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+  })
+
   it('400 rivalTeamId → vuelve al paso 2 con el error', async () => {
     vi.mocked(createMatch).mockRejectedValue(
       new ApiError('Datos de partido inválidos', 400, [
@@ -490,6 +538,63 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
       expect(link).toHaveTextContent('se abre en otra pestaña')
+    })
+  })
+
+  describe('SCRUM-118 · "Jugar aquí" llega con ?venueId=', () => {
+    function presetVenue(over: Partial<VenueDetail> = {}): VenueDetail {
+      return {
+        ...makeVenue('v-9', 'Cancha Macul'),
+        archived: false,
+        updatedAt: '2026-10-20T00:00:00.000Z',
+        owner: { id: 'usr-7', nombre: 'Rosa' },
+        ...over,
+      }
+    }
+
+    it('la cancha queda preseleccionada en el paso 3 aunque no esté en la primera página', async () => {
+      vi.mocked(getVenue).mockResolvedValue(presetVenue())
+      const { user } = renderNew('/partidos/nuevo?teamId=team-1&venueId=v-9')
+      await toVenueStep(user)
+      expect(getVenue).toHaveBeenCalledWith('v-9', 'at-1', expect.anything())
+      expect(await screen.findByRole('radio', { name: 'Cancha Macul' })).toBeChecked()
+      fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: START } })
+      await next(user)
+      expect(await screen.findByRole('heading', { name: /Paso 4 de 4: Confirmar/ })).toBeInTheDocument()
+      expect(screen.getByText(/Cancha Macul ·/)).toBeInTheDocument()
+    })
+
+    it('si la cancha está en la lista, ese radio queda marcado', async () => {
+      vi.mocked(getVenue).mockResolvedValue(presetVenue({ id: 'v-2', name: 'Cancha Maipú' }))
+      const { user } = renderNew('/partidos/nuevo?venueId=v-2')
+      await toVenueStep(user)
+      expect(await screen.findByRole('radio', { name: 'Cancha Maipú' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: 'Cancha Ñuñoa' })).not.toBeChecked()
+    })
+
+    it('cancha de otro deporte: no se preselecciona', async () => {
+      vi.mocked(getVenue).mockResolvedValue(presetVenue({ sports: ['basquetbol'] }))
+      const { user } = renderNew('/partidos/nuevo?venueId=v-9')
+      await toVenueStep(user)
+      await screen.findByRole('radio', { name: 'Cancha Ñuñoa' })
+      expect(screen.queryByRole('radio', { name: 'Cancha Macul' })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('radio').every((r) => !(r as HTMLInputElement).checked)).toBe(true)
+    })
+
+    it('cancha archivada: no se preselecciona', async () => {
+      vi.mocked(getVenue).mockResolvedValueOnce(presetVenue({ archived: true }))
+      const first = renderNew('/partidos/nuevo?venueId=v-9')
+      await toVenueStep(first.user)
+      await screen.findByRole('radio', { name: 'Cancha Ñuñoa' })
+      expect(screen.queryByRole('radio', { name: 'Cancha Macul' })).not.toBeInTheDocument()
+    })
+
+    it('un error al leer la cancha se ignora y el paso 3 funciona normal', async () => {
+      vi.mocked(getVenue).mockRejectedValue(new ApiError('No encontrado', 404))
+      const { user } = renderNew('/partidos/nuevo?venueId=v-404')
+      await toVenueStep(user)
+      await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+      expect(screen.getByRole('radio', { name: 'Cancha Ñuñoa' })).toBeChecked()
     })
   })
 })

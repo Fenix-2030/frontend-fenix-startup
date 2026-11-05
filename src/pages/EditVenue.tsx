@@ -15,6 +15,7 @@ import { parseLatLng } from '../utils/venueValidation'
 import { VenueForm } from './VenueForm'
 import type { VenueFormValues } from './VenueForm'
 import { errorMessage } from '../utils/errors'
+import { forgetSelectorList } from '../features/canchas/selectorMemory'
 
 function sameSports(a: VenueDetail['sports'], b: VenueFormValues['sports']): boolean {
   return a.length === b.length && a.every((sport, index) => sport === b[index])
@@ -146,6 +147,7 @@ export function EditVenue() {
 
     try {
       const updated = await updateVenue(current.id, payload, accessToken)
+      forgetSelectorList() // El selector vuelve a pedir el listado con los datos nuevos.
       showToast('Cambios guardados')
       navigate(venueDetailPath(updated.id))
     } catch (error) {

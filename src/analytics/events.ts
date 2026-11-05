@@ -14,7 +14,7 @@ export type AuthMethod = 'email' | 'google'
  */
 export type HeroCtaParams =
   | { location: 'hero'; placement: 'inicio' | 'final' | 'barra' | 'cabecera' }
-  | { location: 'landing'; placement: 'cierre' }
+  | { location: 'landing'; placement: 'cierre' | 'demo' }
 export type HeroCtaPlacement = HeroCtaParams['placement']
 
 /**
@@ -27,12 +27,19 @@ export type HeroCtaPlacement = HeroCtaParams['placement']
  * - `cta_crear_cuenta` / `cta_login`: parámetros `location` ('hero' | 'landing') y `placement`
  *   ('inicio' | 'final' | 'barra' | 'cabecera' | 'cierre'); `landing` solo con `cierre`.
  *   Un activador que filtre `location = hero` NO verá los CTA del cierre.
+ * - SCRUM-72: `placement: 'demo'` (con `location: 'landing'`) para los CTA de la demo
+ *   "1 · Arma tu equipo". `demo_equipo_inicio` (sin parámetros, una vez por visita, al primer
+ *   gesto) y `demo_equipo_completada` (`sport`: 'futbol' | 'basket'). Nunca el nombre del equipo.
  */
 export type AnalyticsEvent =
   | { name: 'cta_crear_cuenta'; params: HeroCtaParams }
   | { name: 'cta_login'; params: HeroCtaParams }
   /** Profundidad del recorrido del hero; una vez por umbral y visita. */
   | { name: 'hero_scroll'; params: { percent: 25 | 50 | 75 | 100 } }
+  /** SCRUM-72: primer gesto en la demo "Arma tu equipo" de la landing. */
+  | { name: 'demo_equipo_inicio'; params?: undefined }
+  /** SCRUM-72: la demo llegó a 5 jugadores. Sin PII: nunca el nombre del equipo. */
+  | { name: 'demo_equipo_completada'; params: { sport: 'futbol' | 'basket' } }
   | { name: 'sign_up'; params: { method: AuthMethod } }
   | { name: 'login'; params: { method: AuthMethod } }
   | { name: 'create_team'; params: { sport: string } }
