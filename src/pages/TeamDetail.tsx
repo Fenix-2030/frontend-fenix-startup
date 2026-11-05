@@ -295,7 +295,9 @@ export function TeamDetail() {
                   <li key={member.userId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-bold">{member.user.name}</p>
-                      <p className="truncate text-sm text-tiza">{member.user.email}</p>
+                      {isCaptain && member.user.email ? (
+                        <p className="truncate text-sm text-tiza">{member.user.email}</p>
+                      ) : null}
                       <p className="text-sm text-tiza">Se unió el {formatDate(member.joinedAt)}</p>
                     </div>
                     <div className="flex items-center gap-2">

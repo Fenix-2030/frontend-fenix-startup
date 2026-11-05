@@ -65,6 +65,15 @@ function memberRow(email: string): HTMLElement {
   return row as HTMLElement
 }
 
+/** Forma real del BE (SCRUM-96) para un jugador: miembros sin la clave `email`. */
+function playerView(): TeamDetailType {
+  const strip = (m: (typeof captainMember)): typeof captainMember => ({
+    ...m,
+    user: { id: m.user.id, name: m.user.name },
+  })
+  return makeTeamDetail({ members: [strip(captainMember), strip(playerMember)] })
+}
+
 describe('TeamDetail (Detalle de equipo)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -134,9 +143,9 @@ describe('TeamDetail (Detalle de equipo)', () => {
   })
 
   it('AC-F4 jugador: ve miembros y roles pero NINGUNA acción del capitán', async () => {
-    renderDetail('jugador')
+    renderDetail('jugador', playerView())
 
-    expect(await screen.findByText('bob@example.com')).toBeInTheDocument()
+    expect(await screen.findByText('Bob')).toBeInTheDocument()
     expect(screen.getByText('Capitán')).toBeInTheDocument()
     // Badge de rol propio en el header + badge del jugador en su fila.
     expect(screen.getAllByText('Jugador')).toHaveLength(2)
@@ -146,6 +155,31 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
+  })
+
+  it('SCRUM-110 AC-1: jugador sin email en miembros ve nombre, rol y fecha, sin email ni "undefined"', async () => {
+    renderDetail('jugador', playerView())
+
+    expect(await screen.findByText('Bob')).toBeInTheDocument()
+    expect(screen.getByText('Ana')).toBeInTheDocument()
+    expect(screen.getAllByText(/Se unió el/)).toHaveLength(2)
+    expect(screen.queryByText(/@example\.com/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
+  })
+
+  it('SCRUM-110 AC-2: capitán con email ve el email de cada miembro', async () => {
+    renderDetail('capitan')
+
+    expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
+    expect(screen.getByText('bob@example.com')).toBeInTheDocument()
+  })
+
+  it('SCRUM-110 AC-3: jugador con email enviado por error del servidor NO lo ve', async () => {
+    renderDetail('jugador')
+
+    expect(await screen.findByText('Bob')).toBeInTheDocument()
+    expect(screen.queryByText('ana@example.com')).not.toBeInTheDocument()
+    expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
   })
 
   it('AC-F6/F7: el capitán NO puede quitarse ni degradarse (controles deshabilitados + tooltip)', async () => {
@@ -280,7 +314,9 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(await screen.findByText('Bob')).toBeInTheDocument()
     // Invariante UI: un solo badge "Capitán" (el promovido); el anterior es "Jugador".
     expect(screen.getAllByText('Capitán')).toHaveLength(1)
-    expect(within(memberRow('ana@example.com')).getByText('Jugador')).toBeInTheDocument()
+    expect(within(memberRow('Ana')).getByText('Jugador')).toBeInTheDocument()
+    // Tras ceder la capitanía el viewer pasa a jugador: ya no ve emails (SCRUM-110).
+    expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
   })
 
   it('AC-F7 quitar: confirmación y tras 204 el miembro desaparece', async () => {
