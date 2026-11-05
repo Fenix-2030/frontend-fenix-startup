@@ -13,7 +13,13 @@ export const MATCH_MAX_DURATION_MINUTES = 6 * 60
 export const MATCH_DEFAULT_DURATION_MINUTES = 90
 
 export const START_REQUIRED_ERROR = 'Elige la fecha y hora de inicio'
+/** Horizonte máximo del inicio (SCRUM-93 en el BE: `startAt <= now + 365 d`, inclusivo). */
+export const MATCH_MAX_START_DAYS = 365
+const MATCH_MAX_START_MS = MATCH_MAX_START_DAYS * 24 * 60 * 60 * 1000
 export const START_PAST_ERROR = 'El inicio debe ser en el futuro'
+export const START_HORIZON_ERROR = 'El partido debe ser dentro del próximo año'
+/** Mensaje del BE (SCRUM-93) para el tope de 1 año; se mapea a `START_HORIZON_ERROR`. */
+export const BACKEND_START_HORIZON_MESSAGE = 'startAt no puede superar 1 año desde hoy'
 export const END_REQUIRED_ERROR = 'Elige la fecha y hora de fin'
 export const END_BEFORE_START_ERROR = 'El fin debe ser posterior al inicio'
 export const DURATION_ERROR = 'La duración debe ser entre 15 minutos y 6 horas'
@@ -123,6 +129,11 @@ export interface ScheduleErrors {
   endAt?: string
 }
 
+/** Tope de `max` del input de inicio: hoy + 365 d (los segundos se truncan, queda bajo el límite del BE). */
+export function maxStartLocalValue(now: Date = new Date()): string {
+  return toLocalInputValue(new Date(now.getTime() + MATCH_MAX_START_MS))
+}
+
 /**
  * Validación del horario: inicio requerido y futuro, fin requerido y posterior,
  * duración de 15 min a 6 h. `now` inyectable para tests deterministas.
@@ -135,6 +146,8 @@ export function validateSchedule(startValue: string, endValue: string, now: Date
     errors.startAt = START_REQUIRED_ERROR
   } else if (start.getTime() <= now.getTime()) {
     errors.startAt = START_PAST_ERROR
+  } else if (start.getTime() > now.getTime() + MATCH_MAX_START_MS) {
+    errors.startAt = START_HORIZON_ERROR
   }
   if (end === null) {
     errors.endAt = END_REQUIRED_ERROR

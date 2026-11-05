@@ -39,11 +39,14 @@ import { errorMessage } from '../utils/errors'
 import {
   END_BEFORE_START_ERROR,
   MATCH_DEFAULT_DURATION_MINUTES,
+  BACKEND_START_HORIZON_MESSAGE,
+  START_HORIZON_ERROR,
   START_PAST_ERROR,
   addMinutesToLocalInput,
   formatMatchRange,
   localInputToIso,
   toLocalInputValue,
+  maxStartLocalValue,
   validateSchedule,
 } from '../utils/matchSchedule'
 import type { ScheduleErrors } from '../utils/matchSchedule'
@@ -112,6 +115,7 @@ export function NewMatch() {
   const [scheduleTouched, setScheduleTouched] = useState<{ startAt?: boolean; endAt?: boolean }>({})
   const [scheduleErrors, setScheduleErrors] = useState<ScheduleErrors>({})
   const [minStart] = useState(() => toLocalInputValue(new Date()))
+  const [maxStart] = useState(() => maxStartLocalValue())
   const [step, setStep] = useState(TEAM_STEP)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
@@ -388,8 +392,13 @@ export function NewMatch() {
     // Los mensajes del BE para fechas son técnicos ("startAt debe ser una fecha ISO 8601…"):
     // se muestran los propios del cliente (revalidando con la hora actual).
     const schedule = validateSchedule(startAt, endAt)
+    // SCRUM-115: si el BE rechaza por horizonte y el cliente no lo detectó (reloj desfasado),
+    // se muestra el mensaje de horizonte y nunca el de "futuro".
+    const serverStartHorizon = error.errors.some(
+      (item) => item.field === 'startAt' && item.message === BACKEND_START_HORIZON_MESSAGE,
+    )
     const scheduleMessages: Partial<Record<string, string>> = {
-      startAt: schedule.startAt ?? START_PAST_ERROR,
+      startAt: schedule.startAt ?? (serverStartHorizon ? START_HORIZON_ERROR : START_PAST_ERROR),
       endAt: schedule.endAt ?? END_BEFORE_START_ERROR,
     }
     for (const item of error.errors) {
@@ -594,6 +603,7 @@ export function NewMatch() {
                         type="datetime-local"
                         value={startAt}
                         min={minStart}
+                        max={maxStart}
                         onChange={(event) => onStartChange(event.target.value)}
                         disabled={submitting}
                         aria-invalid={startError ? true : undefined}
