@@ -74,6 +74,20 @@ describe('venues service', () => {
     )
   })
 
+  it('SCRUM-76: listVenues envía comunaId junto con forTeamId', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ status: 'success', data: { venues: [], total: 0, limit: 12, offset: 0 } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listVenues({ sport: 'futbol', forTeamId: 't-1', comunaId: 'nunoa', limit: 12, offset: 0 }, 'at-1')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues?sport=futbol&forTeamId=t-1&comunaId=nunoa&limit=12&offset=0`,
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+
   it('listVenues omite los filtros vacíos y los que no se pasan', async () => {
     const fetchMock = vi
       .fn()

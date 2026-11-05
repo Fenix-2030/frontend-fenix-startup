@@ -146,7 +146,8 @@ describe('VenueDetail (AC-F5, AC-F7)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Archivar' }))
 
     expect(archiveVenue).toHaveBeenCalledWith('v-1', 'at-1')
-    expect(await screen.findByRole('heading', { name: 'Canchas' })).toBeInTheDocument()
+    // SCRUM-76: el listado es el selector "Encuentra cancha".
+    expect(await screen.findByRole('heading', { level: 1, name: 'Elige tu cancha' })).toBeInTheDocument()
     expect(screen.getByText('Cancha archivada')).toBeInTheDocument()
   })
 

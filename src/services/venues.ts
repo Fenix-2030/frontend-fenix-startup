@@ -76,6 +76,8 @@ export interface VenueListParams {
   sport?: SportToken
   /** SCRUM-47: ordena primero las canchas en las comunas de este equipo. */
   forTeamId?: string
+  /** SCRUM-76: solo canchas de esta comuna (id del catálogo). Combina con `forTeamId`. */
+  comunaId?: string
   limit?: number
   offset?: number
 }
@@ -107,6 +109,9 @@ export async function listVenues(
   }
   if (params.forTeamId) {
     query.set('forTeamId', params.forTeamId)
+  }
+  if (params.comunaId) {
+    query.set('comunaId', params.comunaId)
   }
   if (params.limit !== undefined) {
     query.set('limit', String(params.limit))
