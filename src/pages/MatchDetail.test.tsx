@@ -197,6 +197,16 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(screen.queryByRole('button', { name: 'Saltar' })).not.toBeInTheDocument()
     })
 
+    it('si "Saltar" tenía el foco cuando termina la revelación, el foco pasa al título', async () => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
+      renderDetail()
+      const skip = await screen.findByRole('button', { name: 'Saltar' })
+      act(() => skip.focus())
+      expect(skip).toHaveFocus()
+      expect(await screen.findByRole('button', { name: 'Aceptar' }, { timeout: 2500 })).toBeInTheDocument()
+      await waitFor(() => expect(title()).toHaveFocus())
+    })
+
     it('segunda vez en el mismo dispositivo: entra directo al estado final', async () => {
       window.localStorage.setItem(SEEN_KEY, '1')
       vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
@@ -496,6 +506,18 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(title()).toHaveTextContent('Cancelaste este desafío')
       expect(screen.queryByRole('button', { name: 'Retirar desafío' })).not.toBeInTheDocument()
       await waitFor(() => expect(title()).toHaveFocus())
+    })
+
+    it('"Volver" en la confirmación de retirar no retira y devuelve el foco al botón', async () => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: OWNER }))
+      const { user } = renderDetail()
+      const withdraw = await screen.findByRole('button', { name: 'Retirar desafío' })
+      await user.click(withdraw)
+      await user.click(within(screen.getByRole('dialog', { name: '¿Retirar este desafío?' })).getByRole('button', { name: 'Volver' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(cancelMatch).not.toHaveBeenCalled()
+      expect(title()).toHaveTextContent('Esperando respuesta')
+      await waitFor(() => expect(withdraw).toHaveFocus())
     })
 
     it('retirar con 409: mensaje y relectura', async () => {
