@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ComunaChips } from '../components/ComunaChips'
 import { ComunaPicker } from '../components/ComunaPicker'
+import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
 import { MatchVenuePicker } from '../components/MatchVenuePicker'
 import { RivalPicker } from '../components/RivalPicker'
 import { Spinner } from '../components/Spinner'
@@ -12,11 +13,10 @@ import { TeamAvatar } from '../components/TeamAvatar'
 import { Banner } from '../components/ui/Banner'
 import { Button } from '../components/ui/Button'
 import { CourtHeader, Page } from '../components/ui/CourtHeader'
-import { FieldError, Hint, Label } from '../components/ui/Field'
+import { FieldError } from '../components/ui/Field'
 import { MatchupSplit } from '../components/ui/MatchupSplit'
 import {
   CARD_CLASS,
-  INPUT_CLASS,
   LABEL_CLASS,
   RADIO_CARD_CLASS,
   RADIO_INPUT_CLASS,
@@ -28,6 +28,7 @@ import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useToast } from '../context/toast-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
+import { useVenueOccupancy } from '../hooks/useVenueOccupancy'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { createMatch } from '../services/matches'
@@ -36,20 +37,23 @@ import type { RivalTeam, TeamSummary } from '../services/teams'
 import { getVenue } from '../services/venues'
 import type { VenueDetail, VenueSummary } from '../services/venues'
 import { errorMessage } from '../utils/errors'
+import { isConflictError } from '../utils/matchCancellation'
 import {
+  BACKEND_START_HORIZON_MESSAGE,
   END_BEFORE_START_ERROR,
   MATCH_DEFAULT_DURATION_MINUTES,
-  BACKEND_START_HORIZON_MESSAGE,
+  MATCH_MAX_START_DAYS,
   START_HORIZON_ERROR,
   START_PAST_ERROR,
-  addMinutesToLocalInput,
-  formatMatchRange,
-  localInputToIso,
-  toLocalInputValue,
-  maxStartLocalValue,
-  validateSchedule,
 } from '../utils/matchSchedule'
-import type { ScheduleErrors } from '../utils/matchSchedule'
+import {
+  SLOT_BUSY_ERROR,
+  dayBounds,
+  formatSantiagoRange,
+  slotAvailability,
+  slotEnd,
+} from '../utils/matchSlots'
+import type { OccupancyBlock } from '../utils/matchSlots'
 
 const NEW_MATCH_STEPS = ['Equipo', 'Rival', 'Cancha y horario', 'Confirmar'] as const
 const TEAM_STEP = 0
@@ -65,6 +69,9 @@ export const VENUE_REQUIRED_ERROR = 'Elige una cancha'
 const TEAMS_LOAD_ERROR = 'No pudimos cargar tus equipos.'
 const SUBMIT_FALLBACK_ERROR = 'No pudimos enviar la propuesta. Intenta de nuevo en unos minutos.'
 const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Intenta de nuevo.'
+export const DAY_REQUIRED_ERROR = 'Elige el día del partido'
+export const SLOT_REQUIRED_ERROR = 'Elige la hora de inicio'
+const MATCH_MAX_START_MS = MATCH_MAX_START_DAYS * 24 * 60 * 60 * 1000
 
 const STEP_HEADING_ID = 'new-match-step-heading'
 const TEAMS_FIELDSET_ID = 'new-match-team'
@@ -75,8 +82,41 @@ const FIELD_STEPS: Record<string, { step: number; focus: string }> = {
   proposerTeamId: { step: TEAM_STEP, focus: STEP_HEADING_ID },
   rivalTeamId: { step: RIVAL_STEP, focus: STEP_HEADING_ID },
   venueId: { step: VENUE_STEP, focus: STEP_HEADING_ID },
-  startAt: { step: VENUE_STEP, focus: 'match-start' },
-  endAt: { step: VENUE_STEP, focus: 'match-end' },
+  startAt: { step: VENUE_STEP, focus: MATCH_START_ID },
+  endAt: { step: VENUE_STEP, focus: MATCH_DURATION_ID },
+}
+
+/** Mensajes técnicos del BE para fechas ("startAt debe ser una fecha ISO 8601…"): no se muestran. */
+const TECHNICAL_SCHEDULE_MESSAGE = /startAt|endAt|ISO 8601/
+
+type ScheduleErrors = { day?: string; startAt?: string }
+
+/**
+ * Validación del horario elegido (SCRUM-63): día e inicio requeridos; el inicio no
+ * puede haber pasado, superar 1 año ni cruzarse con un bloque ocupado.
+ */
+function validateSlot(
+  dayKey: string,
+  startIso: string,
+  duration: number,
+  blocks: readonly OccupancyBlock[],
+  now: Date,
+): ScheduleErrors {
+  if (dayKey === '') {
+    return { day: DAY_REQUIRED_ERROR, startAt: SLOT_REQUIRED_ERROR }
+  }
+  if (startIso === '') {
+    return { startAt: SLOT_REQUIRED_ERROR }
+  }
+  const start = new Date(startIso)
+  const availability = slotAvailability(start, duration, blocks, now)
+  if (availability.disabled) {
+    return { startAt: availability.reason === 'past' ? START_PAST_ERROR : SLOT_BUSY_ERROR }
+  }
+  if (start.getTime() > now.getTime() + MATCH_MAX_START_MS) {
+    return { startAt: START_HORIZON_ERROR }
+  }
+  return {}
 }
 
 type TeamsState =
@@ -84,7 +124,9 @@ type TeamsState =
   | { status: 'error'; message: string }
   | { status: 'ready'; teams: TeamSummary[] }
 
-type FieldErrors = Partial<Record<'teamId' | 'comunaIds' | 'rivalTeamId' | 'venueId' | 'startAt' | 'endAt', string>>
+type FieldErrors = Partial<
+  Record<'teamId' | 'comunaIds' | 'rivalTeamId' | 'venueId' | 'day' | 'startAt' | 'endAt', string>
+>
 
 
 /** /partidos/nuevo — propuesta en 4 pasos: equipo, rival, cancha y horario, confirmar. */
@@ -109,13 +151,11 @@ export function NewMatch() {
   const [rival, setRival] = useState<RivalTeam | null>(null)
   const [venueChoice, setVenue] = useState<VenueSummary | null>(null)
   const [presetVenue, setPresetVenue] = useState<VenueDetail | null>(null)
-  const [startAt, setStartAt] = useState('')
-  const [endAt, setEndAt] = useState('')
-  const [endEdited, setEndEdited] = useState(false)
-  const [scheduleTouched, setScheduleTouched] = useState<{ startAt?: boolean; endAt?: boolean }>({})
-  const [scheduleErrors, setScheduleErrors] = useState<ScheduleErrors>({})
-  const [minStart] = useState(() => toLocalInputValue(new Date()))
-  const [maxStart] = useState(() => maxStartLocalValue())
+  // SCRUM-63: día en Chile (hoy por defecto), duración en bloques e inicio elegido (ISO UTC).
+  const [bounds] = useState(() => dayBounds())
+  const [dayKey, setDayKey] = useState(bounds.min)
+  const [duration, setDuration] = useState<number>(MATCH_DEFAULT_DURATION_MINUTES)
+  const [startIso, setStartIso] = useState('')
   const [step, setStep] = useState(TEAM_STEP)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
@@ -183,11 +223,6 @@ export function NewMatch() {
     setFocusRequest({ target: STEP_HEADING_ID })
   }, [teamId])
 
-  if (accessToken === null) {
-    return null // RequireAuth redirige; defensivo.
-  }
-  const token = accessToken
-
   const teams = teamsState.status === 'ready' ? teamsState.teams : []
   const team = teams.find((item) => item.id === teamId) ?? null
   // La cancha preseleccionada vale solo si es del deporte del equipo y no está archivada; una
@@ -195,6 +230,25 @@ export function NewMatch() {
   const presetFits =
     presetVenue !== null && team !== null && !presetVenue.archived && presetVenue.sports.includes(team.sport)
   const venue = venueChoice ?? (presetFits ? presetVenue : null)
+
+  // Ocupación de la cancha para el día elegido: solo desde el paso "Cancha y horario".
+  const { state: occupancy, reload: reloadOccupancy } = useVenueOccupancy(
+    accessToken,
+    step >= VENUE_STEP && venue !== null ? venue.id : null,
+    dayKey,
+  )
+
+  if (accessToken === null) {
+    return null // RequireAuth redirige; defensivo.
+  }
+  const token = accessToken
+  const now = new Date()
+  const blocks = occupancy.status === 'ready' ? occupancy.blocks : []
+  // Un inicio que pasó a chocar (otra duración, ocupación recargada) o que ya pasó queda
+  // deseleccionado, con su error de campo.
+  const slotErrors = validateSlot(dayKey, startIso, duration, blocks, now)
+  const selectedStart = startIso !== '' && slotErrors.startAt === undefined ? startIso : ''
+  const startConflict = startIso !== '' ? slotErrors.startAt : undefined
   const teamNeedsComunas = team !== null && (team.comunas.length === 0 || noComunasTeams.includes(team.id))
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
   const isFinalStep = step === CONFIRM_STEP
@@ -266,26 +320,31 @@ export function NewMatch() {
     }
   }
 
-  function updateSchedule(nextStart: string, nextEnd: string, touched: { startAt?: boolean; endAt?: boolean }): void {
-    setStartAt(nextStart)
-    setEndAt(nextEnd)
-    setScheduleTouched(touched)
-    setScheduleErrors(validateSchedule(nextStart, nextEnd))
+  function onDayChange(value: string): void {
+    setDayKey(value)
+    // Otro día → otra grilla: el inicio elegido ya no vale.
+    setStartIso('')
+    clearError('day')
+    clearError('startAt')
+  }
+
+  function onStartChange(iso: string): void {
+    setStartIso(iso)
     clearError('startAt')
     clearError('endAt')
   }
 
-  function onStartChange(value: string): void {
-    // Con el fin vacío se sugiere una duración de 90 minutos.
-    // Mientras el usuario no edite el fin, este sigue al inicio (+90 min).
-    const nextEnd =
-      (endAt === '' || !endEdited) && value !== '' ? addMinutesToLocalInput(value, MATCH_DEFAULT_DURATION_MINUTES) : endAt
-    updateSchedule(value, nextEnd, { ...scheduleTouched, startAt: true })
+  function onDurationChange(minutes: number): void {
+    setDuration(minutes)
+    clearError('endAt')
+    clearError('startAt')
   }
 
-  function onEndChange(value: string): void {
-    setEndEdited(true)
-    updateSchedule(startAt, value, { ...scheduleTouched, endAt: true })
+  /** Errores del horario y el elemento a enfocar (primero el día, luego el inicio). */
+  function scheduleCheck(): { errors: FieldErrors; focus: string | null } {
+    const errors: FieldErrors = { ...validateSlot(dayKey, startIso, duration, blocks, new Date()) }
+    const focus = errors.day ? MATCH_DAY_ID : errors.startAt ? MATCH_START_ID : null
+    return { errors, focus }
   }
 
   /** Errores del paso actual (validación del cliente). */
@@ -302,12 +361,11 @@ export function NewMatch() {
       return { errors: { rivalTeamId: RIVAL_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
     }
     if (step === VENUE_STEP) {
-      const errors: FieldErrors = { ...validateSchedule(startAt, endAt) }
+      const schedule = scheduleCheck()
       if (venue === null) {
-        errors.venueId = VENUE_REQUIRED_ERROR
+        return { errors: { ...schedule.errors, venueId: VENUE_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
       }
-      const focus = errors.venueId ? STEP_HEADING_ID : errors.startAt ? 'match-start' : errors.endAt ? 'match-end' : null
-      return { errors, focus }
+      return schedule
     }
     return { errors: {}, focus: null }
   }
@@ -316,10 +374,6 @@ export function NewMatch() {
     const { errors, focus } = stepErrors()
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
-      if (step === VENUE_STEP) {
-        setScheduleTouched({ startAt: true, endAt: true })
-        setScheduleErrors(validateSchedule(startAt, endAt))
-      }
       setGeneralError(null)
       if (focus) {
         setFocusRequest({ target: focus })
@@ -347,23 +401,22 @@ export function NewMatch() {
     }
     setGeneralError(null)
     // El usuario pudo quedarse en el resumen hasta que el inicio pasó: se revalida antes del POST.
-    const schedule = validateSchedule(startAt, endAt)
-    if (schedule.startAt || schedule.endAt) {
-      setFieldErrors(schedule)
-      setScheduleErrors(schedule)
-      setScheduleTouched({ startAt: true, endAt: true })
+    const schedule = scheduleCheck()
+    if (schedule.focus !== null) {
+      setFieldErrors(schedule.errors)
       setStep(VENUE_STEP)
-      setFocusRequest({ target: schedule.startAt ? 'match-start' : 'match-end' })
+      setFocusRequest({ target: schedule.focus })
       return
     }
     setFieldErrors({})
     setSubmitting(true)
+    const start = new Date(startIso)
     try {
       const match = await createMatch(token, {
         sport: team.sport,
         venueId: venue.id,
-        startAt: localInputToIso(startAt),
-        endAt: localInputToIso(endAt),
+        startAt: start.toISOString(),
+        endAt: slotEnd(start, duration).toISOString(),
         proposerTeamId: team.id,
         rivalTeamId: rival.id,
       })
@@ -380,6 +433,15 @@ export function NewMatch() {
         applyServerErrors(error)
         return
       }
+      // 409 "la cancha ya tiene un partido confirmado en ese horario": se vuelve al paso del
+      // horario con el mensaje del BE y se recarga la ocupación para ver el bloque tomado.
+      if (isConflictError(error)) {
+        setGeneralError(error.message)
+        setStep(VENUE_STEP)
+        reloadOccupancy()
+        setFocusRequest({ target: STEP_HEADING_ID })
+        return
+      }
       setGeneralError(errorMessage(error, SUBMIT_FALLBACK_ERROR))
     }
   }
@@ -389,17 +451,24 @@ export function NewMatch() {
     const mapped: FieldErrors = {}
     let target: { step: number; focus: string } | null = null
     const general: string[] = []
-    // Los mensajes del BE para fechas son técnicos ("startAt debe ser una fecha ISO 8601…"):
-    // se muestran los propios del cliente (revalidando con la hora actual).
-    const schedule = validateSchedule(startAt, endAt)
+    // Los mensajes técnicos del BE para fechas ("startAt debe ser una fecha ISO 8601…") no se
+    // muestran: van los del cliente (revalidando con la hora actual). Los legibles (":00 o :30",
+    // "60, 90 o 120 minutos") sí.
+    const schedule = validateSlot(dayKey, startIso, duration, blocks, new Date())
     // SCRUM-115: si el BE rechaza por horizonte y el cliente no lo detectó (reloj desfasado),
     // se muestra el mensaje de horizonte y nunca el de "futuro".
     const serverStartHorizon = error.errors.some(
       (item) => item.field === 'startAt' && item.message === BACKEND_START_HORIZON_MESSAGE,
     )
-    const scheduleMessages: Partial<Record<string, string>> = {
-      startAt: schedule.startAt ?? (serverStartHorizon ? START_HORIZON_ERROR : START_PAST_ERROR),
-      endAt: schedule.endAt ?? END_BEFORE_START_ERROR,
+    const readable = (message: string, fallback: string) => (TECHNICAL_SCHEDULE_MESSAGE.test(message) ? fallback : message)
+    const scheduleMessage = (item: { field: string; message: string }): string | undefined => {
+      if (item.field === 'startAt') {
+        return schedule.startAt ?? (serverStartHorizon ? START_HORIZON_ERROR : readable(item.message, START_PAST_ERROR))
+      }
+      if (item.field === 'endAt') {
+        return readable(item.message, END_BEFORE_START_ERROR)
+      }
+      return undefined
     }
     for (const item of error.errors) {
       const location = FIELD_STEPS[item.field]
@@ -409,16 +478,13 @@ export function NewMatch() {
       }
       const key = item.field === 'proposerTeamId' ? 'teamId' : (item.field as keyof FieldErrors)
       if (mapped[key] === undefined) {
-        mapped[key] = scheduleMessages[item.field] ?? item.message
+        mapped[key] = scheduleMessage(item) ?? item.message
       }
       if (target === null || location.step < target.step) {
         target = location
       }
     }
     setFieldErrors(mapped)
-    if (mapped.startAt || mapped.endAt) {
-      setScheduleTouched({ startAt: true, endAt: true })
-    }
     setGeneralError(general.length > 0 ? general.join(' ') : target === null ? errorMessage(error) : null)
     if (target !== null) {
       setStep(target.step)
@@ -426,9 +492,8 @@ export function NewMatch() {
     }
   }
 
-  // Errores del horario: los del BE pisan a los del cliente; los del cliente solo si el campo se tocó.
-  const startError = fieldErrors.startAt ?? (scheduleTouched.startAt ? scheduleErrors.startAt : undefined)
-  const endError = fieldErrors.endAt ?? (scheduleTouched.endAt ? scheduleErrors.endAt : undefined)
+  // Errores del horario: los del envío/BE pisan al conflicto derivado del inicio elegido.
+  const startError = fieldErrors.startAt ?? startConflict
 
   return (
     <Page
@@ -592,47 +657,7 @@ export function NewMatch() {
             ) : null}
 
             {step === VENUE_STEP && team !== null ? (
-              <div className="space-y-4">
-                <fieldset className="space-y-3">
-                  <legend className="text-t3 titulo">Horario</legend>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="match-start">Inicio</Label>
-                      <input
-                        id="match-start"
-                        type="datetime-local"
-                        value={startAt}
-                        min={minStart}
-                        max={maxStart}
-                        onChange={(event) => onStartChange(event.target.value)}
-                        disabled={submitting}
-                        aria-invalid={startError ? true : undefined}
-                        aria-describedby={startError ? 'match-start-error' : undefined}
-                        className={INPUT_CLASS}
-                      />
-                      {startError ? <FieldError id="match-start-error">{startError}</FieldError> : null}
-                    </div>
-                    <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="match-end">Fin</Label>
-                      <input
-                        id="match-end"
-                        type="datetime-local"
-                        value={endAt}
-                        min={startAt || minStart}
-                        onChange={(event) => onEndChange(event.target.value)}
-                        disabled={submitting}
-                        aria-invalid={endError ? true : undefined}
-                        aria-describedby={endError ? 'match-end-error' : 'match-end-hint'}
-                        className={INPUT_CLASS}
-                      />
-                      {endError ? (
-                        <FieldError id="match-end-error">{endError}</FieldError>
-                      ) : (
-                        <Hint id="match-end-hint">Entre 15 minutos y 6 horas</Hint>
-                      )}
-                    </div>
-                  </div>
-                </fieldset>
+              <div className="space-y-6">
                 <section aria-labelledby="venue-title" className="space-y-2">
                   <h3 id="venue-title" className="text-t3 titulo">
                     Cancha
@@ -651,6 +676,22 @@ export function NewMatch() {
                     disabled={submitting}
                   />
                 </section>
+                <MatchSlotPicker
+                  dayKey={dayKey}
+                  minDay={bounds.min}
+                  maxDay={bounds.max}
+                  onDayChange={onDayChange}
+                  duration={duration}
+                  onDurationChange={onDurationChange}
+                  selectedStart={selectedStart}
+                  onStartChange={onStartChange}
+                  hasVenue={venue !== null}
+                  occupancy={occupancy}
+                  onRetryOccupancy={reloadOccupancy}
+                  errors={{ day: fieldErrors.day, startAt: startError, endAt: fieldErrors.endAt }}
+                  disabled={submitting}
+                  now={now}
+                />
               </div>
             ) : null}
 
@@ -677,7 +718,7 @@ export function NewMatch() {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
                     <dt className="text-tiza">Fecha y hora</dt>
                     <dd className="text-right font-bold">
-                      {formatMatchRange(localInputToIso(startAt), localInputToIso(endAt))}
+                      {formatSantiagoRange(new Date(startIso), slotEnd(new Date(startIso), duration))}
                     </dd>
                   </div>
                 </dl>

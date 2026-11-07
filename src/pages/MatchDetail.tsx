@@ -21,6 +21,13 @@ import { ApiError } from '../services/api'
 import { acceptMatch, cancelMatch, getMatch, rejectMatch } from '../services/matches'
 import type { MatchDetail as MatchDetailData } from '../services/matches'
 import { errorMessage } from '../utils/errors'
+import {
+  LATE_CANCELLATION_WARNING,
+  actionErrorNeedsRefetch,
+  cancellationLabel,
+  cancellationWhen,
+  isLateCancellation,
+} from '../utils/matchCancellation'
 import { formatLongDay, formatTimeRange } from '../utils/matchSchedule'
 import { matchSides } from '../utils/matchTeams'
 
@@ -145,8 +152,9 @@ export function MatchDetail() {
         return
       }
       setActionError(errorMessage(error, ACTION_ERROR))
-      // 409 (ya no está pendiente, equipo archivado…) o 403 (cambió la capitanía): el estado real cambió.
-      if (error instanceof ApiError && (error.status === 409 || error.status === 403)) {
+      // 409 (horario ya tomado, ya no está pendiente, ya empezó…) o 403 (cambió la capitanía):
+      // el estado real cambió. No se distingue por texto: se muestra `message` y se relee.
+      if (actionErrorNeedsRefetch(error)) {
         refetch()
       }
     } finally {
@@ -212,6 +220,7 @@ export function MatchDetail() {
     match.status === 'propuesto' && mySide === 'rival' && !viewer.isOwner && !viewer.canAccept && !viewer.canReject
   const waitingRival = match.status === 'propuesto' && viewer.isOwner
   const hasActions = viewer.canAccept || viewer.canReject || viewer.canCancel
+  const { cancellation } = match
   const rowClass = 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3.5'
 
   return (
@@ -219,6 +228,13 @@ export function MatchDetail() {
       {shell(
         <>
           {actionError ? <Banner>{actionError}</Banner> : null}
+
+          {cancellation ? (
+            <Banner tone="warning" role={null}>
+              <span className="block font-bold">{cancellationLabel(cancellation)}</span>
+              <span className="block first-letter:uppercase">{cancellationWhen(cancellation)}</span>
+            </Banner>
+          ) : null}
 
           <dl className={`px-4 py-1 text-base sm:px-6 ${CARD_CLASS} divide-y-2 divide-losa`}>
             <div className={rowClass}>
@@ -331,7 +347,13 @@ export function MatchDetail() {
           onConfirm={() => void runAction('cancel')}
           onCancel={() => setConfirm(null)}
           returnFocusFallbackRef={titleRef}
-        />
+        >
+          {isLateCancellation(match) ? (
+            <p className="mb-5 rounded-cancha border-l-4 border-linea bg-losa px-3 py-2.5 text-base font-semibold text-asfalto">
+              {LATE_CANCELLATION_WARNING}
+            </p>
+          ) : null}
+        </ConfirmModal>
       ) : null}
     </>
   )

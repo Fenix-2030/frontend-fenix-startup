@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Modal } from './Modal'
 import { Button } from './ui/Button'
 
@@ -16,6 +16,8 @@ export interface ConfirmModalProps {
   onCancel: () => void
   /** Ver Modal.returnFocusFallbackRef: destino de foco si el disparador ya no existe al cerrar. */
   returnFocusFallbackRef?: RefObject<HTMLElement | null>
+  /** Contenido extra bajo el mensaje (p. ej. el aviso de cancelación tardía). */
+  children?: ReactNode
 }
 
 /** Confirmación explícita sobre modal (eliminar/archivar, transferir capitanía, quitar). */
@@ -29,6 +31,7 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
   returnFocusFallbackRef,
+  children,
 }: ConfirmModalProps) {
   // S2: con la mutación en vuelo el modal no debe descartarse por Escape,
   // overlay ni botón ✕ (la acción seguiría corriendo y luego navegaría solo).
@@ -41,6 +44,7 @@ export function ConfirmModal({
       returnFocusFallbackRef={returnFocusFallbackRef}
     >
       <p className="mb-5 text-base text-asfalto">{message}</p>
+      {children}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button variant="quiet" onClick={onCancel} disabled={busy}>
           {cancelLabel}

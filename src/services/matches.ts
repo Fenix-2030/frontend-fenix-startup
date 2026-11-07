@@ -54,9 +54,22 @@ export interface MatchSummary {
   viewer: MatchViewer
 }
 
+/**
+ * SCRUM-19: registro de la cancelación de un confirmado. `late` lo decide el BE
+ * (menos de 24 h antes del inicio); el FE solo lo muestra.
+ */
+export interface MatchCancellation {
+  byTeamSide: MatchSide
+  /** ISO 8601 UTC. */
+  at: string
+  late: boolean
+}
+
 export interface MatchDetail extends MatchSummary {
   updatedAt: string
   owner: { id: string; name: string }
+  /** SCRUM-19 (aditivo, solo en el detalle): null si no se canceló un confirmado. */
+  cancellation: MatchCancellation | null
 }
 
 export interface MatchListData {
@@ -147,7 +160,10 @@ export async function rejectMatch(accessToken: string, matchId: string): Promise
   return envelope.data
 }
 
-/** DELETE /api/matches/:id — cancelar (organizador; idempotente) → 204. */
+/**
+ * DELETE /api/matches/:id → 204. Propuesto: lo cancela quien propuso. Confirmado
+ * (SCRUM-19): cualquiera de los dos capitanes hasta la hora de inicio (`viewer.canCancel`).
+ */
 export async function cancelMatch(accessToken: string, matchId: string): Promise<void> {
   await apiDelete(matchPath(matchId), { authToken: accessToken })
 }

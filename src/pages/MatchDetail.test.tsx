@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
@@ -9,6 +9,7 @@ import { ApiError } from '../services/api'
 import { acceptMatch, cancelMatch, getMatch, rejectMatch } from '../services/matches'
 import type { MatchViewer } from '../services/matches'
 import { makeMatchDetail } from '../test/matches-fixtures'
+import { formatLongDay, formatTime } from '../utils/matchSchedule'
 
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
@@ -202,5 +203,149 @@ describe('/partidos/:matchId (detalle)', () => {
     expect(screen.queryByRole('button', { name: 'Cancelar partido' })).not.toBeInTheDocument()
     expect(getMatch).toHaveBeenCalledTimes(2)
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
+  })
+
+  describe('SCRUM-63 · horario tomado, cancelar como rival y cancelación tardía', () => {
+    // Reloj fijo: el partido de los tests empieza 2030-10-26T21:00Z.
+    const NOW = new Date('2030-10-20T12:00:00.000Z')
+    const START = '2030-10-26T21:00:00.000Z'
+    const END = '2030-10-26T22:30:00.000Z'
+    const RIVAL_CAPTAIN_CONFIRMED: MatchViewer = {
+      isOwner: false,
+      myTeamSide: 'rival',
+      canAccept: false,
+      canReject: false,
+      canCancel: true,
+    }
+    const LATE_WARNING = 'Faltan menos de 24 horas para el partido: la cancelación quedará registrada como tardía.'
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(NOW)
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    function confirmed(viewer: MatchViewer, startAt = START, endAt = END) {
+      return makeMatchDetail({ status: 'confirmado', startAt, endAt, viewer })
+    }
+
+    it('AC-04: 409 "horario ya tomado" al aceptar → mensaje, relectura y el partido sigue propuesto', async () => {
+      vi.mocked(getMatch)
+        .mockResolvedValueOnce(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
+        .mockResolvedValueOnce(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
+      vi.mocked(acceptMatch).mockRejectedValue(new ApiError('Ese horario ya lo tomó otro partido en esta cancha', 409))
+      const { user } = renderDetail()
+
+      await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Ese horario ya lo tomó otro partido en esta cancha')
+      await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(2))
+      expect(screen.getByText('Propuesto')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Aceptar' })).toBeEnabled()
+    })
+
+    it('AC-05: el capitán rival de un confirmado (canCancel=true) ve "Cancelar partido"', async () => {
+      vi.mocked(getMatch).mockResolvedValue(confirmed(RIVAL_CAPTAIN_CONFIRMED))
+      renderDetail()
+      expect(await screen.findByRole('button', { name: 'Cancelar partido' })).toBeInTheDocument()
+    })
+
+    it('AC-05: un jugador del rival o un partido ya empezado (canCancel=false) no lo ven', async () => {
+      vi.mocked(getMatch).mockResolvedValue(confirmed({ ...RIVAL_CAPTAIN_CONFIRMED, canCancel: false }))
+      renderDetail()
+      expect(await screen.findByText('Confirmado')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Cancelar partido' })).not.toBeInTheDocument()
+    })
+
+    it('AC-06: a menos de 24 h el modal avisa la cancelación tardía', async () => {
+      vi.mocked(getMatch).mockResolvedValue(
+        confirmed(RIVAL_CAPTAIN_CONFIRMED, '2030-10-21T08:00:00.000Z', '2030-10-21T09:30:00.000Z'),
+      )
+      const { user } = renderDetail()
+      await user.click(await screen.findByRole('button', { name: 'Cancelar partido' }))
+      expect(screen.getByRole('dialog', { name: 'Cancelar partido' })).toHaveTextContent(LATE_WARNING)
+    })
+
+    it('AC-06: a más de 24 h el modal no avisa', async () => {
+      vi.mocked(getMatch).mockResolvedValue(confirmed(RIVAL_CAPTAIN_CONFIRMED))
+      const { user } = renderDetail()
+      await user.click(await screen.findByRole('button', { name: 'Cancelar partido' }))
+      expect(screen.getByRole('dialog', { name: 'Cancelar partido' })).not.toHaveTextContent(LATE_WARNING)
+    })
+
+    it('AC-06: un propuesto a menos de 24 h no avisa (la tardía es solo de confirmados)', async () => {
+      vi.mocked(getMatch).mockResolvedValue(
+        makeMatchDetail({ startAt: '2030-10-21T08:00:00.000Z', endAt: '2030-10-21T09:30:00.000Z', viewer: OWNER }),
+      )
+      const { user } = renderDetail()
+      await user.click(await screen.findByRole('button', { name: 'Cancelar partido' }))
+      expect(screen.getByRole('dialog', { name: 'Cancelar partido' })).not.toHaveTextContent(LATE_WARNING)
+    })
+
+    it('AC-06: DELETE 409 "ya empezó" → mensaje y relectura del detalle', async () => {
+      vi.mocked(getMatch)
+        .mockResolvedValueOnce(confirmed(RIVAL_CAPTAIN_CONFIRMED))
+        .mockResolvedValueOnce(confirmed({ ...RIVAL_CAPTAIN_CONFIRMED, canCancel: false }))
+      vi.mocked(cancelMatch).mockRejectedValue(new ApiError('El partido ya empezó y no se puede cancelar', 409))
+      const { user } = renderDetail()
+      await user.click(await screen.findByRole('button', { name: 'Cancelar partido' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar partido' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('El partido ya empezó y no se puede cancelar')
+      await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancelar partido' })).not.toBeInTheDocument())
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('el capitán rival cancela un confirmado (204) y se muestra la cancelación releída', async () => {
+      const at = '2030-10-20T12:00:00.000Z'
+      vi.mocked(getMatch)
+        .mockResolvedValueOnce(confirmed(RIVAL_CAPTAIN_CONFIRMED))
+        .mockResolvedValueOnce(
+          makeMatchDetail({
+            status: 'cancelado',
+            viewer: { ...RIVAL_CAPTAIN_CONFIRMED, canCancel: false },
+            cancellation: { byTeamSide: 'rival', at, late: false },
+          }),
+        )
+      vi.mocked(cancelMatch).mockResolvedValue(undefined)
+      const { user } = renderDetail()
+      await user.click(await screen.findByRole('button', { name: 'Cancelar partido' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar partido' }))
+      expect(await screen.findByText('Cancelado por el equipo rival')).toBeInTheDocument()
+      expect(cancelMatch).toHaveBeenCalledWith('at-1', 'm-1')
+    })
+
+    it('AC-07: cancellation rival tardía → "Cancelado por el equipo rival · cancelación tardía" con fecha y hora', async () => {
+      const at = '2030-10-26T12:40:00.000Z'
+      vi.mocked(getMatch).mockResolvedValue(
+        makeMatchDetail({ status: 'cancelado', viewer: RIVAL_PLAYER, cancellation: { byTeamSide: 'rival', at, late: true } }),
+      )
+      renderDetail()
+      expect(await screen.findByText('Cancelado por el equipo rival · cancelación tardía')).toBeInTheDocument()
+      expect(screen.getByText(`${formatLongDay(at)} · ${formatTime(new Date(at))} h`)).toBeInTheDocument()
+    })
+
+    it('AC-07: cancellation del proponente a tiempo → "Cancelado por el equipo que propuso"', async () => {
+      vi.mocked(getMatch).mockResolvedValue(
+        makeMatchDetail({
+          status: 'cancelado',
+          viewer: RIVAL_PLAYER,
+          cancellation: { byTeamSide: 'proponente', at: '2030-10-20T12:00:00.000Z', late: false },
+        }),
+      )
+      renderDetail()
+      expect(await screen.findByText('Cancelado por el equipo que propuso')).toBeInTheDocument()
+      expect(screen.queryByText(/cancelación tardía/)).not.toBeInTheDocument()
+    })
+
+    it('AC-07: con cancellation = null no se muestra el texto', async () => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status: 'cancelado', viewer: RIVAL_PLAYER, cancellation: null }))
+      renderDetail()
+      expect(await screen.findByText('Cancelado')).toBeInTheDocument()
+      expect(screen.queryByText(/Cancelado por el equipo/)).not.toBeInTheDocument()
+    })
   })
 })
