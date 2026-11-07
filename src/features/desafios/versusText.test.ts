@@ -44,6 +44,9 @@ describe('versusText', () => {
     expect(versusSummary(makeMatchDetail(), 'Halcones', 'Leones')).toBe(
       'Halcones contra Leones, Cancha Ñuñoa, sábado 26 de octubre, 18:00, 90 minutos',
     )
+    expect(versusSummary(makeMatchDetail(), 'Halcones', null)).toBe(
+      'Halcones, desafío sin rival, Cancha Ñuñoa, sábado 26 de octubre, 18:00, 90 minutos',
+    )
   })
 
   it('teamInitials: dos palabras → dos iniciales; una palabra → dos letras', () => {

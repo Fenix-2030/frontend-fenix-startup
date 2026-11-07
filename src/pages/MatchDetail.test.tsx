@@ -107,6 +107,7 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
     const { container } = renderDetail()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Esperando respuesta' })).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveClass('pzd')
     expect(cartel(container)).toHaveAttribute('aria-hidden', 'true')
     expect(
       screen.getByText('Halcones contra Leones, Cancha Ñuñoa, sábado 26 de octubre, 18:00, 90 minutos'),
@@ -215,6 +216,23 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(await screen.findByRole('button', { name: 'Saltar' })).toBeInTheDocument()
     })
 
+    it('sin localStorage, una relectura no repite la revelación (memoria del montaje)', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('bloqueado')
+      })
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('bloqueado')
+      })
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
+      vi.mocked(acceptMatch).mockRejectedValue(new ApiError('Ese horario ya lo tomó otro partido en esta cancha', 409))
+      const { user } = renderDetail()
+      await user.click(await screen.findByRole('button', { name: 'Saltar' }))
+      await user.click(screen.getByRole('button', { name: 'Aceptar' }))
+      await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(2))
+      expect(screen.queryByRole('button', { name: 'Saltar' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Aceptar' })).toBeEnabled()
+    })
+
     it('el proponente no ve revelación', async () => {
       vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: OWNER }))
       renderDetail()
@@ -271,11 +289,12 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(getMatch).toHaveBeenCalledTimes(1)
     })
 
+    const WITHDRAWN = { byTeamSide: 'proponente', at: '2026-10-21T00:00:00.000Z', late: false } as const
     it.each([
-      ['confirmado', 'Este desafío ya fue aceptado'],
-      ['rechazado', 'Este desafío ya fue rechazado'],
-      ['cancelado', 'Halcones retiró el desafío'],
-    ] as const)('409 "ya no está pendiente": revierte, muestra el mensaje y relee (%s)', async (status, heading) => {
+      ['confirmado', 'Este desafío ya fue aceptado', null],
+      ['rechazado', 'Este desafío ya fue rechazado', null],
+      ['cancelado', 'Halcones canceló el desafío', WITHDRAWN],
+    ] as const)('409 "ya no está pendiente": revierte, muestra el mensaje y relee (%s)', async (status, heading, cancellation) => {
       const pending = deferred<MatchDetail>()
       vi.mocked(getMatch)
         .mockResolvedValueOnce(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
@@ -292,7 +311,7 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(container.querySelector('.pzd-stamp')).toBeNull()
 
       await act(async () => {
-        pending.resolve(makeMatchDetail({ status, viewer: RIVAL_PLAYER }))
+        pending.resolve(makeMatchDetail({ status, viewer: RIVAL_PLAYER, cancellation }))
       })
       expect(title()).toHaveTextContent(heading)
       expect(getMatch).toHaveBeenCalledTimes(2)
@@ -446,10 +465,16 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(screen.getAllByRole('link', { name: 'Ver mis desafíos' })).toHaveLength(1)
     })
 
-    it('proponente: "Retirar desafío" con confirmación; 204 → "Retiraste el desafío" y relee', async () => {
+    it('proponente: "Retirar desafío" con confirmación; 204 → "Cancelaste este desafío" y relee', async () => {
       vi.mocked(getMatch)
         .mockResolvedValueOnce(makeMatchDetail({ viewer: OWNER }))
-        .mockResolvedValueOnce(makeMatchDetail({ status: 'cancelado', viewer: { ...OWNER, canCancel: false } }))
+        .mockResolvedValueOnce(
+          makeMatchDetail({
+            status: 'cancelado',
+            viewer: { ...OWNER, canCancel: false },
+            cancellation: { byTeamSide: 'proponente', at: '2026-10-21T00:00:00.000Z', late: false },
+          }),
+        )
       vi.mocked(cancelMatch).mockResolvedValue(undefined)
       const { user } = renderDetail()
 
@@ -458,10 +483,11 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(dialog).toHaveTextContent('No se puede deshacer.')
       await user.click(within(dialog).getByRole('button', { name: 'Retirar desafío' }))
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'Retiraste el desafío' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Cancelaste este desafío' })).toBeInTheDocument()
       expect(screen.getByText('Retiraste el desafío.')).toHaveAttribute('aria-live', 'polite')
       expect(cancelMatch).toHaveBeenCalledWith('at-1', 'm-1')
       await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(2))
+      expect(title()).toHaveTextContent('Cancelaste este desafío')
       expect(screen.queryByRole('button', { name: 'Retirar desafío' })).not.toBeInTheDocument()
       await waitFor(() => expect(title()).toHaveFocus())
     })
@@ -514,10 +540,28 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(screen.getByRole('link', { name: 'Ver mis desafíos' })).toHaveAttribute('href', '/partidos')
     })
 
-    it('AC-6: retirado (cancelado sin cancellation) → "<equipo> retiró el desafío"', async () => {
-      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status: 'cancelado', viewer: RIVAL_PLAYER }))
+    it.each([
+      ['proponente', RIVAL_PLAYER, 'Halcones canceló el desafío'],
+      ['rival', RIVAL_PLAYER, 'Leones canceló el desafío'],
+      ['rival', OWNER, 'Leones canceló el desafío'],
+      ['proponente', OWNER, 'Cancelaste este desafío'],
+    ] as const)('AC-6: cancelado por %s (texto neutro) → "%s"', async (byTeamSide, viewer, heading) => {
+      vi.mocked(getMatch).mockResolvedValue(
+        makeMatchDetail({
+          status: 'cancelado',
+          viewer: { ...viewer, canCancel: false },
+          cancellation: { byTeamSide, at: '2026-10-21T00:00:00.000Z', late: false },
+        }),
+      )
       renderDetail()
-      expect(await screen.findByRole('heading', { level: 1, name: 'Halcones retiró el desafío' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Retirar|Cancelar|Aceptar|Rechazar/ })).not.toBeInTheDocument()
+    })
+
+    it('AC-6: cancelado legado sin cancellation → "Partido cancelado"', async () => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status: 'cancelado', viewer: RIVAL_PLAYER, cancellation: null }))
+      renderDetail()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Partido cancelado' })).toBeInTheDocument()
       expect(screen.queryByText(/Cancelado por el equipo/)).not.toBeInTheDocument()
     })
 
@@ -535,7 +579,7 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(screen.getByText('No se puede responder.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Aceptar' })).not.toBeInTheDocument()
       expect(within(cartel(container)).getByText('Sin rival')).toBeInTheDocument()
-      expect(screen.getByText(/^Halcones contra sin rival, /)).toBeInTheDocument()
+      expect(screen.getByText(/^Halcones, desafío sin rival, Cancha Ñuñoa, /)).toBeInTheDocument()
     })
 
     it('AC-6: 404 → mensaje y enlace a la bandeja (id codificado)', async () => {
@@ -658,6 +702,9 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(2))
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancelar partido' })).not.toBeInTheDocument())
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      // El 409 de cancelar un confirmado no es "ya fue aceptado": sigue "¡Se juega!".
+      expect(title()).toHaveTextContent('¡Se juega!')
+      expect(within(screen.getByRole('alert')).queryByRole('link')).not.toBeInTheDocument()
     })
 
     it('el capitán rival cancela un confirmado (204): no reaparece el botón y se muestra la cancelación releída', async () => {
@@ -681,7 +728,7 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
           }),
         )
       })
-      expect(screen.getByRole('heading', { level: 1, name: 'Partido cancelado' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Leones canceló el desafío' })).toBeInTheDocument()
       expect(screen.getByText('Cancelado por el equipo rival')).toBeInTheDocument()
     })
 
