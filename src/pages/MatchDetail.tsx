@@ -116,6 +116,9 @@ function headlineFor(
     if (cancellation.byTeamSide === 'proponente' && viewer.isOwner) {
       return { title: 'Cancelaste este desafío' }
     }
+    if (cancellation.byTeamSide === viewer.myTeamSide) {
+      return { title: 'Tu equipo canceló el desafío' }
+    }
     const side = cancellation.byTeamSide === 'proponente' ? proponente : rival
     return { title: `${side?.name ?? 'El otro equipo'} canceló el desafío` }
   }
@@ -135,6 +138,20 @@ function headlineFor(
     return { title: 'Tu capitán decide', lead: 'Solo el capitán puede aceptar o rechazar el desafío.' }
   }
   return { title: 'Esperando respuesta', lead: `${rival.name} lo recibe en su bandeja de Fénix y lo acepta o lo rechaza.` }
+}
+
+/** Vista tras el 204 de DELETE (sin body): como la registrará el BE (SCRUM-19), sin acciones. */
+function cancelledView(match: MatchDetailData): MatchDetailData {
+  return {
+    ...match,
+    status: 'cancelado',
+    cancellation: {
+      byTeamSide: match.viewer.isOwner ? 'proponente' : 'rival',
+      at: new Date().toISOString(),
+      late: isLateCancellation(match),
+    },
+    viewer: { ...match.viewer, canAccept: false, canReject: false, canCancel: false },
+  }
 }
 
 function sceneOutcome(match: MatchDetailData, hasRival: boolean): VersusOutcome {
@@ -300,34 +317,24 @@ export function MatchDetail() {
     if (busy !== null) {
       return
     }
+    // El botón solo existe con el desafío cargado.
+    const before = state.status === 'ready' ? state.match : null
     setBusy('cancel')
     setNotice(null)
     setAnnouncement('')
     try {
       await cancelMatch(token, id)
-      // 204 sin body: sin acciones de inmediato y relectura del estado real.
-      setState((current) =>
-        current.status === 'ready'
-          ? {
-              status: 'ready',
-              match: {
-                ...current.match,
-                status: 'cancelado',
-                // Igual que lo registrará el BE (SCRUM-19): lado del owner o del rival.
-                cancellation: {
-                  byTeamSide: current.match.viewer.isOwner ? 'proponente' : 'rival',
-                  at: new Date().toISOString(),
-                  late: isLateCancellation(current.match),
-                },
-                viewer: { ...current.match.viewer, canAccept: false, canReject: false, canCancel: false },
-              },
-            }
-          : current,
-      )
+      // 204 sin body: vista provisional sin acciones y relectura del estado real.
+      if (before !== null) {
+        const next = cancelledView(before)
+        const { proponente, rival } = matchSides(next.teams)
+        setState({ status: 'ready', match: next })
+        // Se anuncia exactamente el título visible.
+        setAnnouncement(headlineFor(next, proponente, rival, false).title)
+      }
       refetch()
       setConfirm(null)
       setFocusTitle((value) => value + 1)
-      setAnnouncement(withdraw ? 'Retiraste el desafío.' : 'Partido cancelado.')
     } catch (error) {
       // El confirm se cierra en fallo: si quedara abierto, el aviso quedaría detrás del overlay.
       setConfirm(null)
