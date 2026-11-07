@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import {
+  MATCH_DURATIONS,
+  SLOT_PAST_LABEL,
+  addDaysToKey,
+  availabilityLabel,
+  blocksForDay,
+  buildDaySlots,
+  dayBounds,
+  formatSantiagoRange,
+  formatSantiagoTime,
+  occupiedLabel,
+  santiagoDayKey,
+  santiagoDayStart,
+  santiagoWallTimeToDate,
+  slotAvailability,
+  slotEnd,
+  slotGroup,
+} from './matchSlots'
+import type { OccupancyBlock } from './matchSlots'
+
+/*
+ * Todos los instantes van en ISO UTC explícito: los tests no dependen de la zona
+ * del proceso (CI corre en UTC, el dev en America/Santiago).
+ * Noviembre 2030 en Chile = horario de verano (UTC−3).
+ */
+const DAY = '2030-11-15'
+const NOW = new Date('2030-11-15T03:00:00.000Z') // 00:00 del 15-nov en Chile
+// Confirmado 19:00–20:00 (Chile) = 22:00–23:00 UTC.
+const BLOCK_19_20: OccupancyBlock = { startAt: '2030-11-15T22:00:00.000Z', endAt: '2030-11-15T23:00:00.000Z' }
+
+function slotAt(dayKey: string, label: string) {
+  const slot = buildDaySlots(dayKey).find((item) => item.label === label)
+  if (!slot) {
+    throw new Error(`no existe ${label}`)
+  }
+  return slot
+}
+
+function disabledLabels(duration: number, blocks: OccupancyBlock[], dayKey = DAY, now = NOW): string[] {
+  return buildDaySlots(dayKey)
+    .filter((slot) => slotAvailability(slot.start, duration, blocks, now).disabled)
+    .map((slot) => slot.label)
+}
+
+describe('matchSlots (SCRUM-63)', () => {
+  it('AC-01: 48 inicios de 00:00 a 23:30 cada 30 min y solo 60/90/120 min de duración', () => {
+    const slots = buildDaySlots(DAY)
+    expect(slots).toHaveLength(48)
+    expect(slots[0].label).toBe('00:00')
+    expect(slots[47].label).toBe('23:30')
+    expect(slots.every((slot) => slot.minutes % 30 === 0)).toBe(true)
+    expect(MATCH_DURATIONS).toEqual([60, 90, 120])
+    // 19:00 en Chile (UTC−3) = 22:00 UTC.
+    expect(slotAt(DAY, '19:00').start.toISOString()).toBe('2030-11-15T22:00:00.000Z')
+    expect(slotEnd(slotAt(DAY, '19:00').start, 90).toISOString()).toBe('2030-11-15T23:30:00.000Z')
+  })
+
+  it('grupos: Madrugada 00–05:30, Mañana 06–11:30, Tarde 12–17:30, Noche 18–23:30', () => {
+    expect(slotGroup(0)).toBe('madrugada')
+    expect(slotGroup(5 * 60 + 30)).toBe('madrugada')
+    expect(slotGroup(6 * 60)).toBe('manana')
+    expect(slotGroup(11 * 60 + 30)).toBe('manana')
+    expect(slotGroup(12 * 60)).toBe('tarde')
+    expect(slotGroup(17 * 60 + 30)).toBe('tarde')
+    expect(slotGroup(18 * 60)).toBe('noche')
+    expect(slotGroup(23 * 60 + 30)).toBe('noche')
+  })
+
+  describe('AC-02: confirmado 19:00–20:00', () => {
+    const around = (labels: string[]) =>
+      labels.filter((label) => ['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00'].includes(label))
+
+    it('60 min: 18:30, 19:00 y 19:30 deshabilitados; 18:00 y 20:00 habilitados', () => {
+      expect(around(disabledLabels(60, [BLOCK_19_20]))).toEqual(['18:30', '19:00', '19:30'])
+    })
+
+    it('90 min: 18:00 a 19:30 deshabilitados; 17:30 y 20:00 habilitados', () => {
+      expect(around(disabledLabels(90, [BLOCK_19_20]))).toEqual(['18:00', '18:30', '19:00', '19:30'])
+    })
+
+    it('120 min: 17:30 a 19:30 deshabilitados; 17:00 y 20:00 habilitados', () => {
+      expect(around(disabledLabels(120, [BLOCK_19_20]))).toEqual(['17:30', '18:00', '18:30', '19:00', '19:30'])
+    })
+
+    it('el motivo trae el bloque: "Ocupado 19:00–20:00"', () => {
+      const availability = slotAvailability(slotAt(DAY, '19:30').start, 60, [BLOCK_19_20], NOW)
+      expect(availability).toEqual({ disabled: true, reason: 'busy', block: BLOCK_19_20 })
+      expect(availabilityLabel(availability)).toBe('Ocupado 19:00–20:00')
+      expect(availabilityLabel(slotAvailability(slotAt(DAY, '20:00').start, 60, [BLOCK_19_20], NOW))).toBeNull()
+    })
+  })
+
+  it('AC-03: un confirmado del día siguiente 00:00–01:00 deshabilita 23:30 con 60 min (cruce de medianoche)', () => {
+    const nextDay: OccupancyBlock = { startAt: '2030-11-16T03:00:00.000Z', endAt: '2030-11-16T04:00:00.000Z' }
+    expect(disabledLabels(60, [nextDay]).filter((label) => label >= '22:00')).toEqual(['23:30'])
+    expect(disabledLabels(120, [nextDay]).filter((label) => label >= '22:00')).toEqual(['22:30', '23:00', '23:30'])
+  })
+
+  it('un inicio igual o anterior a ahora queda deshabilitado como "Ya pasó"', () => {
+    const now = new Date('2030-11-15T21:00:00.000Z') // 18:00 en Chile
+    const at18 = slotAvailability(slotAt(DAY, '18:00').start, 60, [], now)
+    expect(at18).toEqual({ disabled: true, reason: 'past' })
+    expect(availabilityLabel(at18)).toBe(SLOT_PAST_LABEL)
+    expect(slotAvailability(slotAt(DAY, '18:30').start, 60, [], now).disabled).toBe(false)
+  })
+
+  it('ignora bloques con fechas inválidas', () => {
+    const broken: OccupancyBlock = { startAt: 'x', endAt: 'y' }
+    expect(disabledLabels(60, [broken], DAY, new Date('2030-11-01T00:00:00.000Z'))).toEqual([])
+    expect(blocksForDay([broken], DAY)).toEqual([])
+  })
+
+  describe('cambio de horario (DST de Chile)', () => {
+    it('inicio del horario de verano (dom 6-sep-2026): 00:00 y 00:30 no existen y se omiten', () => {
+      const slots = buildDaySlots('2026-09-06')
+      expect(slots).toHaveLength(46)
+      expect(slots[0].label).toBe('01:00')
+      expect(slots[0].start.toISOString()).toBe('2026-09-06T04:00:00.000Z')
+      expect(santiagoWallTimeToDate('2026-09-06', 30)).toBeNull()
+      expect(santiagoDayStart('2026-09-06')?.toISOString()).toBe('2026-09-06T04:00:00.000Z')
+      // Antes del salto (UTC−4) y después (UTC−3).
+      expect(slotAt('2026-09-05', '23:30').start.toISOString()).toBe('2026-09-06T03:30:00.000Z')
+      expect(slotAt('2026-09-06', '19:00').start.toISOString()).toBe('2026-09-06T22:00:00.000Z')
+    })
+
+    it('fin del horario de verano (sáb 4-abr-2026): 23:00 existe dos veces y se usa la primera', () => {
+      const slots = buildDaySlots('2026-04-04')
+      expect(slots).toHaveLength(48)
+      expect(slotAt('2026-04-04', '23:00').start.toISOString()).toBe('2026-04-05T02:00:00.000Z')
+      expect(slotAt('2026-04-04', '19:00').start.toISOString()).toBe('2026-04-04T22:00:00.000Z')
+      expect(slotAt('2026-04-05', '19:00').start.toISOString()).toBe('2026-04-05T23:00:00.000Z')
+    })
+
+    it('la duración es tiempo real: 23:30 + 60 min cruza el salto de septiembre', () => {
+      const start = slotAt('2026-09-05', '23:30').start
+      const end = slotEnd(start, 60)
+      expect(end.toISOString()).toBe('2026-09-06T04:30:00.000Z')
+      expect(formatSantiagoTime(end)).toBe('01:30')
+      // Un confirmado 01:00–02:00 del domingo choca con 23:30 (60 min) del sábado.
+      const block: OccupancyBlock = { startAt: '2026-09-06T04:00:00.000Z', endAt: '2026-09-06T05:00:00.000Z' }
+      const now = new Date('2026-09-01T12:00:00.000Z')
+      expect(disabledLabels(60, [block], '2026-09-05', now).filter((label) => label >= '22:00')).toEqual(['23:30'])
+    })
+  })
+
+  it('fecha de Chile, suma de días y límites del input (hoy y hoy + 365 d)', () => {
+    // 02:00 UTC del 16 = 23:00 del 15 en Chile.
+    expect(santiagoDayKey(new Date('2030-11-16T02:00:00.000Z'))).toBe('2030-11-15')
+    expect(addDaysToKey('2030-12-31', 1)).toBe('2031-01-01')
+    expect(addDaysToKey('nada', 1)).toBe('')
+    expect(dayBounds(new Date('2031-03-01T15:00:00.000Z'))).toEqual({ min: '2031-03-01', max: '2032-02-29' })
+    expect(santiagoWallTimeToDate('nada', 0)).toBeNull()
+    expect(buildDaySlots('nada')).toEqual([])
+  })
+
+  it('bloques del día: incluye el que cruza la medianoche hacia o desde el día', () => {
+    const before: OccupancyBlock = { startAt: '2030-11-15T02:00:00.000Z', endAt: '2030-11-15T04:00:00.000Z' } // 23:00 del 14 → 01:00
+    const nextDay: OccupancyBlock = { startAt: '2030-11-16T13:00:00.000Z', endAt: '2030-11-16T14:00:00.000Z' }
+    expect(blocksForDay([before, BLOCK_19_20, nextDay], DAY)).toEqual([before, BLOCK_19_20])
+    expect(blocksForDay([BLOCK_19_20], 'nada')).toEqual([])
+    expect(occupiedLabel(before)).toBe('Ocupado 23:00–01:00')
+  })
+
+  it('rango del resumen en hora de Chile, con el día de fin si cruza la medianoche', () => {
+    const start = slotAt(DAY, '19:00').start
+    expect(formatSantiagoRange(start, slotEnd(start, 90))).toBe('vie 15 nov · 19:00–20:30')
+    const late = slotAt(DAY, '23:30').start
+    expect(formatSantiagoRange(late, slotEnd(late, 60))).toBe('vie 15 nov · 23:30 – sáb 16 nov · 00:30')
+  })
+})

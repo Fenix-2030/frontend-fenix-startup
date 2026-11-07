@@ -36,6 +36,7 @@ export function makeMatchDetail(overrides: Partial<MatchDetail> = {}): MatchDeta
     ...makeMatch(),
     updatedAt: '2026-10-20T00:00:00.000Z',
     owner: { id: 'usr-1', name: 'Ana' },
+    cancellation: null,
     ...overrides,
   }
 }

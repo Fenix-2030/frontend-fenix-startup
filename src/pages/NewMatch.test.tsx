@@ -10,7 +10,7 @@ import { getCachedComunas, getComunas } from '../services/comunas'
 import { createMatch, getMatch } from '../services/matches'
 import { listRivals, listTeams, updateTeam } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
-import { getVenue, listVenues } from '../services/venues'
+import { getVenue, getVenueOccupancy, listVenues } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
 import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
 import { makeMatchDetail, makeRival, makeVenue, rivalsPage, venuesPage } from '../test/matches-fixtures'
@@ -31,6 +31,7 @@ vi.mock('../services/venues', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/venues')>()),
   listVenues: vi.fn(),
   getVenue: vi.fn(),
+  getVenueOccupancy: vi.fn(),
 }))
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
@@ -40,8 +41,10 @@ vi.mock('../services/matches', async (importOriginal) => ({
 }))
 
 const anaUser = { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana', createdAt: '2026-10-20T00:00:00.000Z' }
-const START = '2031-03-15T18:00'
-const END = '2031-03-15T19:30'
+// SCRUM-63: el horario se elige en Chile (marzo 2031 = UTC−3) y viaja en ISO UTC.
+const DAY = '2031-03-15'
+const START_ISO = '2031-03-15T21:00:00.000Z' // 18:00 en Chile
+const END_ISO = '2031-03-15T22:30:00.000Z' // 19:30 (90 min por defecto)
 
 function renderNew(path = '/partidos/nuevo') {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -86,10 +89,22 @@ async function toVenueStep(user: User) {
   await screen.findByRole('heading', { name: /Paso 3 de 4/ })
 }
 
+/** Radio de un inicio de la grilla ("18:00"), ya con la ocupación cargada. */
+async function slotRadio(time: string) {
+  const radio = await screen.findByRole('radio', { name: time })
+  await waitFor(() => expect(radio).toBeEnabled())
+  return radio
+}
+
+async function pickSlot(user: User, day = DAY, time = '18:00') {
+  fireEvent.change(screen.getByLabelText('Día'), { target: { value: day } })
+  await user.click(await slotRadio(time))
+}
+
 async function toConfirmStep(user: User) {
   await toVenueStep(user)
   await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
-  fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: START } })
+  await pickSlot(user)
   await next(user)
   await screen.findByRole('heading', { name: /Paso 4 de 4: Confirmar/ })
 }
@@ -108,8 +123,9 @@ async function findToast(text: string) {
   return toast as HTMLElement
 }
 
-// SCRUM-115: reloj congelado (START cae en 2031, fuera del tope de 1 año respecto a la fecha real).
-const NOW = new Date(2031, 2, 1, 12, 0)
+// SCRUM-115: reloj congelado (DAY cae en 2031, fuera del tope de 1 año respecto a la fecha real).
+// 15:00 UTC = 12:00 del 1-mar-2031 en Chile, en cualquier zona del proceso.
+const NOW = new Date('2031-03-01T15:00:00.000Z')
 
 describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
   afterEach(() => {
@@ -129,6 +145,12 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     vi.mocked(listVenues).mockResolvedValue(
       venuesPage([makeVenue('v-1', 'Cancha Ñuñoa', true), makeVenue('v-2', 'Cancha Maipú', false)]),
     )
+    vi.mocked(getVenueOccupancy).mockImplementation(async (_token, venueId, { from, days = 2 }) => ({
+      venueId,
+      from,
+      days,
+      blocks: [],
+    }))
   })
 
   it('arranca sin implementación previa de createMatch (sin mocks filtrados entre tests)', () => {
@@ -284,22 +306,17 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
 
     await next(user)
     expect(screen.getByText('Elige una cancha')).toBeInTheDocument()
-    expect(screen.getByText('Elige la fecha y hora de inicio')).toBeInTheDocument()
-    expect(screen.getByText('Elige la fecha y hora de fin')).toBeInTheDocument()
+    expect(screen.getByText('Elige la hora de inicio')).toBeInTheDocument()
+    expect(screen.getByText('Elige una cancha para ver sus horarios.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: 'Cancha Ñuñoa' }))
-    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: '2020-01-01T10:00' } })
-    expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: START } })
-    // Con el fin vacío se sugiere +90 minutos.
-    expect(screen.getByLabelText('Fin')).toHaveValue(END)
-    fireEvent.change(screen.getByLabelText('Fin'), { target: { value: '2031-03-15T17:00' } })
-    expect(screen.getByText('El fin debe ser posterior al inicio')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Fin'), { target: { value: '2031-03-15T18:10' } })
-    expect(screen.getByText('La duración debe ser entre 15 minutos y 6 horas')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Día'), { target: { value: '' } })
+    expect(screen.getByText('Elige el día para ver los horarios.')).toBeInTheDocument()
     await next(user)
-    expect(screen.getByLabelText('Fin')).toHaveFocus()
-    fireEvent.change(screen.getByLabelText('Fin'), { target: { value: END } })
+    expect(screen.getByText('Elige el día del partido')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Día')).toHaveFocus())
+
+    await pickSlot(user)
     await next(user)
     expect(await screen.findByRole('heading', { name: /Paso 4 de 4/ })).toHaveFocus()
   })
@@ -321,8 +338,8 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     const { user } = renderNew()
     await toVenueStep(user)
     await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
-    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: START } })
-    fireEvent.submit(screen.getByLabelText('Inicio').closest('form') as HTMLFormElement)
+    await pickSlot(user)
+    fireEvent.submit(screen.getByLabelText('Día').closest('form') as HTMLFormElement)
     expect(screen.getByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
     expect(createMatch).not.toHaveBeenCalled()
   })
@@ -341,8 +358,8 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     expect(createMatch).toHaveBeenCalledWith('at-1', {
       sport: 'futbol',
       venueId: 'v-1',
-      startAt: new Date(START).toISOString(),
-      endAt: new Date(END).toISOString(),
+      startAt: START_ISO,
+      endAt: END_ISO,
       proposerTeamId: 'team-1',
       rivalTeamId: 'team-2',
     })
@@ -377,28 +394,29 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     // Review: el mensaje técnico del BE no llega a la UI; se usa el propio en español.
     expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
     expect(screen.queryByText(/ISO 8601/)).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus())
   })
 
-  it('SCRUM-115 AC-1: #match-start tiene max = hoy + 365 d junto a su min', async () => {
+  it('SCRUM-115 / triage 05-11: el día tiene min = hoy y max = hoy + 365 d (en Chile)', async () => {
     const { user } = renderNew()
     await toVenueStep(user)
-    const input = await screen.findByLabelText('Inicio')
-    expect(input).toHaveAttribute('min', '2031-03-01T12:00')
-    expect(input).toHaveAttribute('max', '2032-02-29T12:00')
+    const input = await screen.findByLabelText('Día')
+    expect(input).toHaveAttribute('type', 'date')
+    expect(input).toHaveAttribute('min', '2031-03-01')
+    expect(input).toHaveAttribute('max', '2032-02-29')
+    expect(input).toHaveValue('2031-03-01')
   })
 
-  it('SCRUM-115 AC-2: inicio a hoy + 366 d → mensaje de horizonte, foco en Inicio y sin createMatch', async () => {
+  it('SCRUM-115 AC-2: inicio a más de 1 año → mensaje de horizonte, foco en Inicio y sin createMatch', async () => {
     const { user } = renderNew()
     await toVenueStep(user)
     await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
-    fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: '2032-03-01T12:00' } })
+    await pickSlot(user, '2032-03-01', '12:00')
     expect(screen.getByText('El partido debe ser dentro del próximo año')).toBeInTheDocument()
     expect(screen.queryByText('El inicio debe ser en el futuro')).not.toBeInTheDocument()
     await next(user)
     expect(screen.getByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
-    expect(screen.getByLabelText('Inicio')).toHaveAttribute('aria-invalid', 'true')
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus())
     expect(createMatch).not.toHaveBeenCalled()
   })
 
@@ -414,7 +432,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     expect(await screen.findByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
     expect(screen.getByText('El partido debe ser dentro del próximo año')).toBeInTheDocument()
     expect(screen.queryByText('El inicio debe ser en el futuro')).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus())
   })
 
   it('400 rivalTeamId → vuelve al paso 2 con el error', async () => {
@@ -443,7 +461,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
     expect(screen.getByRole('heading', { name: /Paso 4 de 4/ })).toBeInTheDocument()
   })
 
-  it('403/404/409 → banner con el mensaje del BE', async () => {
+  it('403/404 → banner con el mensaje del BE', async () => {
     vi.mocked(createMatch).mockRejectedValue(new ApiError('Solo el capitán puede proponer partidos', 403))
     const { user } = renderNew()
     await toConfirmStep(user)
@@ -519,12 +537,12 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       await toConfirmStep(user)
       vi.useFakeTimers({ toFake: ['Date'] })
       try {
-        vi.setSystemTime(new Date(2031, 2, 16))
+        vi.setSystemTime(new Date('2031-03-16T12:00:00.000Z'))
         await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
         expect(createMatch).not.toHaveBeenCalled()
         expect(await screen.findByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
         expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
-        await waitFor(() => expect(screen.getByLabelText('Inicio')).toHaveFocus())
+        await waitFor(() => expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus())
       } finally {
         vi.useRealTimers()
       }
@@ -558,7 +576,7 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       await toVenueStep(user)
       expect(getVenue).toHaveBeenCalledWith('v-9', 'at-1', expect.anything())
       expect(await screen.findByRole('radio', { name: 'Cancha Macul' })).toBeChecked()
-      fireEvent.change(screen.getByLabelText('Inicio'), { target: { value: START } })
+      await pickSlot(user)
       await next(user)
       expect(await screen.findByRole('heading', { name: /Paso 4 de 4: Confirmar/ })).toBeInTheDocument()
       expect(screen.getByText(/Cancha Macul ·/)).toBeInTheDocument()
@@ -578,7 +596,8 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       await toVenueStep(user)
       await screen.findByRole('radio', { name: 'Cancha Ñuñoa' })
       expect(screen.queryByRole('radio', { name: 'Cancha Macul' })).not.toBeInTheDocument()
-      expect(screen.getAllByRole('radio').every((r) => !(r as HTMLInputElement).checked)).toBe(true)
+      const venueRadios = within(screen.getByRole('region', { name: 'Cancha' })).getAllByRole('radio')
+      expect(venueRadios.every((r) => !(r as HTMLInputElement).checked)).toBe(true)
     })
 
     it('cancha archivada: no se preselecciona', async () => {
@@ -595,6 +614,246 @@ describe('/partidos/nuevo (propuesta en 4 pasos)', () => {
       await toVenueStep(user)
       await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
       expect(screen.getByRole('radio', { name: 'Cancha Ñuñoa' })).toBeChecked()
+    })
+  })
+
+  describe('SCRUM-63 · horario en bloques con la ocupación de la cancha', () => {
+    // Confirmado 19:00–20:00 del 15-mar en Chile (UTC−3).
+    const BLOCK = { startAt: '2031-03-15T22:00:00.000Z', endAt: '2031-03-15T23:00:00.000Z' }
+
+    function occupancyWith(blocks: { startAt: string; endAt: string }[]) {
+      vi.mocked(getVenueOccupancy).mockImplementation(async (_token, venueId, { from, days = 2 }) => ({
+        venueId,
+        from,
+        days,
+        blocks,
+      }))
+    }
+
+    async function toGrid(user: User, day = DAY) {
+      await toVenueStep(user)
+      await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+      fireEvent.change(screen.getByLabelText('Día'), { target: { value: day } })
+      await slotRadio('12:00')
+    }
+
+    function isOff(time: string): boolean {
+      return screen.getByRole('radio', { name: time }).getAttribute('aria-disabled') === 'true'
+    }
+
+    async function chooseDuration(user: User, label: '1 h' | '1 h 30' | '2 h') {
+      await user.click(screen.getByRole('radio', { name: label }))
+    }
+
+    it('AC-01: inicios solo en :00 y :30, duración 60/90/120 (90 por defecto) y payload ISO UTC', async () => {
+      vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-new' }))
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ id: 'm-new' }))
+      const { user } = renderNew()
+      await toGrid(user)
+
+      const durations = within(screen.getByRole('group', { name: 'Duración' })).getAllByRole('radio')
+      expect(durations.map((radio) => radio.closest('label')?.textContent)).toEqual(['1 h', '1 h 30', '2 h'])
+      expect(screen.getByRole('radio', { name: '1 h 30' })).toBeChecked()
+      const starts = within(screen.getByRole('group', { name: 'Inicio' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent ?? '')
+      expect(starts.length).toBeGreaterThan(0)
+      expect(starts.every((label) => /^\d{2}:(00|30)$/.test(label))).toBe(true)
+
+      await chooseDuration(user, '2 h')
+      await user.click(await slotRadio('18:00'))
+      await next(user)
+      expect(await screen.findByText('sáb 15 mar · 18:00–20:00')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+      expect(createMatch).toHaveBeenCalledWith('at-1', expect.objectContaining({
+        startAt: '2031-03-15T21:00:00.000Z',
+        endAt: '2031-03-15T23:00:00.000Z',
+      }))
+    })
+
+    it('pide la ocupación con from = día elegido y days=2, una vez por cancha/día', async () => {
+      const { user } = renderNew()
+      await toGrid(user)
+      expect(getVenueOccupancy).toHaveBeenLastCalledWith('at-1', 'v-1', { from: DAY, days: 2 }, expect.any(AbortSignal))
+      const calls = vi.mocked(getVenueOccupancy).mock.calls.length
+      await chooseDuration(user, '1 h')
+      await user.click(await slotRadio('18:00'))
+      expect(getVenueOccupancy).toHaveBeenCalledTimes(calls)
+      await user.click(screen.getByRole('radio', { name: 'Cancha Maipú' }))
+      await waitFor(() =>
+        expect(getVenueOccupancy).toHaveBeenLastCalledWith('at-1', 'v-2', { from: DAY, days: 2 }, expect.any(AbortSignal)),
+      )
+    })
+
+    it('AC-02: con un confirmado 19:00–20:00 los inicios que se cruzan quedan deshabilitados según la duración', async () => {
+      occupancyWith([BLOCK])
+      const { user } = renderNew()
+      await toGrid(user)
+      expect(within(screen.getByRole('list', { name: 'Horarios ocupados' })).getByText('Ocupado 19:00–20:00')).toBeInTheDocument()
+
+      await chooseDuration(user, '1 h')
+      expect(['18:30', '19:00', '19:30'].every(isOff)).toBe(true)
+      expect(isOff('18:00') || isOff('20:00')).toBe(false)
+      expect(screen.getByRole('radio', { name: '19:00' })).toHaveAccessibleDescription('Ocupado 19:00–20:00')
+
+      await chooseDuration(user, '1 h 30')
+      expect(['18:00', '18:30', '19:00', '19:30'].every(isOff)).toBe(true)
+      expect(isOff('17:30') || isOff('20:00')).toBe(false)
+
+      await chooseDuration(user, '2 h')
+      expect(['17:30', '18:00', '18:30', '19:00', '19:30'].every(isOff)).toBe(true)
+      expect(isOff('17:00') || isOff('20:00')).toBe(false)
+
+      // Un chip deshabilitado no se puede elegir.
+      await user.click(screen.getByRole('radio', { name: '19:00' }))
+      expect(screen.getByRole('radio', { name: '19:00' })).not.toBeChecked()
+    })
+
+    it('AC-02: si al cambiar la duración el inicio elegido choca, se deselecciona con error de campo', async () => {
+      occupancyWith([BLOCK])
+      const { user } = renderNew()
+      await toGrid(user)
+      await chooseDuration(user, '1 h')
+      await user.click(await slotRadio('17:30'))
+      expect(screen.getByRole('radio', { name: '17:30' })).toBeChecked()
+
+      await chooseDuration(user, '2 h')
+      expect(screen.getByRole('radio', { name: '17:30' })).not.toBeChecked()
+      expect(screen.getByText('Elige otro horario: ese se cruza con un partido confirmado')).toBeInTheDocument()
+      await next(user)
+      expect(screen.getByRole('heading', { name: /Paso 3 de 4/ })).toBeInTheDocument()
+      expect(createMatch).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('radio', { name: '20:00' }))
+      expect(screen.queryByText('Elige otro horario: ese se cruza con un partido confirmado')).not.toBeInTheDocument()
+    })
+
+    it('AC-03: un confirmado del día siguiente 00:00–01:00 deshabilita 23:30 con 60 min', async () => {
+      occupancyWith([{ startAt: '2031-03-16T03:00:00.000Z', endAt: '2031-03-16T04:00:00.000Z' }])
+      const { user } = renderNew()
+      await toGrid(user)
+      await chooseDuration(user, '1 h')
+      expect(isOff('23:30')).toBe(true)
+      expect(screen.getByRole('radio', { name: '23:30' })).toHaveAccessibleDescription('Ocupado 00:00–01:00')
+      expect(isOff('23:00')).toBe(false)
+      // El bloque es del día siguiente: este día no tiene partidos confirmados.
+      expect(screen.getByText('La cancha no tiene partidos confirmados este día')).toBeInTheDocument()
+    })
+
+    it('inicios de hoy que ya pasaron: deshabilitados con "Ya pasó"', async () => {
+      const { user } = renderNew()
+      await toGrid(user, '2031-03-01')
+      expect(isOff('12:00')).toBe(true)
+      expect(screen.getByRole('radio', { name: '11:30' })).toHaveAccessibleDescription('Ya pasó')
+      expect(isOff('12:30')).toBe(false)
+    })
+
+    it('AC-04: 409 al proponer → paso 3 con el mensaje, ocupación recargada y foco en el encabezado', async () => {
+      vi.mocked(createMatch).mockRejectedValue(new ApiError('La cancha ya tiene un partido confirmado en ese horario', 409))
+      const { user } = renderNew()
+      await toConfirmStep(user)
+      const before = vi.mocked(getVenueOccupancy).mock.calls.length
+      occupancyWith([{ startAt: START_ISO, endAt: END_ISO }])
+
+      await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+
+      const heading = await screen.findByRole('heading', { name: /Paso 3 de 4: Cancha y horario/ })
+      expect(
+        screen.getAllByRole('alert').some((el) => el.textContent?.includes('La cancha ya tiene un partido confirmado en ese horario')),
+      ).toBe(true)
+      await waitFor(() => expect(heading).toHaveFocus())
+      await waitFor(() => expect(vi.mocked(getVenueOccupancy).mock.calls.length).toBeGreaterThan(before))
+      // Con la ocupación nueva el inicio elegido queda tomado y deseleccionado.
+      await waitFor(() => expect(isOff('18:00')).toBe(true))
+      expect(screen.getByRole('radio', { name: '18:00' })).not.toBeChecked()
+      expect(screen.getByText('Elige otro horario: ese se cruza con un partido confirmado')).toBeInTheDocument()
+    })
+
+    it('AC-08: cargando → spinner y chips inactivos; error → banner con Reintentar y chips habilitados', async () => {
+      let rejectFirst: (reason: unknown) => void = () => undefined
+      vi.mocked(getVenueOccupancy).mockImplementationOnce(
+        () => new Promise((_resolve, reject) => {
+          rejectFirst = reject
+        }),
+      )
+      const { user } = renderNew()
+      await toVenueStep(user)
+      await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+
+      expect(await screen.findByRole('status', { name: 'Cargando horarios…' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: '18:00' })).toBeDisabled()
+
+      rejectFirst(new ApiError('Error interno', 500))
+      expect(await screen.findByText(/No pudimos ver la ocupación de la cancha/)).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: '18:00' })).toBeEnabled()
+
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+      expect(await screen.findByText('La cancha no tiene partidos confirmados este día')).toBeInTheDocument()
+      expect(screen.queryByText(/No pudimos ver la ocupación/)).not.toBeInTheDocument()
+    })
+
+    it('401 en la ocupación cierra la sesión', async () => {
+      vi.mocked(getVenueOccupancy).mockRejectedValue(new ApiError('Sesión inválida', 401))
+      const { user, logout } = renderNew()
+      await toVenueStep(user)
+      await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
+      await waitFor(() => expect(logout).toHaveBeenCalled())
+    })
+
+    it('AC-08: la madrugada está colapsada y se abre con "Ver madrugada"', async () => {
+      const { user } = renderNew()
+      await toGrid(user)
+      expect(screen.queryByRole('radio', { name: '00:00' })).not.toBeInTheDocument()
+      expect(screen.getByText('Mañana')).toBeInTheDocument()
+      expect(screen.getByText('Tarde')).toBeInTheDocument()
+      expect(screen.getByText('Noche')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Ver madrugada' }))
+      expect(screen.getByRole('radio', { name: '00:00' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: '05:30' })).toBeInTheDocument()
+    })
+
+    it('AC-08: las flechas mueven la selección dentro de la grilla y de la duración', async () => {
+      const { user } = renderNew()
+      await toGrid(user)
+      await user.click(await slotRadio('18:00'))
+      await user.keyboard('{ArrowRight}')
+      expect(screen.getByRole('radio', { name: '18:30' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: '18:30' })).toHaveFocus()
+
+      await user.click(screen.getByRole('radio', { name: '1 h 30' }))
+      await user.keyboard('{ArrowRight}')
+      expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked()
+    })
+
+    it('cambiar de día limpia el inicio elegido', async () => {
+      const { user } = renderNew()
+      await toGrid(user)
+      await user.click(await slotRadio('18:00'))
+      fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2031-03-16' } })
+      expect(await slotRadio('18:00')).not.toBeChecked()
+    })
+
+    it('400 legibles del BE en startAt/endAt se muestran tal cual (endAt va a Duración)', async () => {
+      vi.mocked(createMatch).mockRejectedValue(
+        new ApiError('Datos de partido inválidos', 400, [
+          { field: 'endAt', message: 'La duración debe ser de 60, 90 o 120 minutos' },
+        ]),
+      )
+      const { user } = renderNew()
+      await toConfirmStep(user)
+      await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+      expect(await screen.findByText('La duración debe ser de 60, 90 o 120 minutos')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('group', { name: 'Duración' })).toHaveFocus())
+    })
+
+    it('400 técnico en endAt se reemplaza por un mensaje propio', async () => {
+      vi.mocked(createMatch).mockRejectedValue(
+        new ApiError('Datos de partido inválidos', 400, [{ field: 'endAt', message: 'endAt debe ser posterior a startAt' }]),
+      )
+      const { user } = renderNew()
+      await toConfirmStep(user)
+      await user.click(screen.getByRole('button', { name: 'Enviar propuesta' }))
+      expect(await screen.findByText('El fin debe ser posterior al inicio')).toBeInTheDocument()
     })
   })
 })

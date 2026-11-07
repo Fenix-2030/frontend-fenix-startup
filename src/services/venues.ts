@@ -1,6 +1,8 @@
 import type { SportToken } from '../constants/sports'
 import { apiDelete, apiGet, apiPatch, apiPost } from './api'
 import type { Comuna } from './comunas'
+import { OCCUPANCY_DAYS } from '../utils/matchSlots'
+import type { OccupancyBlock } from '../utils/matchSlots'
 
 /**
  * Servicio de canchas: consume el wire-contract congelado en SCRUM-16
@@ -155,4 +157,37 @@ export async function updateVenue(
 /** Soft-delete idempotente: 204 sin body. */
 export async function archiveVenue(venueId: string, accessToken: string): Promise<void> {
   await apiDelete<void>(`/api/venues/${encodeURIComponent(venueId)}`, AUTH_OPTIONS(accessToken))
+}
+
+/**
+ * SCRUM-24: ocupación de la cancha (solo partidos confirmados, ordenados por
+ * `startAt`, sin datos de equipos). `from` es la fecha en Chile; `days` de 1 a 14.
+ */
+export interface VenueOccupancy {
+  venueId: string
+  from: string
+  days: number
+  blocks: OccupancyBlock[]
+}
+
+export interface VenueOccupancyParams {
+  /** Fecha "YYYY-MM-DD" en America/Santiago. */
+  from: string
+  /** Default 2: un bloque que empieza a las 23:00 entra en el día siguiente. */
+  days?: number
+}
+
+/** GET /api/venues/:venueId/occupancy?from=&days= → bloques ocupados (ISO UTC). */
+export async function getVenueOccupancy(
+  accessToken: string,
+  venueId: string,
+  { from, days = OCCUPANCY_DAYS }: VenueOccupancyParams,
+  signal?: AbortSignal,
+): Promise<VenueOccupancy> {
+  const query = new URLSearchParams({ from, days: String(days) })
+  const envelope = await apiGet<VenueEnvelope<VenueOccupancy>>(
+    `/api/venues/${encodeURIComponent(venueId)}/occupancy?${query.toString()}`,
+    { ...AUTH_OPTIONS(accessToken), signal },
+  )
+  return envelope.data
 }

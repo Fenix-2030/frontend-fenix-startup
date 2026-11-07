@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { archiveVenue, createVenue, getVenue, listVenues, updateVenue } from './venues'
+import { archiveVenue, createVenue, getVenue, getVenueOccupancy, listVenues, updateVenue } from './venues'
 import type { VenueCreatePayload } from './venues'
 
 const baseUrl = 'https://api.fenix.example'
@@ -250,5 +250,54 @@ describe('venues service', () => {
       `${baseUrl}/api/venues/${encoded}`,
       `${baseUrl}/api/venues/${encoded}`,
     ])
+  })
+
+  describe('getVenueOccupancy (SCRUM-24)', () => {
+    const occupancy = {
+      venueId: 'v-1',
+      from: '2030-11-15',
+      days: 2,
+      blocks: [{ startAt: '2030-11-15T22:00:00.000Z', endAt: '2030-11-15T23:00:00.000Z' }],
+    }
+
+    it('GET con from, days=2 por defecto, Bearer y AbortSignal; desempaqueta el envelope', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: occupancy }))
+      vi.stubGlobal('fetch', fetchMock)
+      const controller = new AbortController()
+
+      const result = await getVenueOccupancy('at-1', 'v-1', { from: '2030-11-15' }, controller.signal)
+
+      expect(result).toEqual(occupancy)
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${baseUrl}/api/venues/v-1/occupancy?from=2030-11-15&days=2`,
+        expect.objectContaining({
+          method: 'GET',
+          signal: controller.signal,
+          headers: expect.objectContaining({ Authorization: 'Bearer at-1' }),
+        }),
+      )
+    })
+
+    it('respeta days explícito y codifica el venueId', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: occupancy }))
+      vi.stubGlobal('fetch', fetchMock)
+      await getVenueOccupancy('at-1', 'a/b', { from: '2030-11-15', days: 7 })
+      expect(fetchMock.mock.calls[0][0]).toBe(`${baseUrl}/api/venues/a%2Fb/occupancy?from=2030-11-15&days=7`)
+    })
+
+    it('404 "Cancha no encontrada" → ApiError', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        json: async () => ({ status: 'error', message: 'Cancha no encontrada' }),
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      await expect(getVenueOccupancy('at-1', 'v-x', { from: '2030-11-15' })).rejects.toMatchObject({
+        name: 'ApiError',
+        status: 404,
+        message: 'Cancha no encontrada',
+      })
+    })
   })
 })

@@ -72,6 +72,18 @@ describe('servicio de partidos (contrato /api/matches)', () => {
     expect(lastCall(fetchMock).url).toBe(`${BASE}/api/matches`)
   })
 
+  it('getMatch entrega cancellation del detalle (SCRUM-19) tal cual', async () => {
+    const cancelled = {
+      ...detail,
+      status: 'cancelado',
+      cancellation: { byTeamSide: 'rival', at: '2030-10-26T12:00:00.000Z', late: true },
+    }
+    mockFetch(ok(200, { status: 'success', data: cancelled }))
+    await expect(getMatch('at-1', 'm-1')).resolves.toMatchObject({
+      cancellation: { byTeamSide: 'rival', at: '2030-10-26T12:00:00.000Z', late: true },
+    })
+  })
+
   it('getMatch codifica el id', async () => {
     const fetchMock = mockFetch(ok(200, { status: 'success', data: detail }))
     await expect(getMatch('at-1', 'm 1/x')).resolves.toEqual(detail)
