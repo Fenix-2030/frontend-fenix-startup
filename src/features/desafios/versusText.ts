@@ -37,10 +37,13 @@ export function isExpiredProposal(match: Pick<MatchDetail, 'status' | 'startAt'>
   return match.status === 'propuesto' && !Number.isNaN(start) && start <= now.getTime()
 }
 
-/** Resumen accesible de la escena (§4 "Accesible"): "A contra B, cancha, día, hora, duración". */
-export function versusSummary(match: MatchDetail, proponente: string, rival: string): string {
+/**
+ * Resumen accesible de la escena (§4 "Accesible"): "A contra B, cancha, día, hora, duración".
+ * Sin rival (partido legado): "A, desafío sin rival, cancha, …".
+ */
+export function versusSummary(match: MatchDetail, proponente: string, rival: string | null): string {
   return [
-    `${proponente} contra ${rival}`,
+    rival === null ? `${proponente}, desafío sin rival` : `${proponente} contra ${rival}`,
     match.venue.name,
     versusDay(match.startAt),
     versusHour(match.startAt),

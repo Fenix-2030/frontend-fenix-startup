@@ -107,10 +107,17 @@ function headlineFor(
     }
   }
   if (match.status === 'cancelado') {
-    if (match.cancellation) {
+    // El BE registra `cancellation` en todo DELETE (retiro de un propuesto o cancelación de un
+    // confirmado) sin el estado de origen: el texto es neutro y vale para ambos casos.
+    const { cancellation } = match
+    if (cancellation === null) {
       return { title: 'Partido cancelado' }
     }
-    return { title: viewer.isOwner ? 'Retiraste el desafío' : `${proponenteName} retiró el desafío` }
+    if (cancellation.byTeamSide === 'proponente' && viewer.isOwner) {
+      return { title: 'Cancelaste este desafío' }
+    }
+    const side = cancellation.byTeamSide === 'proponente' ? proponente : rival
+    return { title: `${side?.name ?? 'El otro equipo'} canceló el desafío` }
   }
   if (rival === undefined) {
     return { title: 'A este desafío le falta el rival', lead: 'No se puede responder.' }
@@ -158,6 +165,8 @@ export function MatchDetail() {
   const [revealFor, setRevealFor] = useState<string | null>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
+  // Revelaciones ya jugadas en este montaje (por si `localStorage` no está disponible).
+  const revealedRef = useRef(new Set<string>())
   // Fondo de las confirmaciones: `inert` mientras hay un diálogo (SPEC §7). En fase de layout
   // para que se quite antes de que el Modal devuelva el foco a su disparador.
   const backgroundRef = useRef<HTMLDivElement>(null)
@@ -207,7 +216,8 @@ export function MatchDetail() {
           return
         }
         // Una vez por desafío y por dispositivo (SPEC §9.3); las relecturas no la repiten.
-        if (revealApplies(match) && !wasRevealSeen(match.id)) {
+        if (revealApplies(match) && !revealedRef.current.has(match.id) && !wasRevealSeen(match.id)) {
+          revealedRef.current.add(match.id)
           markRevealSeen(match.id)
           setRevealFor(matchId)
         }
@@ -237,8 +247,12 @@ export function MatchDetail() {
     setReloadKey((key) => key + 1)
   }
 
-  /** Error de una acción: 404 → no encontrado; 409/403 → mensaje y relectura; resto → mensaje. */
-  function handleActionError(error: unknown): void {
+  /**
+   * Error de una acción: 404 → no encontrado; 409/403 → mensaje y relectura; resto → mensaje.
+   * `respondConflict`: la acción era aceptar, rechazar o retirar; solo entonces un 409 cambia el
+   * título ("Este desafío ya fue aceptado"…). El 409 de cancelar un confirmado no lo hace.
+   */
+  function handleActionError(error: unknown, respondConflict: boolean): void {
     if (logoutOn401(error)) {
       return
     }
@@ -246,7 +260,7 @@ export function MatchDetail() {
       setState({ status: 'not-found' })
       return
     }
-    setNotice({ message: errorMessage(error, ACTION_ERROR), conflict: isConflictError(error) })
+    setNotice({ message: errorMessage(error, ACTION_ERROR), conflict: respondConflict && isConflictError(error) })
     if (actionErrorNeedsRefetch(error)) {
       refetch()
     }
@@ -275,7 +289,7 @@ export function MatchDetail() {
     } catch (error) {
       // Se revierte lo optimista: vuelve el desafío tal como estaba hasta que llegue la relectura.
       setCelebrate(false)
-      handleActionError(error)
+      handleActionError(error, true)
     } finally {
       setOptimistic(null)
       setBusy(null)
@@ -299,6 +313,12 @@ export function MatchDetail() {
               match: {
                 ...current.match,
                 status: 'cancelado',
+                // Igual que lo registrará el BE (SCRUM-19): lado del owner o del rival.
+                cancellation: {
+                  byTeamSide: current.match.viewer.isOwner ? 'proponente' : 'rival',
+                  at: new Date().toISOString(),
+                  late: isLateCancellation(current.match),
+                },
                 viewer: { ...current.match.viewer, canAccept: false, canReject: false, canCancel: false },
               },
             }
@@ -311,7 +331,7 @@ export function MatchDetail() {
     } catch (error) {
       // El confirm se cierra en fallo: si quedara abierto, el aviso quedaría detrás del overlay.
       setConfirm(null)
-      handleActionError(error)
+      handleActionError(error, withdraw)
     } finally {
       setBusy(null)
     }
@@ -325,7 +345,7 @@ export function MatchDetail() {
 
   if (state.status === 'loading') {
     return (
-      <div className="pz-app pzc pzd" data-motion={fullMotion ? 'full' : 'static'}>
+      <main className="pz-app pzc pzd" data-motion={fullMotion ? 'full' : 'static'}>
         <section className="pzd-wrap">
           {backLink}
           <div className="pzd-skeleton" aria-hidden="true">
@@ -337,14 +357,14 @@ export function MatchDetail() {
             Cargando desafío
           </p>
         </section>
-      </div>
+      </main>
     )
   }
 
   if (state.status === 'not-found' || state.status === 'error') {
     const notFound = state.status === 'not-found'
     return (
-      <div className="pz-app pzc pzd" data-motion="static">
+      <main className="pz-app pzc pzd" data-motion="static">
         <section className="pzd-wrap">
           {backLink}
           <div role="alert" className="pzd-box">
@@ -368,7 +388,7 @@ export function MatchDetail() {
             </button>
           )}
         </section>
-      </div>
+      </main>
     )
   }
 
@@ -376,7 +396,6 @@ export function MatchDetail() {
   const { proponente, rival } = matchSides(shown.teams)
   const { viewer, cancellation } = shown
   const proponenteName = proponente?.name ?? 'Equipo'
-  const rivalName = rival?.name ?? 'sin rival'
   const expired = isExpiredProposal(shown)
   const canRespond = shown.status === 'propuesto' && !expired && rival !== undefined && !revealing
   const canWithdraw = shown.status === 'propuesto' && viewer.canCancel && !revealing
@@ -385,7 +404,7 @@ export function MatchDetail() {
   const outcome = sceneOutcome(shown, rival !== undefined)
 
   return (
-    <div className="pz-app pzc pzd" data-motion={fullMotion ? 'full' : 'static'}>
+    <main className="pz-app pzc pzd" data-motion={fullMotion ? 'full' : 'static'}>
       <div ref={backgroundRef}>
         <section className="pzd-wrap" aria-labelledby="match-title">
           {backLink}
@@ -404,7 +423,7 @@ export function MatchDetail() {
                 reveal={revealing}
                 celebrate={celebrate && outcome === 'confirmed'}
               />
-              <p className="pzc-sr">{versusSummary(shown, proponenteName, rivalName)}</p>
+              <p className="pzc-sr">{versusSummary(shown, proponenteName, rival?.name ?? null)}</p>
             </div>
 
             <div className="pzd-decision">
@@ -547,6 +566,6 @@ export function MatchDetail() {
           ) : null}
         </ConfirmModal>
       ) : null}
-    </div>
+    </main>
   )
 }
