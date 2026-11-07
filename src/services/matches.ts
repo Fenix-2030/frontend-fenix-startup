@@ -30,6 +30,8 @@ export interface MatchVenue {
   name: string
   address: string
   city: string
+  /** SCRUM-123 (aditivo, aún no en todos los entornos): comuna de la cancha. */
+  comuna?: { id: string; nombre: string } | null
 }
 
 export interface MatchViewer {

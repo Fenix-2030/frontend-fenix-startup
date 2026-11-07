@@ -1,0 +1,493 @@
+/*
+ * SCRUM-126 · detalle del desafío, dirección A "Pizarra" (SPEC SCRUM-78 §3, §5–§7).
+ * Usa los tokens `--pz-*` de `.pz-app` y los botones/dock de `canchas.css` (`.pzc-*`).
+ * Solo se animan `transform` y `opacity`, una vez y sin loops, y solo con
+ * `data-motion="full"` (useMotionMode: reducir movimiento y alto < 480 px, en vivo).
+ */
+
+.pzd-wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px 16px calc(76px + 40px + env(safe-area-inset-bottom));
+}
+
+.pzd-back {
+  text-decoration: none;
+}
+
+.pzd-layout {
+  display: grid;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+/* ---------- Cartel (escena, aria-hidden) ---------- */
+
+.pzd-cartel {
+  overflow: hidden;
+  padding: 22px 16px 20px;
+  border: 1px solid var(--pz-carbon-claro);
+  border-radius: 20px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzd-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.pzd-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: center;
+}
+
+.pzd-escudo {
+  display: grid;
+  place-items: center;
+  width: clamp(84px, 24vw, 140px);
+  aspect-ratio: 5 / 6;
+  overflow: hidden;
+  border: 3px solid var(--pz-tinta);
+  border-radius: 14px 14px 50% 50% / 14px 14px 38% 38%;
+  background: var(--pz-blanco);
+}
+
+.pzd-escudo--rival {
+  background: var(--pz-hueso);
+}
+
+.pzd-escudo__logo {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+
+.pzd-escudo__initials {
+  color: var(--pz-tinta);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 112%;
+  font-size: clamp(28px, 8vw, 48px);
+  line-height: 1;
+}
+
+.pzd-team__name {
+  margin: 0;
+  max-width: 100%;
+  color: var(--pz-texto);
+  font-family: var(--pz-display);
+  font-weight: 800;
+  font-stretch: 112%;
+  font-size: clamp(17px, 4.2vw, 26px);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.pzd-center {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+}
+
+.pzd-disc {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: 21px;
+}
+
+/* Rechazado, retirado, vencido o sin rival: sin destacar (el texto no baja de contraste). */
+.pzd-cartel[data-outcome='quiet'] .pzd-disc {
+  border: 2px solid var(--pz-tile);
+  background: var(--pz-carbon);
+  color: var(--pz-texto-2);
+}
+
+.pzd-ball {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--pz-tinta);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--pz-tinta) 0 22%, var(--pz-blanco) 23%);
+  font-size: 16px;
+}
+
+.pzd-ball--basket {
+  background: var(--pz-naranja);
+}
+
+/* El sello va en su propia fila: nunca tapa escudos ni nombres (§3). */
+.pzd-stamp-row {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 4px;
+}
+
+.pzd-stamp {
+  display: inline-block;
+  padding: 6px 16px;
+  border: 3px solid var(--pz-tinta);
+  border-radius: 6px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 120%;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+}
+
+.pzd-data {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--pz-tile);
+}
+
+.pzd-data dt {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzd-data dd {
+  margin: 2px 0 0;
+  color: var(--pz-texto);
+  font-weight: 700;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.pzd-data dd::first-letter {
+  text-transform: uppercase;
+}
+
+.pzd-data__venue {
+  grid-column: 1 / -1;
+}
+
+.pzd-data__venue dd {
+  color: var(--pz-amarillo);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 112%;
+  font-size: clamp(22px, 5vw, 30px);
+  line-height: 1.05;
+}
+
+/* ---------- Decisión ---------- */
+
+.pzd-eyebrow {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzd-title {
+  margin-top: 6px;
+  color: var(--pz-texto);
+}
+
+.pzd-lead {
+  max-width: 46ch;
+  margin: 10px 0 0;
+  color: var(--pz-texto-2);
+}
+
+.pzd-notice {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font-weight: 600;
+}
+
+.pzd-notice p {
+  margin: 0;
+}
+
+.pzd-notice a {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--pz-tinta);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pzd-notice--info {
+  border-left: 4px solid var(--pz-amarillo);
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font-weight: 400;
+}
+
+.pzd-notice__strong {
+  font-weight: 700;
+}
+
+.pzd-meta {
+  margin: 20px 0 0;
+  border-top: 1px solid var(--pz-carbon-claro);
+}
+
+.pzd-meta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--pz-carbon-claro);
+}
+
+.pzd-meta dt {
+  color: var(--pz-texto-2);
+}
+
+.pzd-meta dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.pzd-meta a {
+  color: var(--pz-amarillo);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pzd-meta__sub {
+  display: block;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.pzd-box {
+  margin: 20px 0 16px;
+}
+
+.pzd .pzc-cta:disabled {
+  cursor: progress;
+}
+
+/* Dock ≥ 76 px: 12 + 52 + 12 (más el área segura, en `.pzc-dock`). */
+.pzd-dock {
+  min-height: 76px;
+}
+
+/* Foco visible también sobre el blanco del diálogo de confirmación. */
+.pzd [role='dialog'] :focus-visible {
+  outline-color: var(--pz-tinta);
+}
+
+/* ---------- Esqueleto (pulso de 3 ciclos) ---------- */
+
+.pzd-skeleton {
+  margin-top: 16px;
+}
+
+.pzd-skeleton__cartel,
+.pzd-skeleton__line {
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzd-skeleton__cartel {
+  height: 260px;
+  border-radius: 20px;
+}
+
+.pzd-skeleton__line {
+  height: 18px;
+  margin-top: 14px;
+}
+
+.pzd-skeleton__line--short {
+  width: 60%;
+}
+
+.pzd[data-motion='full'] .pzd-skeleton > * {
+  animation: pzd-pulse 1s ease-in-out 3;
+}
+
+/* ---------- Movimiento (§3) ---------- */
+
+.pzd[data-motion='full'] .pzd-cartel[data-reveal] .pzd-team--proponente {
+  animation: pzd-clash-left 900ms both;
+}
+
+.pzd[data-motion='full'] .pzd-cartel[data-reveal] .pzd-team--rival {
+  animation: pzd-clash-right 900ms both;
+}
+
+.pzd[data-motion='full'] .pzd-cartel[data-reveal] .pzd-disc {
+  animation: pzd-disc 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pzd[data-motion='full'] .pzd-cartel[data-reveal] .pzd-data {
+  animation: pzd-data 300ms ease-out 900ms both;
+}
+
+.pzd[data-motion='full'] .pzd-cartel[data-celebrate] .pzd-stamp {
+  animation: pzd-stamp 480ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.pzd[data-motion='full'] .pzd-cartel[data-celebrate] .pzd-ball {
+  animation: pzd-serve 620ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
+}
+
+/* Potencia 1,7 hasta el impacto (46 %), retroceso de 12 px (64 %) y reposo. */
+@keyframes pzd-clash-left {
+  0% {
+    transform: translateX(-115%);
+    animation-timing-function: linear(0, 0.02, 0.065, 0.129, 0.21, 0.308, 0.42, 0.545, 0.684, 0.836, 1);
+  }
+  46% {
+    transform: translateX(0);
+    animation-timing-function: ease-out;
+  }
+  64% {
+    transform: translateX(-12px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes pzd-clash-right {
+  0% {
+    transform: translateX(115%);
+    animation-timing-function: linear(0, 0.02, 0.065, 0.129, 0.21, 0.308, 0.42, 0.545, 0.684, 0.836, 1);
+  }
+  46% {
+    transform: translateX(0);
+    animation-timing-function: ease-out;
+  }
+  64% {
+    transform: translateX(12px);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* El disco aparece con el impacto. */
+@keyframes pzd-disc {
+  0%,
+  40% {
+    transform: scale(0) rotate(-40deg);
+  }
+  72% {
+    transform: scale(1.18) rotate(4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes pzd-data {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pzd-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.6) rotate(-26deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+@keyframes pzd-serve {
+  from {
+    transform: translate(-3.4em, 5em) rotate(-240deg);
+  }
+  to {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+
+@keyframes pzd-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzd * {
+    animation: none !important;
+  }
+}
+
+/* 320 px: escudos apilados sobre el "vs". */
+@media (max-width: 359px) {
+  .pzd-versus {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .pzd-data {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 1280 px: cartel a la izquierda, decisión a la derecha, dock abajo. */
+@media (min-width: 1024px) {
+  .pzd-layout {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 40px;
+  }
+
+  .pzd-stage {
+    position: sticky;
+    top: 16px;
+  }
+
+  .pzd-cartel {
+    padding: 32px 28px 28px;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzd-cartel,
+  .pzd-notice {
+    border: 1px solid CanvasText;
+  }
+}
