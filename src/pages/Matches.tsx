@@ -3,10 +3,10 @@ import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Tabs } from '../components/ui/Tabs'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
-import { BandejaTabs } from '../features/desafios/BandejaTabs'
 import { FilaDesafio } from '../features/desafios/FilaDesafio'
 import {
   BANDEJA_PAGE_SIZE,
@@ -64,7 +64,9 @@ export function Matches() {
   const loadMoreRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    if (accessToken === null) return undefined
+    if (accessToken === null) {
+      return undefined
+    }
     const controller = new AbortController()
     listMatches(accessToken, { ...bandejaParams(tab), limit: BANDEJA_PAGE_SIZE, offset: 0 }, controller.signal)
       .then((data) => {
@@ -115,16 +117,16 @@ export function Matches() {
   const badge =
     receivedSource === null ? null : pendingCounter(receivedSource.matches, receivedSource.total, receivedSource.now)
 
-  async function handleLoadMore(): Promise<void> {
-    if (accessToken === null || current === null || loadingMore) return
+  /** "Ver más": recibe la sesión y la consulta cargada desde el botón, que solo existe con ambas. */
+  async function handleLoadMore(token: string, loaded: ListResult): Promise<void> {
     const controller = new AbortController()
     loadMoreRef.current = controller
     setLoadingMore(true)
-    const key = current.key
+    const key = loaded.key
     try {
       const data = await listMatches(
-        accessToken,
-        { ...bandejaParams(tab), limit: BANDEJA_PAGE_SIZE, offset: current.nextOffset },
+        token,
+        { ...bandejaParams(tab), limit: BANDEJA_PAGE_SIZE, offset: loaded.nextOffset },
         controller.signal,
       )
       if (controller.signal.aborted) {
@@ -184,8 +186,10 @@ export function Matches() {
           )}
         </header>
 
-        <BandejaTabs
+        <Tabs
           label="Mis desafíos"
+          className="pzb-tabs"
+          tabClassName="pzb-tab"
           items={BANDEJA_TABS}
           selected={tab}
           onSelect={selectTab}
@@ -267,12 +271,12 @@ export function Matches() {
                   </p>
                 ) : null}
 
-                {rows.length > 0 && hasMore ? (
+                {accessToken !== null && current !== null && rows.length > 0 && hasMore ? (
                   <div className="pzc-more">
                     <button
                       type="button"
                       className="pzc-secondary"
-                      onClick={() => void handleLoadMore()}
+                      onClick={() => void handleLoadMore(accessToken, current)}
                       disabled={loadingMore}
                     >
                       {loadingMore ? 'Cargando…' : 'Ver más'}

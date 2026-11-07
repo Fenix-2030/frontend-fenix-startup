@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { RouterProvider, createMemoryRouter } from 'react-router-dom'
+import { MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
@@ -8,7 +8,9 @@ import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { listMatches } from '../services/matches'
 import type { MatchListData, MatchListParams, MatchSummary } from '../services/matches'
-import { NO_VIEWER, makeMatch, matchPage } from '../test/matches-fixtures'
+import { NO_VIEWER, makeMatch as makeFixture, matchPage } from '../test/matches-fixtures'
+import { formatLongDay, formatShortDay } from '../utils/matchSchedule'
+import { Matches } from './Matches'
 
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
@@ -57,14 +59,30 @@ function listCalls(): MatchListParams[] {
 const CAPTAIN = { ...NO_VIEWER, myTeamSide: 'rival' as const, canAccept: true, canReject: true }
 const PLAYER = { ...NO_VIEWER, myTeamSide: 'rival' as const }
 
-/** Desafío recibido: por defecto futuro (2030) y para el capitán rival. */
+/** Fechas relativas a hoy (hora local), para que los tests no caduquen. */
+function daysFromNow(days: number, hours: number, minutes = 0): Date {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  date.setHours(hours, minutes, 0, 0)
+  return date
+}
+const FUTURE_START = daysFromNow(10, 18)
+const FUTURE = { startAt: FUTURE_START.toISOString(), endAt: daysFromNow(10, 19, 30).toISOString() }
+const FUTURE_META = `${formatShortDay(FUTURE_START)} · 18:00`
+
+/** Partido de prueba con fecha futura relativa (10 días, 18:00–19:30). */
+function makeMatch(overrides: Partial<MatchSummary> = {}): MatchSummary {
+  return makeFixture({ ...FUTURE, ...overrides })
+}
+
+/** Desafío recibido: por defecto futuro y para el capitán rival. */
 function received(id: string, overrides: Partial<MatchSummary> = {}): MatchSummary {
   return makeMatch({ id, viewer: { ...CAPTAIN }, ...overrides })
 }
 
 const PAST = {
-  startAt: new Date(2020, 0, 10, 18, 0).toISOString(),
-  endAt: new Date(2020, 0, 10, 19, 30).toISOString(),
+  startAt: daysFromNow(-3, 18).toISOString(),
+  endAt: daysFromNow(-3, 19, 30).toISOString(),
   viewer: { ...NO_VIEWER, myTeamSide: 'rival' as const },
 }
 
@@ -91,10 +109,10 @@ describe('/partidos — bandeja de El Desafío (SCRUM-125)', () => {
     expect(row).toHaveAttribute('href', '/partidos/m-1')
     expect(row).toHaveAttribute('data-tone', 'desafio')
     expect(row).toHaveAccessibleName(
-      'Halcones contra Leones, Cancha Ñuñoa, sábado, 26 de octubre de 2030, 18:00, 90 minutos. Te desafiaron. Responder.',
+      `Halcones contra Leones, Cancha Ñuñoa, ${formatLongDay(FUTURE.startAt)}, 18:00, 90 minutos. Te desafiaron. Responder.`,
     )
     expect(within(row).getByText('Te desafiaron')).toBeInTheDocument()
-    expect(within(row).getByText('Cancha Ñuñoa · sáb 26 oct · 18:00')).toBeInTheDocument()
+    expect(within(row).getByText(`Cancha Ñuñoa · ${FUTURE_META}`)).toBeInTheDocument()
     expect(within(row).getByText('HA')).toBeInTheDocument()
     expect(within(row).getByText('LE')).toBeInTheDocument()
     expect(within(row).getAllByText('vs').length).toBeGreaterThan(0)
@@ -110,7 +128,7 @@ describe('/partidos — bandeja de El Desafío (SCRUM-125)', () => {
           received('m-past', PAST),
           received('m-conf', { status: 'confirmado', viewer: { ...NO_VIEWER, myTeamSide: 'rival' } }),
           received('m-a'),
-          received('m-b', { startAt: new Date(2030, 10, 2, 20, 0).toISOString(), endAt: new Date(2030, 10, 2, 21, 0).toISOString() }),
+          received('m-b', { startAt: daysFromNow(17, 20).toISOString(), endAt: daysFromNow(17, 21).toISOString() }),
         ]),
       ),
     )
@@ -262,7 +280,7 @@ describe('/partidos — bandeja de El Desafío (SCRUM-125)', () => {
     const tab = await screen.findByRole('tab', { name: /Recibidos/ })
     expect(await within(tab).findByText('1+')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Ver más' }))
-    expect(await screen.findByText('Cancha Dos · sáb 26 oct · 18:00')).toBeInTheDocument()
+    expect(await screen.findByText(`Cancha Dos · ${FUTURE_META}`)).toBeInTheDocument()
     expect(listCalls().at(-1)).toEqual({ scope: 'received', limit: 20, offset: 1 })
     expect(listCalls().every((params) => (params.limit ?? 0) <= 50)).toBe(true)
     expect(screen.getAllByRole('link', { name: /Halcones contra Leones/ })).toHaveLength(2)
@@ -394,6 +412,29 @@ describe('/partidos — bandeja de El Desafío (SCRUM-125)', () => {
     const legacy = await screen.findByRole('link', { name: 'Halcones contra Equipo, Cancha Ñuñoa. Confirmado.' })
     expect(within(legacy).getByText('Cancha Ñuñoa · —')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Equipo contra Equipo/ })).toHaveAttribute('href', '/partidos/m-empty')
+  })
+
+  it('sin token no pide la bandeja (queda en carga)', () => {
+    render(
+      <AuthContext.Provider
+        value={{
+          user: null,
+          accessToken: null,
+          status: 'ready',
+          login: vi.fn(),
+          register: vi.fn(),
+          loginWithGoogle: vi.fn(),
+          logout: vi.fn(),
+          updateUser: vi.fn(),
+        }}
+      >
+        <MemoryRouter initialEntries={['/partidos']}>
+          <Matches />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    expect(screen.getByRole('status', { name: 'Cargando desafíos' })).toBeInTheDocument()
+    expect(listMatches).not.toHaveBeenCalled()
   })
 
   it('escudo con logo que falla → iniciales', async () => {
