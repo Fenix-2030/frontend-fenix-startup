@@ -358,6 +358,25 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.queryByLabelText('Comunas del equipo')).not.toBeInTheDocument()
     })
 
+    it('QA D2: con la lista de comunas abierta, un solo clic en "Guardar" guarda (el mousedown no cierra la lista)', async () => {
+      vi.mocked(listTeams).mockResolvedValue([{ ...teamSummary, comunas: [] }])
+      vi.mocked(listRivals).mockResolvedValue(rivalsPage([], 0, 0, false))
+      vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ comunas: [{ id: 'nunoa', nombre: 'Ñuñoa' }] }))
+      const { user } = renderNew()
+      await user.click(await screen.findByRole('button', { name: 'Agregar comunas' }))
+      await pickComuna(user, 'Comunas del equipo', 'ñu', 'Ñuñoa')
+      expect(screen.getByRole('listbox', { name: 'Opciones: Comunas del equipo' })).toBeInTheDocument()
+      const save = screen.getByRole('button', { name: 'Guardar comunas del equipo' })
+
+      // Con la lista en el flujo, si el mousedown la cerrara el botón se movería y el clic se perdería.
+      await user.pointer({ keys: '[MouseLeft>]', target: save })
+      expect(screen.getByRole('listbox', { name: 'Opciones: Comunas del equipo' })).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Comunas del equipo' })).toHaveFocus()
+      await user.pointer({ keys: '[/MouseLeft]', target: save })
+      expect(updateTeam).toHaveBeenCalledTimes(1)
+      expect(updateTeam).toHaveBeenCalledWith('at-1', 'team-1', { comunaIds: ['nunoa'] })
+    })
+
     it('error al guardar comunas: se muestra en el campo', async () => {
       vi.mocked(listTeams).mockResolvedValue([{ ...teamSummary, comunas: [] }])
       vi.mocked(listRivals).mockResolvedValue(rivalsPage([], 0, 0, false))
@@ -790,6 +809,33 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirar desafío' }))
       expect(await screen.findByText('Este desafío ya cambió de estado. Revísalo en tus desafíos.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Retirar desafío' })).not.toBeInTheDocument()
+    })
+
+    it('QA D1: al cerrar "¿Retirar este desafío?" con Escape o Cancelar el foco vuelve a "Retirar desafío"', async () => {
+      vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-new' }))
+      vi.mocked(cancelMatch).mockRejectedValueOnce(new ApiError('El partido ya no está pendiente', 409))
+      const { user } = renderNew()
+      await toReview(user)
+      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      const retire = await screen.findByRole('button', { name: 'Retirar desafío' })
+
+      await user.click(retire)
+      expect(screen.getByRole('dialog', { name: '¿Retirar este desafío?' })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Retirar desafío' })).toHaveFocus())
+
+      await user.click(screen.getByRole('button', { name: 'Retirar desafío' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Retirar desafío' })).toHaveFocus())
+
+      // 409: el botón desaparece; el foco cae en el título (respaldo estable), no en <body>.
+      await user.click(screen.getByRole('button', { name: 'Retirar desafío' }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirar desafío' }))
+      expect(await screen.findByText('Este desafío ya cambió de estado. Revísalo en tus desafíos.')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: 'Desafío enviado a Leones.' })).toHaveFocus(),
+      )
     })
 
     it('reducir movimiento (en vivo) → versión 2D: el "enviado" no espera el vuelo', async () => {

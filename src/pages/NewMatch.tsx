@@ -3,7 +3,7 @@ import '../features/canchas/canchas.css'
 import '../features/desafios/bandeja.css'
 import '../features/desafios/lanzar.css'
 import { track } from '../analytics/events'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
@@ -167,6 +167,8 @@ export function NewMatch() {
   const [created, setCreated] = useState<{ id: string; rivalName: string } | null>(null)
   const [retire, setRetire] = useState<'idle' | 'confirm' | 'busy' | 'done' | 'blocked'>('idle')
   const [retireError, setRetireError] = useState<string | null>(null)
+  /** Respaldo del foco al cerrar "¿Retirar este desafío?" si el botón ya no existe (SPEC §7). */
+  const sentHeadingRef = useRef<HTMLHeadingElement>(null)
   const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null)
 
   useEffect(() => {
@@ -564,7 +566,7 @@ export function NewMatch() {
         <section className="pzc-detail pzc-detail--narrow" aria-labelledby={SENT_HEADING_ID}>
           {backLink}
           <p className="pzc-eyebrow pzc-detail__eyebrow">El desafío</p>
-          <h1 id={SENT_HEADING_ID} tabIndex={-1} className="pzl-title">
+          <h1 id={SENT_HEADING_ID} ref={sentHeadingRef} tabIndex={-1} className="pzl-title">
             {retired ? RETIRED_TEXT : sentTitle(created.rivalName)}
           </h1>
           {retired ? null : <p className="pzc-muted pzc-detail__lead">{SENT_NOTE}</p>}
@@ -576,8 +578,14 @@ export function NewMatch() {
         </section>
         <div className="pzc-dock">
           <div className="pzc-dock__inner pzc-dock__inner--narrow">
-            {retire === 'idle' ? (
-              <button type="button" className="pzc-secondary" onClick={() => setRetire('confirm')}>
+            {/* Montado mientras el modal está abierto: al cerrarlo (Escape, Cancelar) el foco vuelve aquí. */}
+            {retire === 'idle' || retire === 'confirm' || retire === 'busy' ? (
+              <button
+                type="button"
+                className="pzc-secondary"
+                onClick={() => setRetire('confirm')}
+                disabled={retire === 'busy'}
+              >
                 Retirar desafío
               </button>
             ) : null}
@@ -595,6 +603,7 @@ export function NewMatch() {
             busy={retire === 'busy'}
             onConfirm={() => void confirmRetire()}
             onCancel={() => setRetire('idle')}
+            returnFocusFallbackRef={sentHeadingRef}
           />
         ) : null}
       </div>
@@ -723,7 +732,15 @@ export function NewMatch() {
                       hint="Elige entre 1 y 5 comunas"
                       disabled={savingComunas}
                     />
-                    <button type="button" className="pzc-secondary" onClick={() => void saveComunas()} disabled={savingComunas}>
+                    {/* Sin preventDefault en el mousedown el combobox pierde el foco, su lista (en el flujo)
+                        se cierra, el botón sube y el clic cae fuera (QA D2, 1280 px). */}
+                    <button
+                      type="button"
+                      className="pzc-secondary"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => void saveComunas()}
+                      disabled={savingComunas}
+                    >
                       {savingComunas ? 'Guardando…' : 'Guardar comunas del equipo'}
                     </button>
                   </section>
