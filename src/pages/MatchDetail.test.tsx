@@ -6,6 +6,7 @@ import { AuthContext } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
+import { renderCartels } from '../features/cartel/renderCartel'
 import { acceptMatch, cancelMatch, getMatch, rejectMatch } from '../services/matches'
 import type { MatchDetail, MatchViewer } from '../services/matches'
 import { makeMatchDetail } from '../test/matches-fixtures'
@@ -19,6 +20,12 @@ vi.mock('../services/matches', async (importOriginal) => ({
   acceptMatch: vi.fn(),
   rejectMatch: vi.fn(),
   cancelMatch: vi.fn(),
+}))
+
+// SCRUM-81: jsdom no tiene Canvas 2D; el cartel se genera con un doble (renderCartel.test cubre el dibujo).
+vi.mock('../features/cartel/renderCartel', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/cartel/renderCartel')>()),
+  renderCartels: vi.fn(() => Promise.resolve({ post: new Blob(['post']), story: new Blob(['story']) })),
 }))
 
 const anaUser = { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana', createdAt: '2026-10-20T00:00:00.000Z' }
@@ -786,6 +793,77 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       renderDetail()
       expect(await screen.findByText('Cancelado por el equipo que propuso')).toBeInTheDocument()
       expect(screen.queryByText(/cancelación tardía/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('SCRUM-81 · cartel del partido compartible', () => {
+    const cartelHeading = () => screen.queryByRole('heading', { level: 2, name: 'Tu cartel del partido' })
+
+    it.each([
+      ['capitán rival', RIVAL_CAPTAIN],
+      ['jugador rival', RIVAL_PLAYER],
+      ['organizador (proponente)', OWNER],
+    ])('confirmado: "Tu cartel del partido" para %s, con vista previa y sin otra llamada a la API', async (_, viewer) => {
+      vi.mocked(getMatch).mockResolvedValue(
+        makeMatchDetail({
+          status: 'confirmado',
+          viewer: { ...viewer, canAccept: false, canReject: false },
+          venue: { id: 'v-1', name: 'Cancha Ñuñoa', address: 'Av. Grecia 2001', city: 'Santiago', comuna: { id: 'nunoa', nombre: 'Ñuñoa' } },
+        }),
+      )
+      renderDetail()
+      expect(await screen.findByRole('heading', { level: 2, name: 'Tu cartel del partido' })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('img', {
+          name: 'Cartel del partido: Halcones contra Leones, en Cancha Ñuñoa, Ñuñoa, sábado 26 de octubre a las 18:00. Fénix.',
+        }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Descargar cartel' })).toBeInTheDocument()
+      expect(renderCartels).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(renderCartels).mock.calls[0][0]).toEqual({
+        proponente: { name: 'Halcones', logoUrl: null },
+        rival: { name: 'Leones', logoUrl: null },
+        venue: 'Cancha Ñuñoa',
+        comuna: 'Ñuñoa',
+        day: 'sábado 26 de octubre',
+        hour: '18:00',
+      })
+      expect(getMatch).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['propuesto', RIVAL_CAPTAIN],
+      ['rechazado', RIVAL_PLAYER],
+      ['cancelado', OWNER],
+    ] as const)('sin cartel en un desafío %s', async (status, viewer) => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status, viewer }))
+      renderDetail()
+      await screen.findByRole('heading', { level: 1 })
+      expect(cartelHeading()).not.toBeInTheDocument()
+      expect(renderCartels).not.toHaveBeenCalled()
+    })
+
+    it('sin cartel para quien no es miembro de ninguno de los dos equipos', async () => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status: 'confirmado', viewer: { ...RIVAL_PLAYER, myTeamSide: null } }))
+      renderDetail()
+      expect(await screen.findByRole('heading', { level: 1, name: '¡Se juega!' })).toBeInTheDocument()
+      expect(cartelHeading()).not.toBeInTheDocument()
+    })
+
+    it('tras "¡Se juega!" aparece el cartel y la respuesta del servidor no lo vuelve a generar', async () => {
+      const pending = deferred<MatchDetail>()
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ viewer: RIVAL_CAPTAIN }))
+      vi.mocked(acceptMatch).mockReturnValue(pending.promise)
+      const { user } = renderDetail()
+
+      expect(cartelHeading()).not.toBeInTheDocument()
+      await user.click(await screen.findByRole('button', { name: 'Aceptar' }))
+      expect(cartelHeading()).toBeInTheDocument()
+      await act(async () => {
+        pending.resolve(makeMatchDetail({ status: 'confirmado', viewer: RIVAL_PLAYER }))
+      })
+      expect(await screen.findByRole('button', { name: 'Descargar cartel' })).toBeInTheDocument()
+      expect(renderCartels).toHaveBeenCalledTimes(1)
     })
   })
 })

@@ -10,6 +10,8 @@ import { ROUTES, venueDetailPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
+import { CartelPanel } from '../features/cartel/CartelPanel'
+import { cartelData } from '../features/cartel/cartelData'
 import { VersusScene } from '../features/desafios/VersusScene'
 import type { VersusOutcome } from '../features/desafios/VersusScene'
 import { markRevealSeen, wasRevealSeen } from '../features/desafios/revealMemory'
@@ -409,6 +411,8 @@ export function MatchDetail() {
   const canCancelConfirmed = shown.status === 'confirmado' && viewer.canCancel
   const headline = headlineFor(shown, proponente, rival, notice?.conflict === true)
   const outcome = sceneOutcome(shown, rival !== undefined)
+  // SCRUM-81: cartel compartible para los miembros de ambos equipos de un confirmado.
+  const cartel = cartelData(shown)
 
   return (
     <main className="pz-app pzc pzd" data-motion={fullMotion ? 'full' : 'static'}>
@@ -473,6 +477,8 @@ export function MatchDetail() {
                   <dd>{shown.owner.name}</dd>
                 </div>
               </dl>
+
+              {cartel ? <CartelPanel key={JSON.stringify(cartel)} data={cartel} /> : null}
             </div>
           </div>
         </section>

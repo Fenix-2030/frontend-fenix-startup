@@ -30,6 +30,8 @@ export type HeroCtaPlacement = HeroCtaParams['placement']
  * - SCRUM-72: `placement: 'demo'` (con `location: 'landing'`) para los CTA de la demo
  *   "1 · Arma tu equipo". `demo_equipo_inicio` (sin parámetros, una vez por visita, al primer
  *   gesto) y `demo_equipo_completada` (`sport`: 'futbol' | 'basket'). Nunca el nombre del equipo.
+ * - SCRUM-81: `cartel_compartido` al compartir o descargar el cartel del partido; `method`
+ *   ('share' | 'download') y `format` ('post' 1080×1350 | 'story' 1080×1920). Sin equipos ni ids.
  */
 export type AnalyticsEvent =
   | { name: 'cta_crear_cuenta'; params: HeroCtaParams }
@@ -47,6 +49,8 @@ export type AnalyticsEvent =
   | { name: 'propose_match'; params: { sport: string } }
   | { name: 'accept_match'; params?: undefined }
   | { name: 'reject_match'; params?: undefined }
+  /** SCRUM-81: cartel del partido compartido (menú nativo) o descargado. No se envía si se cancela. */
+  | { name: 'cartel_compartido'; params: { method: 'share' | 'download'; format: 'post' | 'story' } }
 
 export function track(event: AnalyticsEvent): void {
   pushDataLayer({ event: event.name, ...(event.params ?? {}) })
