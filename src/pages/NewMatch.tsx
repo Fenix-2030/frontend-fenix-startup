@@ -1,37 +1,45 @@
+import '../styles/pizarraTokens.css'
+import '../features/canchas/canchas.css'
+import '../features/desafios/bandeja.css'
+import '../features/desafios/lanzar.css'
 import { track } from '../analytics/events'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ComunaChips } from '../components/ComunaChips'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
 import { MatchVenuePicker } from '../components/MatchVenuePicker'
 import { RivalPicker } from '../components/RivalPicker'
-import { Spinner } from '../components/Spinner'
-import { Stepper } from '../components/Stepper'
-import { TeamAvatar } from '../components/TeamAvatar'
-import { Banner } from '../components/ui/Banner'
-import { Button } from '../components/ui/Button'
-import { CourtHeader, Page } from '../components/ui/CourtHeader'
-import { FieldError } from '../components/ui/Field'
-import { MatchupSplit } from '../components/ui/MatchupSplit'
-import {
-  CARD_CLASS,
-  LABEL_CLASS,
-  RADIO_CARD_CLASS,
-  RADIO_INPUT_CLASS,
-  buttonClass,
-} from '../components/ui/styles'
-import { MATCH_SIDE_LABELS } from '../constants/matches'
-import { ROUTES, matchDetailPath } from '../constants/routes'
+import { ROUTES } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
-import { useToast } from '../context/toast-context'
+import { useMotionMode } from '../features/canchas/useMotionMode'
+import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
+import {
+  BLOCK_ERROR,
+  DATE_GONE_ERROR,
+  NOT_CAPTAIN_ERROR,
+  NOT_FOUND_ERROR,
+  OFFLINE_ERROR,
+  OWN_TEAM_ERROR,
+  RETIRED_TEXT,
+  REVIEW_NOTE,
+  SENT_NOTE,
+  SLOT_HONEST_NOTE,
+  SPORT_ERROR,
+  STEP_TITLES,
+  challengeDayBounds,
+  nextFreeSlot,
+  sentTitle,
+  takenText,
+} from '../features/desafios/lanzar'
+import type { DaySlot } from '../utils/matchSlots'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { useVenueOccupancy } from '../hooks/useVenueOccupancy'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
-import { createMatch } from '../services/matches'
+import { cancelMatch, createMatch } from '../services/matches'
 import { listTeams, updateTeam } from '../services/teams'
 import type { RivalTeam, TeamSummary } from '../services/teams'
 import { getVenue } from '../services/venues'
@@ -46,50 +54,46 @@ import {
   START_HORIZON_ERROR,
   START_PAST_ERROR,
 } from '../utils/matchSchedule'
-import {
-  SLOT_BUSY_ERROR,
-  dayBounds,
-  formatSantiagoRange,
-  slotAvailability,
-  slotEnd,
-} from '../utils/matchSlots'
+import { SLOT_BUSY_ERROR, formatSantiagoRange, slotAvailability, slotEnd } from '../utils/matchSlots'
 import type { OccupancyBlock } from '../utils/matchSlots'
 
-const NEW_MATCH_STEPS = ['Equipo', 'Rival', 'Cancha y horario', 'Confirmar'] as const
-const TEAM_STEP = 0
-const RIVAL_STEP = 1
-const VENUE_STEP = 2
-const CONFIRM_STEP = 3
+type Step = 'rival' | 'venue' | 'slot' | 'review'
+const STEP_ORDER: readonly Step[] = ['rival', 'venue', 'slot', 'review']
 
 export const NOT_CAPTAIN_MESSAGE = 'Necesitas ser capitán de un equipo para proponer partidos'
-export const TEAM_REQUIRED_ERROR = 'Elige el equipo que propone el partido'
-export const COMUNAS_REQUIRED_ERROR = 'Guarda las comunas del equipo para continuar'
 export const RIVAL_REQUIRED_ERROR = 'Elige un equipo rival'
 export const VENUE_REQUIRED_ERROR = 'Elige una cancha'
-const TEAMS_LOAD_ERROR = 'No pudimos cargar tus equipos.'
-const SUBMIT_FALLBACK_ERROR = 'No pudimos enviar la propuesta. Intenta de nuevo en unos minutos.'
-const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Intenta de nuevo.'
 export const DAY_REQUIRED_ERROR = 'Elige el día del partido'
 export const SLOT_REQUIRED_ERROR = 'Elige la hora de inicio'
+const TEAMS_LOAD_ERROR = 'No pudimos cargar tus equipos.'
+const SUBMIT_FALLBACK_ERROR = 'No pudimos lanzar el desafío. Intenta de nuevo en unos minutos.'
+const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Intenta de nuevo.'
+const RETIRE_FALLBACK_ERROR = 'No pudimos retirar el desafío. Intenta de nuevo.'
+const RETIRE_CONFLICT_ERROR = 'Este desafío ya cambió de estado. Revísalo en tus desafíos.'
 const MATCH_MAX_START_MS = MATCH_MAX_START_DAYS * 24 * 60 * 60 * 1000
+/** Duración del vuelo del cartel (SPEC §3). */
+export const FLIGHT_MS = 560
 
 const STEP_HEADING_ID = 'new-match-step-heading'
-const TEAMS_FIELDSET_ID = 'new-match-team'
+const SENT_HEADING_ID = 'new-match-sent-heading'
 const COMUNAS_INPUT_ID = 'team-comunas'
+const SENT_PATH = `${ROUTES.matches}?tab=enviados`
 
-/** Campo del BE (400 errors[]) → paso del formulario y elemento a enfocar. */
-const FIELD_STEPS: Record<string, { step: number; focus: string }> = {
-  proposerTeamId: { step: TEAM_STEP, focus: STEP_HEADING_ID },
-  rivalTeamId: { step: RIVAL_STEP, focus: STEP_HEADING_ID },
-  venueId: { step: VENUE_STEP, focus: STEP_HEADING_ID },
-  startAt: { step: VENUE_STEP, focus: MATCH_START_ID },
-  endAt: { step: VENUE_STEP, focus: MATCH_DURATION_ID },
+type FieldKey = 'comunaIds' | 'rivalTeamId' | 'venueId' | 'day' | 'startAt' | 'endAt'
+type FieldErrors = Partial<Record<FieldKey, string>>
+
+/** Campo del BE (400 errors[]) → paso, elemento a enfocar y campo donde se muestra. */
+const FIELD_STEPS: Record<string, { step: Step; focus: string; key: FieldKey | null }> = {
+  proposerTeamId: { step: 'rival', focus: STEP_HEADING_ID, key: null },
+  rivalTeamId: { step: 'rival', focus: STEP_HEADING_ID, key: 'rivalTeamId' },
+  venueId: { step: 'venue', focus: STEP_HEADING_ID, key: 'venueId' },
+  sport: { step: 'venue', focus: STEP_HEADING_ID, key: 'venueId' },
+  startAt: { step: 'slot', focus: MATCH_START_ID, key: 'startAt' },
+  endAt: { step: 'slot', focus: MATCH_DURATION_ID, key: 'endAt' },
 }
 
 /** Mensajes técnicos del BE para fechas ("startAt debe ser una fecha ISO 8601…"): no se muestran. */
 const TECHNICAL_SCHEDULE_MESSAGE = /startAt|endAt|ISO 8601/
-
-type ScheduleErrors = { day?: string; startAt?: string }
 
 /**
  * Validación del horario elegido (SCRUM-63): día e inicio requeridos; el inicio no
@@ -101,7 +105,7 @@ function validateSlot(
   duration: number,
   blocks: readonly OccupancyBlock[],
   now: Date,
-): ScheduleErrors {
+): { day?: string; startAt?: string } {
   if (dayKey === '') {
     return { day: DAY_REQUIRED_ERROR, startAt: SLOT_REQUIRED_ERROR }
   }
@@ -124,43 +128,45 @@ type TeamsState =
   | { status: 'error'; message: string }
   | { status: 'ready'; teams: TeamSummary[] }
 
-type FieldErrors = Partial<
-  Record<'teamId' | 'comunaIds' | 'rivalTeamId' | 'venueId' | 'day' | 'startAt' | 'endAt', string>
->
-
-
-/** /partidos/nuevo — propuesta en 4 pasos: equipo, rival, cancha y horario, confirmar. */
+/**
+ * /partidos/nuevo — El Desafío, dirección A "Pizarra" (SCRUM-80, SPEC SCRUM-78): un paso por
+ * decisión (rival → cancha → horario) con el cartel que se arma en vivo, revisión y envío
+ * ("el cartel sale disparado"). Con `?venueId=` (SCRUM-118) se salta la cancha.
+ */
 export function NewMatch() {
   const { accessToken } = useAuth()
   const logoutOn401 = useLogoutOn401()
-  const { showToast } = useToast()
-  const navigate = useNavigate()
+  const mode = useMotionMode()
   const [searchParams] = useSearchParams()
   const presetTeamId = searchParams.get('teamId')
-  // SCRUM-118: "Jugar aquí" desde una cancha llega con `?venueId=`.
   const presetVenueId = searchParams.get('venueId')
 
   const [teamsState, setTeamsState] = useState<TeamsState>({ status: 'loading' })
   const [teamsRetry, setTeamsRetry] = useState(0)
   const [teamId, setTeamId] = useState('')
-  /** Equipos que la API de rivales reportó sin comunas (`teamHasComunas=false`). */
-  const [noComunasTeams, setNoComunasTeams] = useState<readonly string[]>([])
+  const [comunasOpen, setComunasOpen] = useState(false)
   const [comunaDraft, setComunaDraft] = useState<string[]>([])
   const [savingComunas, setSavingComunas] = useState(false)
-  const [comunasSaved, setComunasSaved] = useState(false)
+  const [comunasVersion, setComunasVersion] = useState(0)
   const [rival, setRival] = useState<RivalTeam | null>(null)
   const [venueChoice, setVenue] = useState<VenueSummary | null>(null)
   const [presetVenue, setPresetVenue] = useState<VenueDetail | null>(null)
-  // SCRUM-63: día en Chile (hoy por defecto), duración en bloques e inicio elegido (ISO UTC).
-  const [bounds] = useState(() => dayBounds())
+  const [forceVenueStep, setForceVenueStep] = useState(false)
+  const [bounds] = useState(() => challengeDayBounds())
   const [dayKey, setDayKey] = useState(bounds.min)
   const [duration, setDuration] = useState<number>(MATCH_DEFAULT_DURATION_MINUTES)
   const [startIso, setStartIso] = useState('')
-  const [step, setStep] = useState(TEAM_STEP)
+  const [step, setStep] = useState<Step>('rival')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [generalError, setGeneralError] = useState<string | null>(null)
+  const [generalError, setGeneralError] = useState<{ text: string; retry?: boolean } | null>(null)
+  /** 409 al lanzar: la hora tomada y la cancha, para sugerir la siguiente libre. */
+  const [conflict, setConflict] = useState<{ venueName: string; takenIso: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  // Pedido de foco: objeto nuevo solo al cambiar de paso o ante errores nuevos.
+  const [flying, setFlying] = useState(false)
+  const [flightDone, setFlightDone] = useState(false)
+  const [created, setCreated] = useState<{ id: string; rivalName: string } | null>(null)
+  const [retire, setRetire] = useState<'idle' | 'confirm' | 'busy' | 'done' | 'blocked'>('idle')
+  const [retireError, setRetireError] = useState<string | null>(null)
   const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null)
 
   useEffect(() => {
@@ -175,12 +181,10 @@ export function NewMatch() {
         }
         const captainTeams = teams.filter((team) => team.myRole === 'capitan')
         setTeamsState({ status: 'ready', teams: captainTeams })
-        // Preselección: ?teamId= (si lo capitaneo) o el único equipo que capitaneo.
-        const preset = captainTeams.find((team) => team.id === presetTeamId)
+        // "Desafías con": ?teamId= (si lo capitaneo) o el primero que capitaneo.
+        const preset = captainTeams.find((team) => team.id === presetTeamId) ?? captainTeams[0]
         if (preset) {
           setTeamId(preset.id)
-        } else if (captainTeams.length === 1) {
-          setTeamId(captainTeams[0].id)
         }
       })
       .catch((error: unknown) => {
@@ -214,27 +218,35 @@ export function NewMatch() {
     }
   }, [focusRequest])
 
-  const onTeamWithoutComunas = useCallback(() => {
-    // La API de rivales dice que el equipo no tiene comunas: se vuelve al paso 1 para pedirlas.
-    setNoComunasTeams((current) => (current.includes(teamId) ? current : [...current, teamId]))
-    setComunasSaved(false)
-    setStep(TEAM_STEP)
-    setFieldErrors({ comunaIds: COMUNAS_REQUIRED_ERROR })
-    setFocusRequest({ target: STEP_HEADING_ID })
-  }, [teamId])
+  // El vuelo del cartel dura FLIGHT_MS; el "enviado" espera a que termine (o al 2D).
+  useEffect(() => {
+    if (!flying) {
+      return undefined
+    }
+    const timer = window.setTimeout(() => setFlightDone(true), FLIGHT_MS)
+    return () => window.clearTimeout(timer)
+  }, [flying])
+
+  const sentVisible = created !== null && (flightDone || mode === '2d')
+  useEffect(() => {
+    if (sentVisible) {
+      document.getElementById(SENT_HEADING_ID)?.focus()
+    }
+  }, [sentVisible])
 
   const teams = teamsState.status === 'ready' ? teamsState.teams : []
   const team = teams.find((item) => item.id === teamId) ?? null
-  // La cancha preseleccionada vale solo si es del deporte del equipo y no está archivada; una
-  // elección manual en el paso "Cancha y horario" la reemplaza.
+  // La cancha preseleccionada vale solo si es del deporte del equipo y no está archivada.
   const presetFits =
     presetVenue !== null && team !== null && !presetVenue.archived && presetVenue.sports.includes(team.sport)
   const venue = venueChoice ?? (presetFits ? presetVenue : null)
+  const steps = STEP_ORDER.filter(
+    (item) => item !== 'review' && (item !== 'venue' || !presetFits || venueChoice !== null || forceVenueStep),
+  )
 
-  // Ocupación de la cancha para el día elegido: solo desde el paso "Cancha y horario".
   const { state: occupancy, reload: reloadOccupancy } = useVenueOccupancy(
     accessToken,
-    step >= VENUE_STEP && venue !== null ? venue.id : null,
+    (step === 'slot' || step === 'review') && venue !== null ? venue.id : null,
     dayKey,
   )
 
@@ -248,12 +260,10 @@ export function NewMatch() {
   // deseleccionado, con su error de campo.
   const slotErrors = validateSlot(dayKey, startIso, duration, blocks, now)
   const selectedStart = startIso !== '' && slotErrors.startAt === undefined ? startIso : ''
-  const startConflict = startIso !== '' ? slotErrors.startAt : undefined
-  const teamNeedsComunas = team !== null && (team.comunas.length === 0 || noComunasTeams.includes(team.id))
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
-  const isFinalStep = step === CONFIRM_STEP
+  const stepIndex = steps.indexOf(step)
 
-  function clearError(key: keyof FieldErrors): void {
+  function clearError(key: FieldKey): void {
     setFieldErrors((current) => {
       if (current[key] === undefined) {
         return current
@@ -264,16 +274,24 @@ export function NewMatch() {
     })
   }
 
-  function selectTeam(id: string): void {
-    if (id === teamId) {
-      return
+  function goTo(next: Step, focus: string = STEP_HEADING_ID): void {
+    setStep(next)
+    setFocusRequest({ target: focus })
+  }
+
+  function openComunas(): void {
+    if (team !== null) {
+      setComunaDraft(team.comunas.map((comuna) => comuna.id))
     }
+    setComunasOpen(true)
+  }
+
+  function selectTeam(id: string): void {
     setTeamId(id)
     // Otro equipo → otro deporte y otras comunas: el rival y la cancha elegidos ya no valen.
     setRival(null)
     setVenue(null)
-    setComunaDraft([])
-    setComunasSaved(false)
+    setComunasOpen(false)
     setFieldErrors({})
     setGeneralError(null)
   }
@@ -288,7 +306,6 @@ export function NewMatch() {
       return
     }
     setSavingComunas(true)
-    setGeneralError(null)
     try {
       const updated = await updateTeam(token, team.id, { comunaIds: comunaDraft })
       setTeamsState((current) =>
@@ -299,11 +316,11 @@ export function NewMatch() {
             }
           : current,
       )
-      setNoComunasTeams((current) => current.filter((id) => id !== updated.id))
       setComunaDraft([])
       clearError('comunaIds')
-      clearError('teamId')
-      setComunasSaved(true)
+      setComunasOpen(false)
+      // Remonta el paso para pedir los rivales con las comunas nuevas.
+      setComunasVersion((value) => value + 1)
     } catch (error) {
       if (logoutOn401(error)) {
         return
@@ -324,18 +341,21 @@ export function NewMatch() {
     setDayKey(value)
     // Otro día → otra grilla: el inicio elegido ya no vale.
     setStartIso('')
+    setConflict(null)
     clearError('day')
     clearError('startAt')
   }
 
   function onStartChange(iso: string): void {
     setStartIso(iso)
+    setConflict(null)
     clearError('startAt')
     clearError('endAt')
   }
 
   function onDurationChange(minutes: number): void {
     setDuration(minutes)
+    setConflict(null)
     clearError('endAt')
     clearError('startAt')
   }
@@ -349,67 +369,62 @@ export function NewMatch() {
 
   /** Errores del paso actual (validación del cliente). */
   function stepErrors(): { errors: FieldErrors; focus: string | null } {
-    if (step === TEAM_STEP) {
-      if (team === null) {
-        return { errors: { teamId: TEAM_REQUIRED_ERROR }, focus: TEAMS_FIELDSET_ID }
-      }
-      if (teamNeedsComunas) {
-        return { errors: { comunaIds: COMUNAS_REQUIRED_ERROR }, focus: COMUNAS_INPUT_ID }
-      }
-    }
-    if (step === RIVAL_STEP && rival === null) {
+    if (step === 'rival' && rival === null) {
       return { errors: { rivalTeamId: RIVAL_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
     }
-    if (step === VENUE_STEP) {
-      const schedule = scheduleCheck()
-      if (venue === null) {
-        return { errors: { ...schedule.errors, venueId: VENUE_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
-      }
-      return schedule
+    if (step === 'venue' && venue === null) {
+      return { errors: { venueId: VENUE_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
+    }
+    if (step === 'slot') {
+      return scheduleCheck()
     }
     return { errors: {}, focus: null }
   }
 
   function goNext(): void {
     const { errors, focus } = stepErrors()
-    if (Object.keys(errors).length > 0) {
+    setGeneralError(null)
+    if (focus !== null) {
       setFieldErrors(errors)
-      setGeneralError(null)
-      if (focus) {
-        setFocusRequest({ target: focus })
-      }
+      setFocusRequest({ target: focus })
       return
     }
     setFieldErrors({})
-    setGeneralError(null)
-    setStep((current) => Math.min(current + 1, CONFIRM_STEP))
-    setFocusRequest({ target: STEP_HEADING_ID })
+    goTo(step === 'slot' ? 'review' : steps[stepIndex + 1])
   }
 
   function goBack(): void {
     setFieldErrors({})
     setGeneralError(null)
-    setStep((current) => Math.max(current - 1, TEAM_STEP))
-    setFocusRequest({ target: STEP_HEADING_ID })
+    setConflict(null)
+    goTo(step === 'review' ? 'slot' : steps[stepIndex - 1])
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    // Enter en un input dispara el submit implícito del form: solo el paso final envía.
-    if (!isFinalStep || submitting || team === null || rival === null || venue === null) {
+    // Enter en un input dispara el submit implícito del form: solo la revisión lanza.
+    if (step === 'review') {
+      void launch()
+    }
+  }
+
+  async function launch(): Promise<void> {
+    if (submitting || team === null || rival === null || venue === null) {
       return
     }
     setGeneralError(null)
-    // El usuario pudo quedarse en el resumen hasta que el inicio pasó: se revalida antes del POST.
+    // El usuario pudo quedarse en la revisión hasta que el inicio pasó: se revalida antes del POST.
     const schedule = scheduleCheck()
     if (schedule.focus !== null) {
       setFieldErrors(schedule.errors)
-      setStep(VENUE_STEP)
-      setFocusRequest({ target: schedule.focus })
+      goTo('slot', schedule.focus)
       return
     }
     setFieldErrors({})
     setSubmitting(true)
+    // El vuelo empieza con el toque (SPEC §1 "Lanzar").
+    setFlightDone(false)
+    setFlying(true)
     const start = new Date(startIso)
     try {
       const match = await createMatch(token, {
@@ -421,54 +436,70 @@ export function NewMatch() {
         rivalTeamId: rival.id,
       })
       track({ name: 'propose_match', params: { sport: team.sport } })
-      showToast('Propuesta enviada')
-      // replace: "Atrás" desde el detalle no debe volver a un formulario ya enviado.
-      navigate(matchDetailPath(match.id), { replace: true })
+      setCreated({ id: match.id, rivalName: rival.name })
     } catch (error) {
+      setFlying(false)
       setSubmitting(false)
       if (logoutOn401(error)) {
+        return
+      }
+      if (error instanceof ApiError && error.isNetworkError) {
+        setGeneralError({ text: OFFLINE_ERROR, retry: true })
         return
       }
       if (error instanceof ApiError && error.status === 400 && error.errors.length > 0) {
         applyServerErrors(error)
         return
       }
-      // 409 "la cancha ya tiene un partido confirmado en ese horario": se vuelve al paso del
-      // horario con el mensaje del BE y se recarga la ocupación para ver el bloque tomado.
+      // 409 horario tomado: vuelve al horario, recarga la ocupación y sugiere la siguiente hora libre.
       if (isConflictError(error)) {
-        setGeneralError(error.message)
-        setStep(VENUE_STEP)
+        setConflict({ venueName: venue.name, takenIso: startIso })
         reloadOccupancy()
-        setFocusRequest({ target: STEP_HEADING_ID })
+        goTo('slot')
         return
       }
-      setGeneralError(errorMessage(error, SUBMIT_FALLBACK_ERROR))
+      if (error instanceof ApiError && error.status === 403) {
+        setGeneralError({ text: NOT_CAPTAIN_ERROR })
+        return
+      }
+      if (error instanceof ApiError && error.status === 404) {
+        setGeneralError({ text: NOT_FOUND_ERROR })
+        // "Elige de nuevo": se descarta lo que ya no existe y se vuelve a ese paso.
+        if (/cancha/i.test(error.message)) {
+          setVenue(null)
+          setPresetVenue(null)
+          setForceVenueStep(true)
+          goTo('venue')
+        } else {
+          setRival(null)
+          goTo('rival')
+        }
+        return
+      }
+      setGeneralError({ text: errorMessage(error, SUBMIT_FALLBACK_ERROR) })
     }
   }
 
-  /** 400 con errors[]: cada campo vuelve a su paso; `sport` (u otros) → banner general. */
+  /** 400 con errors[]: cada campo vuelve a su paso con el copy de SPEC §2; otros → aviso general. */
   function applyServerErrors(error: ApiError): void {
     const mapped: FieldErrors = {}
-    let target: { step: number; focus: string } | null = null
+    let target: { step: Step; focus: string } | null = null
     const general: string[] = []
-    // Los mensajes técnicos del BE para fechas ("startAt debe ser una fecha ISO 8601…") no se
-    // muestran: van los del cliente (revalidando con la hora actual). Los legibles (":00 o :30",
-    // "60, 90 o 120 minutos") sí.
     const schedule = validateSlot(dayKey, startIso, duration, blocks, new Date())
     // SCRUM-115: si el BE rechaza por horizonte y el cliente no lo detectó (reloj desfasado),
-    // se muestra el mensaje de horizonte y nunca el de "futuro".
+    // se muestra el mensaje de horizonte.
     const serverStartHorizon = error.errors.some(
       (item) => item.field === 'startAt' && item.message === BACKEND_START_HORIZON_MESSAGE,
     )
-    const readable = (message: string, fallback: string) => (TECHNICAL_SCHEDULE_MESSAGE.test(message) ? fallback : message)
-    const scheduleMessage = (item: { field: string; message: string }): string | undefined => {
+    const message = (item: { field: string; message: string }): string => {
+      const technical = TECHNICAL_SCHEDULE_MESSAGE.test(item.message)
+      if (item.field === 'rivalTeamId') return OWN_TEAM_ERROR
+      if (item.field === 'sport') return SPORT_ERROR
       if (item.field === 'startAt') {
-        return schedule.startAt ?? (serverStartHorizon ? START_HORIZON_ERROR : readable(item.message, START_PAST_ERROR))
+        return schedule.startAt ?? (serverStartHorizon ? START_HORIZON_ERROR : technical ? DATE_GONE_ERROR : BLOCK_ERROR)
       }
-      if (item.field === 'endAt') {
-        return readable(item.message, END_BEFORE_START_ERROR)
-      }
-      return undefined
+      if (item.field === 'endAt') return technical ? END_BEFORE_START_ERROR : BLOCK_ERROR
+      return item.message
     }
     for (const item of error.errors) {
       const location = FIELD_STEPS[item.field]
@@ -476,134 +507,210 @@ export function NewMatch() {
         general.push(item.message)
         continue
       }
-      const key = item.field === 'proposerTeamId' ? 'teamId' : (item.field as keyof FieldErrors)
-      if (mapped[key] === undefined) {
-        mapped[key] = scheduleMessage(item) ?? item.message
+      if (location.key === null) {
+        general.push(item.message)
+      } else if (mapped[location.key] === undefined) {
+        mapped[location.key] = message(item)
       }
-      if (target === null || location.step < target.step) {
+      if (target === null || STEP_ORDER.indexOf(location.step) < STEP_ORDER.indexOf(target.step)) {
         target = location
       }
     }
     setFieldErrors(mapped)
-    setGeneralError(general.length > 0 ? general.join(' ') : target === null ? errorMessage(error) : null)
+    if (general.length > 0 || target === null) {
+      setGeneralError({ text: general.length > 0 ? general.join(' ') : errorMessage(error) })
+    }
     if (target !== null) {
-      setStep(target.step)
-      setFocusRequest({ target: target.focus })
+      if (target.step === 'venue') setForceVenueStep(true)
+      goTo(target.step, target.focus)
     }
   }
 
-  // Errores del horario: los del envío/BE pisan al conflicto derivado del inicio elegido.
-  const startError = fieldErrors.startAt ?? startConflict
+  function applySuggestion(slot: DaySlot): void {
+    onStartChange(slot.start.toISOString())
+  }
 
-  return (
-    <Page
-      width="narrow"
-      overlap
-      header={<CourtHeader width="narrow" overlap back={{ to: ROUTES.matches, label: 'Partidos' }} title="Proponer partido" />}
-    >
-      <div className={`p-4 sm:p-6 ${CARD_CLASS}`}>
-        {teamsState.status === 'ready' && teams.length > 0 ? (
-          <>
-            <h2 id={STEP_HEADING_ID} tabIndex={-1} className="mb-4 text-base font-bold text-asfalto">
-              Paso {step + 1} de {NEW_MATCH_STEPS.length}: {NEW_MATCH_STEPS[step]}
-            </h2>
-            <Stepper steps={NEW_MATCH_STEPS} current={step} />
-          </>
-        ) : null}
+  async function confirmRetire(): Promise<void> {
+    if (created === null) {
+      return
+    }
+    setRetire('busy')
+    setRetireError(null)
+    try {
+      await cancelMatch(token, created.id)
+      setRetire('done')
+      setFocusRequest({ target: SENT_HEADING_ID })
+    } catch (error) {
+      if (logoutOn401(error)) {
+        return
+      }
+      // 409: el desafío ya cambió (aceptado, rechazado): no se ofrece retirar de nuevo.
+      const conflicted = isConflictError(error)
+      setRetire(conflicted ? 'blocked' : 'idle')
+      setRetireError(conflicted ? RETIRE_CONFLICT_ERROR : errorMessage(error, RETIRE_FALLBACK_ERROR))
+    }
+  }
 
-        {generalError ? <Banner className="mt-4">{generalError}</Banner> : null}
+  const backLink = (
+    <Link to={ROUTES.matches} className="pzc-back">
+      <span aria-hidden="true">←</span> Mis desafíos
+    </Link>
+  )
 
-        {teamsState.status === 'loading' ? <Spinner label="Cargando tus equipos" /> : null}
-
-        {teamsState.status === 'error' ? (
-          <Banner
-            onRetry={() => {
-              setTeamsState({ status: 'loading' })
-              setTeamsRetry((value) => value + 1)
-            }}
-          >
-            {teamsState.message}
-          </Banner>
-        ) : null}
-
-        {teamsState.status === 'ready' && teams.length === 0 ? (
-          <div className="rounded-cancha border-l-4 border-linea bg-superficie p-4 text-base">
-            <p className="font-bold">{NOT_CAPTAIN_MESSAGE}</p>
-            <Link to={ROUTES.teamsNew} className={`mt-4 ${buttonClass('primary')}`}>
-              Crear equipo
+  if (sentVisible) {
+    const retired = retire === 'done'
+    return (
+      <div className="pz-app pzc pzl" data-mode={mode}>
+        <section className="pzc-detail pzc-detail--narrow" aria-labelledby={SENT_HEADING_ID}>
+          {backLink}
+          <p className="pzc-eyebrow pzc-detail__eyebrow">El desafío</p>
+          <h1 id={SENT_HEADING_ID} tabIndex={-1} className="pzl-title">
+            {retired ? RETIRED_TEXT : sentTitle(created.rivalName)}
+          </h1>
+          {retired ? null : <p className="pzc-muted pzc-detail__lead">{SENT_NOTE}</p>}
+          {retireError ? (
+            <div role="alert" className="pzl-alert pzc-detail__lead">
+              <p className="pzl-alert__text">{retireError}</p>
+            </div>
+          ) : null}
+        </section>
+        <div className="pzc-dock">
+          <div className="pzc-dock__inner pzc-dock__inner--narrow">
+            {retire === 'idle' ? (
+              <button type="button" className="pzc-secondary" onClick={() => setRetire('confirm')}>
+                Retirar desafío
+              </button>
+            ) : null}
+            <Link to={SENT_PATH} className="pzc-cta pzc-dock__primary">
+              Ver mis desafíos
             </Link>
           </div>
+        </div>
+        {retire === 'confirm' || retire === 'busy' ? (
+          <ConfirmModal
+            title="¿Retirar este desafío?"
+            message="No se puede deshacer."
+            confirmLabel="Retirar desafío"
+            danger
+            busy={retire === 'busy'}
+            onConfirm={() => void confirmRetire()}
+            onCancel={() => setRetire('idle')}
+          />
         ) : null}
+      </div>
+    )
+  }
 
-        {teamsState.status === 'ready' && teams.length > 0 ? (
-          <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
-            {step === TEAM_STEP ? (
-              <div className="space-y-4">
-                <fieldset
-                  id={TEAMS_FIELDSET_ID}
-                  tabIndex={-1}
-                  aria-describedby={fieldErrors.teamId ? 'team-error' : undefined}
-                  className="focus:outline-none"
-                >
-                  <legend className={`mb-2 ${LABEL_CLASS}`}>
-                    ¿Con qué equipo propones el partido?
-                  </legend>
-                  <ul className="space-y-2">
-                    {teams.map((item) => {
-                      const inputId = `team-option-${item.id}`
-                      return (
-                        <li
-                          key={item.id}
-                          className={`items-center ${RADIO_CARD_CLASS}`}
-                        >
-                          <input
-                            id={inputId}
-                            type="radio"
-                            name="team"
-                            value={item.id}
-                            checked={teamId === item.id}
-                            onChange={() => selectTeam(item.id)}
-                            disabled={submitting}
-                            aria-describedby={`team-sport-${item.id}`}
-                            className={RADIO_INPUT_CLASS}
-                          />
-                          <span aria-hidden="true" className="shrink-0">
-                            <TeamAvatar name={item.name} sport={item.sport} logoUrl={item.logoUrl} className="h-10 w-10 text-base" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <label
-                              htmlFor={inputId}
-                              className="block cursor-pointer text-base font-bold break-words text-asfalto after:absolute after:inset-0 after:content-['']"
-                            >
-                              {item.name}
-                            </label>
-                            <p id={`team-sport-${item.id}`} className="text-sm text-tiza">
-                              {SPORT_LABELS[item.sport]}
-                              {item.comunas.length === 0 ? ' · Sin comunas' : ''}
-                            </p>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  {fieldErrors.teamId ? (
-                    <FieldError id="team-error" className="mt-1.5">
-                      {fieldErrors.teamId}
-                    </FieldError>
-                  ) : null}
-                </fieldset>
+  if (teamsState.status !== 'ready' || team === null) {
+    return (
+      <div className="pz-app pzc pzl" data-mode={mode}>
+        <section className="pzc-detail pzc-detail--narrow">
+          {backLink}
+          {teamsState.status === 'loading' ? (
+            <>
+              <div className="pzl-cartel" data-loading="" aria-hidden="true" />
+              <p role="status" className="pzc-sr">
+                Cargando tus equipos
+              </p>
+            </>
+          ) : null}
+          {teamsState.status === 'error' ? (
+            <div role="alert" className="pzl-alert">
+              <p className="pzl-alert__text">{teamsState.message}</p>
+              <button
+                type="button"
+                className="pzl-alert__action"
+                onClick={() => {
+                  setTeamsState({ status: 'loading' })
+                  setTeamsRetry((value) => value + 1)
+                }}
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : null}
+          {teamsState.status === 'ready' ? (
+            <div className="pzc-box">
+              <p className="pzl-title">{NOT_CAPTAIN_MESSAGE}</p>
+              <Link to={ROUTES.teamsNew} className="pzc-cta">
+                Crear equipo
+              </Link>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    )
+  }
 
-                {team !== null && teamNeedsComunas ? (
-                  <section
-                    aria-labelledby="team-comunas-title"
-                    className="space-y-3 rounded-cancha border-2 border-linea bg-superficie p-4"
-                  >
-                    <h3 id="team-comunas-title" className="text-base font-bold text-asfalto">
-                      Completa las comunas de {team.name}
-                    </h3>
-                    <p className="text-sm text-tiza">
-                      Las usamos para sugerirte rivales y canchas cercanas. Solo el capitán puede cambiarlas.
-                    </p>
+  // Errores del horario: los del envío/BE pisan al conflicto derivado del inicio elegido; con el
+  // aviso del 409 a la vista no se repite.
+  const startConflict = startIso !== '' && conflict === null ? slotErrors.startAt : undefined
+  const startError = fieldErrors.startAt ?? startConflict
+  const suggestion =
+    conflict === null || occupancy.status === 'loading'
+      ? undefined
+      : nextFreeSlot(dayKey, conflict.takenIso, duration, blocks, now)
+
+  return (
+    <div className="pz-app pzc pzl" data-mode={mode}>
+      <section className="pzc-detail">
+        {backLink}
+        <div className="pzl-layout">
+          <CartelEnVivo
+            team={team}
+            rival={rival}
+            venueName={venue?.name ?? null}
+            startIso={selectedStart || null}
+            duration={duration}
+            flying={flying}
+          />
+          <form onSubmit={handleSubmit} noValidate className="pzl-panel">
+            <div>
+              <p className="pzc-eyebrow" aria-live="polite">
+                {step === 'review' ? 'Revisión' : `Paso ${stepIndex + 1} de ${steps.length}`}
+              </p>
+              <h1 id={STEP_HEADING_ID} tabIndex={-1} className="pzl-title">
+                {STEP_TITLES[step]}
+              </h1>
+            </div>
+
+            {generalError ? (
+              <div role="alert" className="pzl-alert">
+                <p className="pzl-alert__text">{generalError.text}</p>
+                {generalError.retry ? (
+                  <button type="button" className="pzl-alert__action" onClick={() => void launch()}>
+                    Reintentar
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {step === 'rival' ? (
+              <>
+                {teams.length > 1 ? (
+                  <div className="pzl-field">
+                    <label htmlFor="challenge-team" className="pzc-label">
+                      Desafías con
+                    </label>
+                    <select
+                      id="challenge-team"
+                      className="pzl-input"
+                      value={team.id}
+                      onChange={(event) => selectTeam(event.target.value)}
+                    >
+                      {teams.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} · {SPORT_LABELS[item.sport]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                {comunasOpen ? (
+                  <section aria-labelledby="team-comunas-title" className="pzl-paper pzl-panel">
+                    <h2 id="team-comunas-title" className="pzc-h2">
+                      Comunas de {team.name}
+                    </h2>
                     <ComunaPicker
                       id={COMUNAS_INPUT_ID}
                       label="Comunas del equipo"
@@ -616,66 +723,57 @@ export function NewMatch() {
                       hint="Elige entre 1 y 5 comunas"
                       disabled={savingComunas}
                     />
-                    <Button
-                      variant="secondary"
-                      onClick={() => void saveComunas()}
-                      disabled={savingComunas}
-                      className="w-full sm:w-auto"
-                    >
+                    <button type="button" className="pzc-secondary" onClick={() => void saveComunas()} disabled={savingComunas}>
                       {savingComunas ? 'Guardando…' : 'Guardar comunas del equipo'}
-                    </Button>
+                    </button>
                   </section>
                 ) : null}
-
-                {team !== null && !teamNeedsComunas ? (
-                  <div className="space-y-1">
-                    {comunasSaved ? (
-                      <p role="status" className="text-base font-bold text-pasto">
-                        Comunas guardadas
-                      </p>
-                    ) : null}
-                    <ComunaChips comunas={team.comunas} label={`Comunas de ${team.name}`} />
-                  </div>
-                ) : null}
-              </div>
+                <RivalPicker
+                  key={`${team.id}|${comunasVersion}`}
+                  accessToken={token}
+                  teamId={team.id}
+                  sportLabel={sportLabel}
+                  selected={rival}
+                  onSelect={(selected) => {
+                    setRival(selected)
+                    clearError('rivalTeamId')
+                  }}
+                  onAddComunas={openComunas}
+                  error={fieldErrors.rivalTeamId}
+                  disabled={submitting}
+                />
+              </>
             ) : null}
 
-            {step === RIVAL_STEP && team !== null ? (
-              <RivalPicker
+            {step === 'venue' ? (
+              <MatchVenuePicker
                 accessToken={token}
                 teamId={team.id}
+                sport={team.sport}
                 sportLabel={sportLabel}
-                selected={rival}
+                selected={venue}
                 onSelect={(selected) => {
-                  setRival(selected)
-                  clearError('rivalTeamId')
+                  setVenue(selected)
+                  clearError('venueId')
                 }}
-                onTeamWithoutComunas={onTeamWithoutComunas}
-                error={fieldErrors.rivalTeamId}
+                error={fieldErrors.venueId}
                 disabled={submitting}
               />
             ) : null}
 
-            {step === VENUE_STEP && team !== null ? (
-              <div className="space-y-6">
-                <section aria-labelledby="venue-title" className="space-y-2">
-                  <h3 id="venue-title" className="text-t3 titulo">
-                    Cancha
-                  </h3>
-                  <MatchVenuePicker
-                    accessToken={token}
-                    teamId={team.id}
-                    sport={team.sport}
-                    sportLabel={sportLabel}
-                    selected={venue}
-                    onSelect={(selected) => {
-                      setVenue(selected)
-                      clearError('venueId')
-                    }}
-                    error={fieldErrors.venueId}
-                    disabled={submitting}
-                  />
-                </section>
+            {step === 'slot' ? (
+              <>
+                <p className="pzc-muted">{SLOT_HONEST_NOTE}</p>
+                {conflict ? (
+                  <div role="alert" className="pzl-alert">
+                    <p className="pzl-alert__text">{takenText(conflict.venueName, suggestion)}</p>
+                    {suggestion ? (
+                      <button type="button" className="pzl-alert__action" onClick={() => applySuggestion(suggestion)}>
+                        Usar {suggestion.label}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
                 <MatchSlotPicker
                   dayKey={dayKey}
                   minDay={bounds.min}
@@ -692,74 +790,64 @@ export function NewMatch() {
                   disabled={submitting}
                   now={now}
                 />
-              </div>
+              </>
             ) : null}
 
-            {isFinalStep && team !== null && rival !== null && venue !== null ? (
-              <div className="rounded-cancha border-2 border-borde">
-                <h3 className="px-4 pt-3 text-t3 titulo">Resumen</h3>
-                <div className="px-4 pt-4 pb-3">
-                  <MatchupSplit
-                    left={{ name: team.name, caption: MATCH_SIDE_LABELS.proponente }}
-                    right={{ name: rival.name, caption: MATCH_SIDE_LABELS.rival }}
-                  />
-                </div>
-                <dl className="divide-y-2 divide-losa border-t-2 border-losa px-4 text-base">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
-                    <dt className="text-tiza">Deporte</dt>
-                    <dd className="font-bold">{sportLabel}</dd>
+            {step === 'review' && rival !== null && venue !== null ? (
+              <>
+                <p className="pzc-muted">{REVIEW_NOTE}</p>
+                <dl className="pzl-review">
+                  <div>
+                    <dt>Desafías con</dt>
+                    <dd>{team.name}</dd>
                   </div>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
-                    <dt className="text-tiza">Cancha</dt>
-                    <dd className="min-w-0 text-right font-bold break-words">
+                  <div>
+                    <dt>Rival</dt>
+                    <dd>{rival.name}</dd>
+                  </div>
+                  <div>
+                    <dt>Cancha</dt>
+                    <dd>
                       {venue.name} · {venue.comuna ? `${venue.comuna.nombre}, ${venue.city}` : venue.city}
                     </dd>
                   </div>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
-                    <dt className="text-tiza">Fecha y hora</dt>
-                    <dd className="text-right font-bold">
-                      {formatSantiagoRange(new Date(startIso), slotEnd(new Date(startIso), duration))}
-                    </dd>
+                  <div>
+                    <dt>Horario</dt>
+                    <dd>{formatSantiagoRange(new Date(startIso), slotEnd(new Date(startIso), duration))}</dd>
                   </div>
                 </dl>
-                <p className="border-t-2 border-losa px-4 py-3 text-sm text-tiza">
-                  El capitán de {rival.name} va a recibir la propuesta para aceptarla o rechazarla.
-                </p>
-              </div>
+              </>
             ) : null}
 
-            <div className="sticky bottom-0 z-20 -mx-4 flex items-center gap-3 border-t-2 border-losa bg-superficie px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-              {step > TEAM_STEP ? (
-                <Button key="back" variant="quiet" onClick={goBack} disabled={submitting}>
-                  Atrás
-                </Button>
-              ) : null}
-              {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
-                  dentro del mismo clic (en navegadores eso dispara el submit al llegar al paso 4). */}
-              {!isFinalStep ? (
-                <button
-                  key="next"
-                  type="button"
-                  onClick={goNext}
-                  disabled={submitting || savingComunas}
-                  className={`flex-1 ${buttonClass('primary')}`}
-                >
-                  Siguiente
-                </button>
-              ) : (
-                <button
-                  key="confirm"
-                  type="submit"
-                  disabled={submitting}
-                  className={`flex-1 ${buttonClass('primary')}`}
-                >
-                  {submitting ? 'Enviando…' : 'Enviar propuesta'}
-                </button>
-              )}
+            <div className="pzc-dock">
+              <div className="pzc-dock__inner">
+                {stepIndex > 0 || step === 'review' ? (
+                  <button key="back" type="button" className="pzc-secondary" onClick={goBack} disabled={submitting}>
+                    Atrás
+                  </button>
+                ) : null}
+                {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
+                    dentro del mismo clic (eso dispararía el envío al llegar a la revisión). */}
+                {step !== 'review' ? (
+                  <button
+                    key="next"
+                    type="button"
+                    onClick={goNext}
+                    disabled={submitting || savingComunas}
+                    className="pzc-cta pzc-dock__primary"
+                  >
+                    Siguiente
+                  </button>
+                ) : (
+                  <button key="launch" type="submit" disabled={submitting} className="pzc-cta pzc-dock__primary">
+                    {submitting ? 'Lanzando…' : 'Lanzar desafío'}
+                  </button>
+                )}
+              </div>
             </div>
           </form>
-        ) : null}
-      </div>
-    </Page>
+        </div>
+      </section>
+    </div>
   )
 }

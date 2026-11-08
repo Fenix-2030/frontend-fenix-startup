@@ -11,10 +11,6 @@ import {
   slotAvailability,
 } from '../utils/matchSlots'
 import type { DaySlot, SlotAvailability } from '../utils/matchSlots'
-import { Spinner } from './Spinner'
-import { Banner } from './ui/Banner'
-import { FieldError, Hint, Label } from './ui/Field'
-import { INPUT_CLASS, LABEL_CLASS, buttonClass } from './ui/styles'
 
 export const MATCH_DAY_ID = 'match-day'
 export const MATCH_DURATION_ID = 'match-duration'
@@ -27,13 +23,8 @@ export const OCCUPANCY_ERROR_TEXT =
 const NO_VENUE_TEXT = 'Elige una cancha para ver sus horarios.'
 const NO_DAY_TEXT = 'Elige el día para ver los horarios.'
 
-/**
- * Chip de opción (estilo RADIO_CARD_CLASS en píldora): seleccionado = cancha sólido;
- * foco = outline cancha; deshabilitado (aria-disabled) = losa tachado.
- */
-const CHIP_CLASS =
-  'relative flex min-h-11 cursor-pointer items-center justify-center rounded-cancha border-2 border-borde bg-superficie px-2 text-base font-semibold text-asfalto tabular-nums hover:border-tiza has-[:checked]:border-cancha has-[:checked]:bg-cancha has-[:checked]:text-white has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cancha has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60'
-const CHIP_OFF_CLASS = 'cursor-not-allowed border-losa bg-losa text-tiza line-through hover:border-losa'
+/** Etiqueta visible de un inicio que choca con un confirmado (SPEC SCRUM-78 §6). */
+export const SLOT_TAKEN_TAG = 'Tomado'
 
 export interface MatchSlotPickerErrors {
   day?: string
@@ -62,7 +53,7 @@ export interface MatchSlotPickerProps {
 }
 
 /**
- * Paso "Cancha y horario" (SCRUM-63): día, duración (60/90/120) y grilla de inicios
+ * Paso "Horario" (SCRUM-63, re-vestido en Pizarra por SCRUM-80; estilos en lanzar.css): día, duración (60/90/120) y grilla de inicios
  * cada 30 min agrupados, con los inicios que chocan con la ocupación deshabilitados.
  * Las dos opciones son radiogroups nativos: las flechas mueven la selección.
  */
@@ -98,7 +89,7 @@ export function MatchSlotPicker({
     const descId = `match-start-desc-${slot.minutes}`
     return (
       <li key={iso}>
-        <label className={`${CHIP_CLASS}${availability.disabled ? ` ${CHIP_OFF_CLASS}` : ''}`}>
+        <label className="pzl-chip" data-off={availability.disabled ? '' : undefined}>
           <input
             type="radio"
             name={MATCH_START_ID}
@@ -112,12 +103,17 @@ export function MatchSlotPicker({
                 onStartChange(iso)
               }
             }}
-            className="sr-only"
+            className="pzc-sr"
           />
-          {slot.label}
+          <span className="pzl-chip__time">{slot.label}</span>
+          {availability.disabled && availability.reason === 'busy' ? (
+            <span className="pzl-chip__tag" aria-hidden="true">
+              {SLOT_TAKEN_TAG}
+            </span>
+          ) : null}
         </label>
         {reason ? (
-          <span id={descId} className="sr-only">
+          <span id={descId} className="pzc-sr">
             {reason}
           </span>
         ) : null}
@@ -132,11 +128,11 @@ export function MatchSlotPicker({
     }
     const headingId = `match-start-group-${groupId}`
     return (
-      <div key={groupId} className="space-y-1.5">
-        <p id={headingId} className="text-sm font-semibold text-tiza">
+      <div key={groupId} className="pzl-field">
+        <p id={headingId} className="pzc-label">
           {label}
         </p>
-        <ul aria-labelledby={headingId} className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+        <ul aria-labelledby={headingId} className="pzl-chips">
           {groupSlots.map(renderChip)}
         </ul>
       </div>
@@ -144,11 +140,13 @@ export function MatchSlotPicker({
   }
 
   return (
-    <fieldset className="min-w-0 space-y-4">
-      <legend className="text-t3 titulo">Horario</legend>
+    <fieldset className="pzl-field pzl-panel">
+      <legend className="pzc-sr">Horario</legend>
 
-      <div className="min-w-0 space-y-1.5">
-        <Label htmlFor={MATCH_DAY_ID}>Día</Label>
+      <div className="pzl-field">
+        <label htmlFor={MATCH_DAY_ID} className="pzc-label">
+          Día
+        </label>
         <input
           id={MATCH_DAY_ID}
           type="date"
@@ -159,21 +157,25 @@ export function MatchSlotPicker({
           disabled={disabled}
           aria-invalid={errors.day ? true : undefined}
           aria-describedby={errors.day ? 'match-day-error' : undefined}
-          className={INPUT_CLASS}
+          className="pzl-input"
         />
-        {errors.day ? <FieldError id="match-day-error">{errors.day}</FieldError> : null}
+        {errors.day ? (
+          <p id="match-day-error" className="pzl-error">
+            {errors.day}
+          </p>
+        ) : null}
       </div>
 
       <fieldset
         id={MATCH_DURATION_ID}
         tabIndex={-1}
         aria-describedby={errors.endAt ? 'match-duration-error' : undefined}
-        className="min-w-0 space-y-1.5 focus:outline-none"
+        className="pzl-field"
       >
-        <legend className={`mb-1.5 ${LABEL_CLASS}`}>Duración</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <legend className="pzc-label">Duración</legend>
+        <div className="pzl-chips pzl-chips--3">
           {MATCH_DURATIONS.map((minutes) => (
-            <label key={minutes} className={CHIP_CLASS}>
+            <label key={minutes} className="pzl-chip">
               <input
                 type="radio"
                 name={MATCH_DURATION_ID}
@@ -181,13 +183,17 @@ export function MatchSlotPicker({
                 checked={duration === minutes}
                 onChange={() => onDurationChange(minutes)}
                 disabled={disabled}
-                className="sr-only"
+                className="pzc-sr"
               />
               {MATCH_DURATION_LABELS[minutes]}
             </label>
           ))}
         </div>
-        {errors.endAt ? <FieldError id="match-duration-error">{errors.endAt}</FieldError> : null}
+        {errors.endAt ? (
+          <p id="match-duration-error" className="pzl-error">
+            {errors.endAt}
+          </p>
+        ) : null}
       </fieldset>
 
       <fieldset
@@ -195,39 +201,41 @@ export function MatchSlotPicker({
         tabIndex={-1}
         aria-describedby={errors.startAt ? 'match-start-error' : undefined}
         aria-busy={loading || undefined}
-        className="min-w-0 space-y-3 focus:outline-none"
+        className="pzl-field pzl-panel"
       >
-        <legend className={`mb-1.5 ${LABEL_CLASS}`}>Inicio</legend>
+        <legend className="pzc-label">Inicio</legend>
         {/* El error va arriba de la grilla: al final quedaría fuera de la vista en móvil. */}
-        {errors.startAt ? <FieldError id="match-start-error">{errors.startAt}</FieldError> : null}
+        {errors.startAt ? (
+          <p id="match-start-error" className="pzl-error">
+            {errors.startAt}
+          </p>
+        ) : null}
 
-        {!hasVenue ? <Hint>{NO_VENUE_TEXT}</Hint> : null}
-        {hasVenue && dayKey === '' ? <Hint>{NO_DAY_TEXT}</Hint> : null}
+        {!hasVenue ? <p className="pzc-muted">{NO_VENUE_TEXT}</p> : null}
+        {hasVenue && dayKey === '' ? <p className="pzc-muted">{NO_DAY_TEXT}</p> : null}
 
         {slots.length > 0 ? (
           <>
             {loading ? (
-              <div className="flex items-center gap-3">
-                <div className="[&>div]:py-0">
-                  <Spinner label={OCCUPANCY_LOADING_TEXT} />
-                </div>
-                <Hint>{OCCUPANCY_LOADING_TEXT}</Hint>
-              </div>
+              <p role="status" aria-label={OCCUPANCY_LOADING_TEXT} className="pzc-muted">
+                {OCCUPANCY_LOADING_TEXT}
+              </p>
             ) : null}
             {occupancy.status === 'error' ? (
-              <Banner tone="warning" role="alert" onRetry={onRetryOccupancy}>
-                {OCCUPANCY_ERROR_TEXT}
-              </Banner>
+              <div role="alert" className="pzl-alert">
+                <p className="pzl-alert__text">{OCCUPANCY_ERROR_TEXT}</p>
+                <button type="button" onClick={onRetryOccupancy} className="pzl-alert__action">
+                  Reintentar
+                </button>
+              </div>
             ) : null}
-            {occupancy.status === 'ready' && dayBlocks.length === 0 ? <Hint>{OCCUPANCY_EMPTY_TEXT}</Hint> : null}
+            {occupancy.status === 'ready' && dayBlocks.length === 0 ? (
+              <p className="pzc-muted">{OCCUPANCY_EMPTY_TEXT}</p>
+            ) : null}
             {dayBlocks.length > 0 ? (
-              <ul aria-label="Horarios ocupados" className="flex flex-wrap gap-1.5">
+              <ul aria-label="Horarios ocupados" className="pzl-busy">
                 {dayBlocks.map((block) => (
-                  <li key={`${block.startAt}-${block.endAt}`}>
-                    <span className="inline-flex rounded-full bg-losa px-2.5 py-0.5 text-sm font-semibold text-asfalto">
-                      {occupiedLabel(block)}
-                    </span>
-                  </li>
+                  <li key={`${block.startAt}-${block.endAt}`}>{occupiedLabel(block)}</li>
                 ))}
               </ul>
             ) : null}
@@ -241,7 +249,7 @@ export function MatchSlotPicker({
                 type="button"
                 onClick={() => setShowMadrugada(true)}
                 aria-expanded={false}
-                className={buttonClass('link')}
+                className="pzl-link"
               >
                 Ver madrugada
               </button>

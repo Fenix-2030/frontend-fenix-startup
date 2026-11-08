@@ -3,14 +3,14 @@ import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { listRivals } from '../services/teams'
 import type { RivalTeam } from '../services/teams'
 import { errorMessage } from '../utils/errors'
-import { ComunaChips } from './ComunaChips'
-import { Spinner } from './Spinner'
-import { TeamAvatar } from './TeamAvatar'
-import { FIELD_ERROR_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS, RADIO_CARD_CLASS, RADIO_INPUT_CLASS, buttonClass } from './ui/styles'
+import { Escudo } from '../features/desafios/Escudo'
+import { NO_COMUNAS_TEXT, noRivalsText } from '../features/desafios/lanzar'
 
 export const RIVALS_PAGE_SIZE = 20
 export const RIVAL_SEARCH_DEBOUNCE_MS = 300
 export const RIVAL_SEARCH_MIN_HINT = 'Escribe al menos 2 letras'
+/** Sugeridos por comunas en común antes de "Ver todos" (SPEC SCRUM-78 §1). */
+export const SUGGESTED_RIVALS = 3
 const RIVALS_LOAD_ERROR = 'No pudimos cargar los equipos rivales.'
 
 export interface RivalPickerProps {
@@ -21,8 +21,8 @@ export interface RivalPickerProps {
   /** Rival elegido: se muestra (y queda marcado) aunque la búsqueda actual no lo incluya. */
   selected: RivalTeam | null
   onSelect: (rival: RivalTeam) => void
-  /** El BE indicó `teamHasComunas=false`: el paso 1 debe pedir las comunas. */
-  onTeamWithoutComunas: () => void
+  /** "Agregar comunas" (sin comunas o sin rivales cerca): abre el formulario de comunas. */
+  onAddComunas: () => void
   /** Error del campo (validación del cliente o `rivalTeamId` del BE). */
   error?: string
   disabled?: boolean
@@ -33,6 +33,7 @@ interface RivalsResult {
   teams: RivalTeam[]
   total: number
   nextOffset: number
+  teamHasComunas: boolean
   error: string | null
 }
 
@@ -41,9 +42,10 @@ function sharedLabel(count: number): string {
 }
 
 /**
- * Paso "Rival" (SCRUM-32): rivales sugeridos por comunas en común (SCRUM-46),
- * buscador con debounce (~300 ms; vacío → sin `q`; 1 letra → no busca),
- * selección única con radios nativos (radiogroup accesible) y "Cargar más".
+ * Paso "Rival" (SCRUM-32, re-vestido en Pizarra por SCRUM-80): 3 sugeridos por comunas en común
+ * (SCRUM-46) y "Ver todos" con buscador (debounce ~300 ms; vacío → sin `q`; 1 letra → no busca),
+ * selección única con radios nativos (radiogroup accesible) y "Cargar más". Sugeridos y lista
+ * salen de la misma petición.
  */
 export function RivalPicker({
   accessToken,
@@ -51,7 +53,7 @@ export function RivalPicker({
   sportLabel,
   selected,
   onSelect,
-  onTeamWithoutComunas,
+  onAddComunas,
   error,
   disabled = false,
 }: RivalPickerProps) {
@@ -61,6 +63,7 @@ export function RivalPicker({
   const [retryKey, setRetryKey] = useState(0)
   const [result, setResult] = useState<RivalsResult | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const loadMoreRef = useRef<AbortController | null>(null)
   const hintId = useId()
   const errorId = useId()
@@ -85,14 +88,12 @@ export function RivalPicker({
         if (controller.signal.aborted) {
           return
         }
-        if (!data.teamHasComunas) {
-          onTeamWithoutComunas()
-        }
         setResult({
           key,
           teams: data.teams,
           total: data.total,
           nextOffset: data.offset + data.teams.length,
+          teamHasComunas: data.teamHasComunas,
           error: null,
         })
       })
@@ -100,7 +101,14 @@ export function RivalPicker({
         if (controller.signal.aborted || logoutOn401(err)) {
           return
         }
-        setResult({ key, teams: [], total: 0, nextOffset: 0, error: errorMessage(err, RIVALS_LOAD_ERROR) })
+        setResult({
+          key,
+          teams: [],
+          total: 0,
+          nextOffset: 0,
+          teamHasComunas: true,
+          error: errorMessage(err, RIVALS_LOAD_ERROR),
+        })
       })
     return () => {
       controller.abort()
@@ -108,7 +116,7 @@ export function RivalPicker({
       loadMoreRef.current = null
       setLoadingMore(false)
     }
-  }, [accessToken, teamId, search, key, logoutOn401, onTeamWithoutComunas])
+  }, [accessToken, teamId, search, key, logoutOn401])
 
   const current = result !== null && result.key === key ? result : null
 
@@ -156,53 +164,92 @@ export function RivalPicker({
 
   // Con 1 letra no hay búsqueda válida: se ocultan los resultados anteriores (solo la pista).
   const results = tooShort || current === null ? [] : current.teams
+  // Sugeridos: los primeros con comunas en común (el BE los ordena primero).
+  const suggested = results.filter((rival) => rival.sharedComunas > 0).slice(0, SUGGESTED_RIVALS)
+  const listed = showAll ? results : suggested
   const selectedId = selected?.id ?? null
   // El elegido siempre visible: si la página/búsqueda actual no lo trae, va primero.
-  const pinned = selected !== null && !results.some((rival) => rival.id === selected.id) ? selected : null
-  const visible = pinned ? [pinned, ...results] : results
-  const hasMore = !tooShort && current !== null && current.nextOffset < current.total
+  const pinned = selected !== null && !listed.some((rival) => rival.id === selected.id) ? selected : null
+  const visible = pinned ? [pinned, ...listed] : listed
+  const hasMore = showAll && !tooShort && current !== null && current.nextOffset < current.total
+  const ready = !tooShort && current !== null && current.error === null
+  const noComunas = ready && !current.teamHasComunas
+
+  const verTodos = (
+    <button type="button" className="pzl-link" onClick={() => setShowAll(true)}>
+      Ver todos
+    </button>
+  )
+  const addComunas = (
+    <button type="button" className="pzl-link" onClick={onAddComunas}>
+      Agregar comunas
+    </button>
+  )
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
-        <label htmlFor="rival-search" className={LABEL_CLASS}>
-          Buscar equipo por nombre
-        </label>
-        <input
-          id="rival-search"
-          type="search"
-          autoComplete="off"
-          maxLength={60}
-          value={query}
-          disabled={disabled}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-describedby={tooShort ? hintId : undefined}
-          placeholder="Ej.: Los Pumas"
-          className={INPUT_CLASS}
-        />
-        {tooShort ? (
-          <p id={hintId} className={HINT_CLASS}>
-            {RIVAL_SEARCH_MIN_HINT}
-          </p>
-        ) : null}
-      </div>
+    <div className="pzl-panel">
+      {showAll ? (
+        <div className="pzl-field">
+          <label htmlFor="rival-search" className="pzc-label">
+            Buscar equipo por nombre
+          </label>
+          <input
+            id="rival-search"
+            type="search"
+            autoComplete="off"
+            maxLength={60}
+            value={query}
+            disabled={disabled}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-describedby={tooShort ? hintId : undefined}
+            placeholder="Ej.: Los Pumas"
+            className="pzl-input"
+          />
+          {tooShort ? (
+            <p id={hintId} className="pzc-muted">
+              {RIVAL_SEARCH_MIN_HINT}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {!tooShort && current?.error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-cancha border-l-4 border-cono bg-superficie px-3 py-2.5 text-sm font-semibold text-cono-texto shadow-pintada"
-        >
-          {current.error}
-          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className={buttonClass('danger', { size: 'sm' })}>
+        <div role="alert" className="pzl-alert">
+          <p className="pzl-alert__text">{current.error}</p>
+          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="pzl-alert__action">
             Reintentar
           </button>
         </div>
       ) : null}
 
-      {!tooShort && current === null ? <Spinner label="Cargando rivales" /> : null}
+      {!tooShort && current === null ? (
+        <p role="status" className="pzc-muted">
+          Cargando rivales…
+        </p>
+      ) : null}
 
-      {!tooShort && current !== null && current.error === null && current.teams.length === 0 ? (
-        <p className="rounded-cancha border-2 border-dashed border-borde bg-superficie p-4 text-center text-base text-asfalto">
+      {!showAll && noComunas ? (
+        <div className="pzc-box">
+          <p className="pzc-muted">{NO_COMUNAS_TEXT}</p>
+          <div className="pzl-row">
+            {addComunas}
+            {verTodos}
+          </div>
+        </div>
+      ) : null}
+
+      {!showAll && ready && !noComunas && suggested.length === 0 ? (
+        <div className="pzc-box">
+          <p className="pzc-muted">{noRivalsText(sportLabel)}</p>
+          <div className="pzl-row">
+            {verTodos}
+            {addComunas}
+          </div>
+        </div>
+      ) : null}
+
+      {showAll && ready && current.teams.length === 0 ? (
+        <p className="pzc-box">
           {search === ''
             ? `No encontramos equipos de ${sportLabel} para proponer`
             : `No encontramos equipos de ${sportLabel} con “${search}”`}
@@ -210,17 +257,14 @@ export function RivalPicker({
       ) : null}
 
       {visible.length > 0 ? (
-        <fieldset aria-describedby={error ? errorId : undefined}>
-          <legend className="sr-only">Equipo rival</legend>
-          <ul className="space-y-2">
+        <fieldset className="pzl-field" aria-describedby={error ? errorId : undefined}>
+          <legend className="pzc-label">{showAll ? 'Equipos' : 'Sugeridos cerca de ti'}</legend>
+          <ul className="pzl-options">
             {visible.map((rival) => {
               const inputId = `rival-option-${rival.id}`
               const detailId = `rival-detail-${rival.id}`
               return (
-                <li
-                  key={rival.id}
-                  className={`items-start ${RADIO_CARD_CLASS}`}
-                >
+                <li key={rival.id} className="pzl-option">
                   <input
                     id={inputId}
                     type="radio"
@@ -230,32 +274,22 @@ export function RivalPicker({
                     onChange={() => onSelect(rival)}
                     disabled={disabled}
                     aria-describedby={detailId}
-                    className={`mt-3 ${RADIO_INPUT_CLASS}`}
+                    className="pzc-sr"
                   />
-                  <span aria-hidden="true" className="shrink-0">
-                    <TeamAvatar name={rival.name} sport={rival.sport} logoUrl={rival.logoUrl} className="h-10 w-10 text-base" />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    {/* El ::after del label cubre toda la card: clic en cualquier parte elige el rival. */}
-                    <label
-                      htmlFor={inputId}
-                      className="block cursor-pointer text-base font-bold break-words text-asfalto after:absolute after:inset-0 after:content-['']"
-                    >
+                  <Escudo name={rival.name} logoUrl={rival.logoUrl} />
+                  <div className="pzl-option__body">
+                    <label htmlFor={inputId} className="pzl-option__name">
                       {rival.name}
                     </label>
-                    <div id={detailId} className="space-y-1">
-                      {rival === pinned ? (
-                        <p className="text-sm font-semibold text-cancha">Elegido (no aparece en esta búsqueda)</p>
+                    <p id={detailId} className="pzl-option__meta">
+                      {rival === pinned ? 'Elegido (no aparece en esta búsqueda)' : null}
+                      {rival !== pinned && rival.sharedComunas > 0 ? (
+                        <span className="pzl-option__shared">{sharedLabel(rival.sharedComunas)}</span>
                       ) : null}
-                      {rival.sharedComunas > 0 ? (
-                        <p className="text-sm font-bold text-pasto">{sharedLabel(rival.sharedComunas)}</p>
-                      ) : null}
-                      {rival.comunas.length > 0 ? (
-                        <ComunaChips comunas={rival.comunas} label={`Comunas de ${rival.name}`} />
-                      ) : (
-                        <p className={HINT_CLASS}>Sin comunas</p>
-                      )}
-                    </div>
+                      {rival !== pinned && rival.sharedComunas === 0
+                        ? rival.comunas.map((comuna) => comuna.nombre).join(', ') || 'Sin comunas'
+                        : null}
+                    </p>
                   </div>
                 </li>
               )
@@ -264,19 +298,21 @@ export function RivalPicker({
         </fieldset>
       ) : null}
 
+      {!showAll && ready && suggested.length > 0 ? <div>{verTodos}</div> : null}
+
       {error ? (
-        <p id={errorId} role="alert" className={FIELD_ERROR_CLASS}>
+        <p id={errorId} role="alert" className="pzl-error">
           {error}
         </p>
       ) : null}
 
-      {current !== null && current.teams.length > 0 && hasMore ? (
-        <div className="flex justify-center">
+      {hasMore ? (
+        <div className="pzc-more">
           <button
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore || disabled}
-            className={buttonClass('secondary')}
+            className="pzc-secondary"
           >
             {loadingMore ? 'Cargando…' : 'Cargar más'}
           </button>

@@ -2,35 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Banner } from './Banner'
-import { MatchupSplit } from './MatchupSplit'
 import { Tabs } from './Tabs'
-
-describe('MatchupSplit', () => {
-  it('card: los nombres se leen "A vs B" y marca mi equipo para lectores de pantalla', () => {
-    render(
-      <MatchupSplit
-        as="h2"
-        left={{ name: 'Halcones', caption: 'Propone' }}
-        right={{ name: 'Leones', caption: 'Rival', mine: true }}
-      />,
-    )
-    expect(screen.getByRole('heading', { name: /^Halcones vs Leones ?\(tu equipo\)$/ })).toBeInTheDocument()
-    expect(screen.getByText('Propone')).toBeInTheDocument()
-  })
-
-  it('court: heading "A vs B" con los lados descritos aparte', () => {
-    render(
-      <MatchupSplit
-        variant="court"
-        as="h1"
-        left={{ name: 'Halcones', caption: 'Propone', mine: true }}
-        right={{ name: 'Leones', caption: 'Rival' }}
-      />,
-    )
-    expect(screen.getByRole('heading', { level: 1, name: 'Halcones vs Leones' })).toBeInTheDocument()
-    expect(screen.getByText('Propone: Halcones (tu equipo). Rival: Leones.')).toBeInTheDocument()
-  })
-})
 
 describe('Banner', () => {
   it('error: role=alert y botón Reintentar', async () => {

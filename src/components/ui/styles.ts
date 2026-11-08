@@ -65,15 +65,6 @@ export function chipClass(tone: ChipTone = 'neutral'): string {
   return `inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${CHIP_TONES[tone]}`
 }
 
-/**
- * Opción de radio con forma de card (equipo, rival, cancha): el ::after del
- * label cubre la card; seleccionada = borde cancha de 2px; foco = outline cancha.
- */
-export const RADIO_CARD_CLASS =
-  'relative flex gap-3 rounded-cancha border-2 border-borde bg-superficie p-3 hover:border-tiza has-[:checked]:border-cancha has-[:checked]:shadow-pintada has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cancha'
-
-export const RADIO_INPUT_CLASS = 'relative z-10 h-5 w-5 shrink-0 accent-cancha focus:outline-none'
-
 /** Ancho del contenido de las pantallas de lista y detalle. */
 export const PAGE_WIDTH = {
   auth: 'max-w-md',

@@ -1,4 +1,4 @@
-import type { MatchSide, MatchStatus } from '../services/matches'
+import type { MatchStatus } from '../services/matches'
 
 export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
   propuesto: 'Propuesto',
@@ -18,9 +18,4 @@ export const MATCH_STATUS_CLASSES: Record<MatchStatus, string> = {
   confirmado: 'bg-pasto text-white',
   rechazado: 'bg-tiza text-white',
   cancelado: 'bg-cono text-white',
-}
-
-export const MATCH_SIDE_LABELS: Record<MatchSide, string> = {
-  proponente: 'Propone',
-  rival: 'Rival',
 }
