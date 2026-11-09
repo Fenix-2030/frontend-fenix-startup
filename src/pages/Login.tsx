@@ -4,12 +4,9 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FormField } from '../components/FormField'
 import { GoogleSignIn } from '../components/GoogleSignIn'
-import { Banner } from '../components/ui/Banner'
-import { Button } from '../components/ui/Button'
-import { CourtHeader, Page } from '../components/ui/CourtHeader'
-import { CARD_CLASS } from '../components/ui/styles'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { AuthGeneralError, AuthLayout } from '../features/auth/AuthLayout'
 import { ApiError } from '../services/api'
 import { normalizeEmail, toFieldErrors, validateEmail, validatePassword } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
@@ -84,45 +81,48 @@ export function Login() {
   }
 
   return (
-    <Page width="auth" overlap header={<CourtHeader width="auth" overlap subtitle="Equipos, canchas y partidos amistosos." />}>
-      <div className={`mx-auto w-full max-w-sm p-6 sm:max-w-md sm:p-8 ${CARD_CLASS}`}>
-        <h1 className="mb-6 text-t2 titulo">Iniciar sesión</h1>
-        <GoogleSignIn mode="signin" />
-        {generalError ? <Banner className="mb-4">{generalError}</Banner> : null}
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <FormField
-            id="email"
-            name="email"
-            label="Email"
-            type="email"
-            value={email}
-            onChange={setEmail}
-            autoComplete="email"
-            error={fieldErrors.email}
-            disabled={submitting}
-          />
-          <FormField
-            id="password"
-            name="password"
-            label="Contraseña"
-            type="password"
-            value={password}
-            onChange={setPassword}
-            autoComplete="current-password"
-            error={fieldErrors.password}
-            disabled={submitting}
-          />
-          <Button type="submit" disabled={submitting} size="lg" block>
-            {submitting ? 'Ingresando…' : 'Ingresar'}
-          </Button>
-        </form>
-        <p className="mt-5 text-center text-base text-tiza">
+    <AuthLayout
+      title="Iniciar sesión"
+      footer={
+        <>
           ¿No tienes cuenta?{' '}
-          <Link to={ROUTES.register} className="font-bold text-cancha underline decoration-2 underline-offset-4 hover:text-cancha-oscuro">
+          <Link to={ROUTES.register} className="pzl-link">
             Regístrate
           </Link>
-        </p>
-      </div>
-    </Page>
+        </>
+      }
+    >
+      <GoogleSignIn mode="signin" />
+      <AuthGeneralError message={generalError} />
+      <form onSubmit={handleSubmit} noValidate className="pzl-panel">
+        <FormField
+          id="email"
+          name="email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          autoComplete="email"
+          error={fieldErrors.email}
+          disabled={submitting}
+          variant="pizarra"
+        />
+        <FormField
+          id="password"
+          name="password"
+          label="Contraseña"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          error={fieldErrors.password}
+          disabled={submitting}
+          variant="pizarra"
+        />
+        <button type="submit" disabled={submitting} className="pzc-cta pza-submit">
+          {submitting ? 'Ingresando…' : 'Ingresar'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }

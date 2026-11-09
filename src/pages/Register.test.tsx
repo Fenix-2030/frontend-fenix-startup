@@ -174,17 +174,24 @@ describe('Register', () => {
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
 
-  it('usa el layout responsive del spec: card max-w-sm/sm:max-w-md e inputs h-11 (FE-07)', async () => {
+  it('usa el layout Pizarra del spec: columna .pza-col en .pz-app.pzc e inputs pzl-input (FE-07, SCRUM-132)', async () => {
     renderPage()
     await act(async () => {
       await Promise.resolve()
     })
-    const card = document.querySelector('.max-w-sm')
-    expect(card).not.toBeNull()
-    expect(card?.className).toContain('sm:max-w-md')
-    expect(screen.getByLabelText('Nombre').className).toContain('h-11')
-    expect(screen.getByLabelText('Email').className).toContain('h-11')
-    expect(screen.getByLabelText('Contraseña').className).toContain('h-11')
+    const root = document.querySelector('main.pz-app.pzc')
+    expect(root).not.toBeNull()
+    const column = screen.getByRole('region', { name: 'Crear cuenta' })
+    expect(column.className).toContain('pza-col')
+    expect(root?.contains(column)).toBe(true)
+    expect(screen.getByLabelText('Nombre').className).toContain('pzl-input')
+    expect(screen.getByLabelText('Email').className).toContain('pzl-input')
+    expect(screen.getByLabelText('Contraseña').className).toContain('pzl-input')
+    expect(screen.getByRole('button', { name: 'Crear cuenta' }).className).toContain('pzc-cta')
+    expect(document.querySelector('.max-w-sm')).toBeNull()
+    // D-b: las clases internas de ComunaPicker (dentro de .pzl-paper) quedan exceptuadas.
+    const legacy = Array.from(document.querySelectorAll('.h-11')).filter((el) => !el.closest('.pzl-paper'))
+    expect(legacy).toEqual([])
   })
 
   it('AC-D1: no se puede registrar sin comunas (error junto al campo y foco en el selector)', async () => {
@@ -281,5 +288,73 @@ describe('Register', () => {
     expect(await screen.findByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
     await waitFor(() => expect(retry).toHaveFocus())
     expect(register).not.toHaveBeenCalled()
+  })
+
+  describe('Pizarra (SCRUM-132)', () => {
+    it('el selector de comunas va dentro de una tarjeta .pzl-paper (D-b) con su hint asociado', async () => {
+      renderPage()
+      const combobox = await findReadyCombobox('Comunas donde juegas')
+      const paper = combobox.closest('.pzl-paper')
+      expect(paper).not.toBeNull()
+      expect(paper?.closest('form')).not.toBeNull()
+      expect(within(paper as HTMLElement).getByText(/Elige hasta 5/)).toBeInTheDocument()
+    })
+
+    it('errores por campo: pzl-error con aria-describedby y aria-invalid; el foco va al nombre', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await findReadyCombobox('Comunas donde juegas')
+
+      await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+      const nombreError = await screen.findByText('Ingresa tu nombre')
+      expect(nombreError.className).toBe('pzl-error')
+      const nombre = screen.getByLabelText('Nombre')
+      expect(nombre).toHaveAttribute('aria-invalid', 'true')
+      expect(nombre).toHaveAttribute('aria-describedby', nombreError.id)
+      await waitFor(() => expect(nombre).toHaveFocus())
+      // Con error, el hint de la contraseña deja su lugar al error.
+      const password = screen.getByLabelText('Contraseña')
+      expect(password).toHaveAttribute('aria-describedby', screen.getByText('Ingresa tu contraseña').id)
+      expect(screen.queryByText('Mínimo 8 caracteres')).toBeNull()
+    })
+
+    it('el hint de la contraseña queda asociado por aria-describedby', () => {
+      renderPage()
+      const hint = screen.getByText('Mínimo 8 caracteres')
+      expect(hint.className).toBe('pzc-muted')
+      expect(screen.getByLabelText('Contraseña')).toHaveAttribute('aria-describedby', hint.id)
+    })
+
+    it('429: el error general va en .pzl-alert sobre el formulario', async () => {
+      const user = userEvent.setup()
+      vi.mocked(register).mockRejectedValue(new ApiError('Demasiados intentos. Espera un minuto.', 429))
+      renderPage()
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+      const alert = await screen.findByText('Demasiados intentos. Espera un minuto.')
+      const box = alert.closest('[role="alert"]')
+      expect(box?.className).toBe('pzl-alert')
+      expect(within(box as HTMLElement).queryByRole('button')).toBeNull()
+    })
+
+    it('500 sin errors[]: el mensaje va en la alerta general', async () => {
+      const user = userEvent.setup()
+      vi.mocked(register).mockRejectedValue(new ApiError('', 500))
+      renderPage()
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+      const box = (await screen.findByText(/No pudimos crear tu cuenta|Intenta de nuevo/)).closest('[role="alert"]')
+      expect(box?.className).toBe('pzl-alert')
+    })
+
+    it('el enlace "Inicio" vuelve a la landing', () => {
+      renderPage()
+      expect(screen.getByRole('link', { name: /Inicio/ })).toHaveAttribute('href', '/')
+    })
   })
 })

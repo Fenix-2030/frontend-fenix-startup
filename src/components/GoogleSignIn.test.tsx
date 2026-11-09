@@ -137,4 +137,24 @@ describe('GoogleSignIn (SCRUM-14)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el botón de Google')
   })
+
+  it('SCRUM-132: el error se muestra en la alerta Pizarra y el botón queda en su contenedor con el separador', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
+    installFakeGsi()
+    vi.mocked(loginWithGoogle).mockRejectedValue(new ApiError('Este correo ya está vinculado a otra cuenta de Google.', 409))
+    const user = userEvent.setup()
+    renderAt()
+
+    const button = await screen.findByRole('button', { name: 'Continuar con Google' })
+    const container = screen.getByTestId('google-signin')
+    expect(container.className).toBe('pza-google__button')
+    expect(container).toHaveAttribute('aria-busy', 'false')
+    expect(screen.getByText('o con tu email')).toHaveAttribute('aria-hidden', 'true')
+
+    await user.click(button)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.className).toBe('pzl-alert')
+    expect(container).toHaveAttribute('aria-busy', 'false')
+  })
 })
