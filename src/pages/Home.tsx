@@ -46,6 +46,11 @@ function CalendarIcon() {
   )
 }
 
+/** Singular o plural según el conteo de pendientes (aviso y texto accesible del badge). */
+function byCount(count: number, one: string, many: string): string {
+  return count === 1 ? one : many
+}
+
 /** SCRUM-131 · Inicio con sesión en Pizarra (mini-spec de triage, comentario 10471). */
 export function Home() {
   const { user, accessToken, status, logout } = useAuth()
@@ -82,7 +87,7 @@ export function Home() {
                 <span className="pzc-h2 pzi-pending__count">{pendingMatches}</span>
                 <span className="pzi-pending__text">
                   <strong>
-                    {pendingMatches === 1 ? 'partido espera tu respuesta' : 'partidos esperan tu respuesta'}
+                    {byCount(pendingMatches, 'partido espera tu respuesta', 'partidos esperan tu respuesta')}
                   </strong>
                   <span className="pzi-pending__hint">Revisa la bandeja de recibidos</span>
                 </span>
@@ -112,7 +117,7 @@ export function Home() {
                         <span className="pzb-badge">
                           <span aria-hidden="true">{pendingMatches}</span>
                           <span className="pzc-sr">
-                            , {pendingMatches} {pendingMatches === 1 ? 'pendiente' : 'pendientes'} de respuesta
+                            , {pendingMatches} {byCount(pendingMatches, 'pendiente', 'pendientes')} de respuesta
                           </span>
                         </span>
                       ) : null}
