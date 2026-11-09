@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -143,15 +143,115 @@ describe('Login', () => {
     expect(document.querySelector('label[for="password"]')).not.toBeNull()
   })
 
-  it('usa el layout responsive del spec: card max-w-sm/sm:max-w-md e inputs h-11 (FE-07)', async () => {
+  it('usa el layout Pizarra del spec: columna .pza-col en .pz-app.pzc e inputs pzl-input (FE-07, SCRUM-132)', async () => {
     renderPage()
     await act(async () => {
       await Promise.resolve()
     })
-    const card = document.querySelector('.max-w-sm')
-    expect(card).not.toBeNull()
-    expect(card?.className).toContain('sm:max-w-md')
-    expect(screen.getByLabelText('Email').className).toContain('h-11')
-    expect(screen.getByLabelText('Contraseña').className).toContain('h-11')
+    const root = document.querySelector('main.pz-app.pzc')
+    expect(root).not.toBeNull()
+    const column = screen.getByRole('region', { name: 'Iniciar sesión' })
+    expect(column.className).toContain('pza-col')
+    expect(root?.contains(column)).toBe(true)
+    expect(screen.getByLabelText('Email').className).toContain('pzl-input')
+    expect(screen.getByLabelText('Contraseña').className).toContain('pzl-input')
+    expect(screen.getByRole('button', { name: 'Ingresar' }).className).toContain('pzc-cta')
+    expect(document.querySelector('.max-w-sm, .h-11')).toBeNull()
+  })
+
+  describe('Pizarra (SCRUM-132)', () => {
+    it('error de validación: pzl-error asociado por aria-describedby, aria-invalid y foco en el primer campo', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await user.type(screen.getByLabelText('Email'), 'sin-arroba')
+
+      await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+      const emailError = await screen.findByText('El email es inválido')
+      expect(emailError.className).toBe('pzl-error')
+      const email = screen.getByLabelText('Email')
+      expect(email).toHaveAttribute('aria-invalid', 'true')
+      expect(email).toHaveAttribute('aria-describedby', emailError.id)
+      expect(email).toHaveFocus()
+      const password = screen.getByLabelText('Contraseña')
+      expect(password).toHaveAttribute('aria-describedby', screen.getByText('Ingresa tu contraseña').id)
+      expect(login).not.toHaveBeenCalled()
+    })
+
+    it('401: el error general va en .pzl-alert antes del formulario y sin botón de reintentar', async () => {
+      const user = userEvent.setup()
+      vi.mocked(login).mockRejectedValue(new ApiError('Credenciales inválidas', 401))
+      renderPage()
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert.className).toBe('pzl-alert')
+      expect(within(alert).queryByRole('button')).toBeNull()
+      const form = screen.getByRole('button', { name: 'Ingresar' }).closest('form')
+      expect(form).not.toBeNull()
+      expect(alert.compareDocumentPosition(form as HTMLFormElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('429: el mensaje del rate limit va en la alerta general', async () => {
+      const user = userEvent.setup()
+      vi.mocked(login).mockRejectedValue(new ApiError('Demasiados intentos. Espera un minuto.', 429))
+      renderPage()
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Espera un minuto.')
+    })
+
+    it('mientras envía deshabilita campos y botón, y al entrar reemplaza /login por la Home', async () => {
+      const user = userEvent.setup()
+      let resolveLogin: (value: AuthData) => void = () => undefined
+      vi.mocked(login).mockImplementation(
+        () =>
+          new Promise<AuthData>((resolve) => {
+            resolveLogin = resolve
+          }),
+      )
+      const router = createMemoryRouter(routes, { initialEntries: ['/', '/login'], initialIndex: 1 })
+      render(
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>,
+      )
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+      const busy = await screen.findByRole('button', { name: 'Ingresando…' })
+      expect(busy).toBeDisabled()
+      expect(screen.getByLabelText('Email')).toBeDisabled()
+      expect(screen.getByLabelText('Contraseña')).toBeDisabled()
+      await act(async () => {
+        resolveLogin({ accessToken: 'token', user: anaUser })
+      })
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+      expect(router.state.historyAction).toBe('REPLACE')
+    })
+
+    it('el enlace "Inicio" vuelve a la landing y el orden de tabulación es volver → campos → enviar → enlace', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      const back = screen.getByRole('link', { name: /Inicio/ })
+      expect(back).toHaveAttribute('href', '/')
+
+      await user.tab()
+      expect(back).toHaveFocus()
+      await user.tab()
+      expect(screen.getByLabelText('Email')).toHaveFocus()
+      await user.tab()
+      expect(screen.getByLabelText('Contraseña')).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'Ingresar' })).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('link', { name: 'Regístrate' })).toHaveFocus()
+    })
   })
 })
