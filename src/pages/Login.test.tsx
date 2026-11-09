@@ -78,7 +78,7 @@ describe('Login', () => {
 
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Fénix' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana' })).toBeInTheDocument()
   })
 
   it('401 muestra "Credenciales inválidas" y permanece en /login (FE-03)', async () => {

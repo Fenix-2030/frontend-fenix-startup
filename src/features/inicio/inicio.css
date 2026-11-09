@@ -1,0 +1,165 @@
+/*
+ * SCRUM-131 · Inicio con sesión en Pizarra (mini-spec de triage). Solo layout: la piel
+ * viene de canchas.css (pzc-*) y bandeja.css (pzb-*). Solo tokens `--pz-*`, sin animaciones.
+ */
+.pzi-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.pzi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.pzi-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 900 18px var(--pz-display);
+  text-decoration: none;
+}
+
+.pzi-avatar:hover {
+  background: var(--pz-texto);
+}
+
+.pzi-h1 {
+  margin-top: 28px;
+  font-size: clamp(34px, 5vw, 56px);
+  overflow-wrap: anywhere;
+}
+
+.pzi-lead {
+  margin-top: 10px;
+}
+
+/* Aviso de propuestas recibidas: fila de la bandeja con tono "desafío". */
+.pzb-row.pzi-pending {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  margin-top: 28px;
+}
+
+.pzi-pending__count {
+  flex: none;
+  color: var(--pz-amarillo);
+}
+
+.pzi-pending__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pzi-pending__text strong {
+  color: var(--pz-texto);
+  font-weight: 700;
+}
+
+.pzi-pending__hint {
+  color: var(--pz-texto-2);
+}
+
+/* Accesos principales: 3 columnas siempre. */
+.pzi-nav {
+  margin-top: 28px;
+}
+
+.pzi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzi-grid > li {
+  display: flex;
+}
+
+.pzb-row.pzi-tile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 88px;
+  padding: 12px;
+}
+
+.pzi-icon {
+  color: var(--pz-amarillo);
+}
+
+.pzi-tile__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 700 16px var(--pz-body);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* En 320 px el ancho útil del acceso (~63 px) cortaba "Cancha|s": se gana ancho sin bajar la letra. */
+@media (max-width: 359px) {
+  .pzi-grid {
+    gap: 6px;
+  }
+
+  .pzb-row.pzi-tile {
+    padding: 12px 10px;
+  }
+}
+
+@media (min-width: 640px) {
+  .pzi-grid {
+    gap: 12px;
+  }
+
+  .pzb-row.pzi-tile {
+    padding: 14px 16px 16px;
+  }
+}
+
+/* Cerrar sesión: acción secundaria discreta (mismo tratamiento que .pzc-back). */
+.pzi-logout-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.pzi-logout {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--pz-texto-2);
+  font: 600 15px var(--pz-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pzi-logout:hover {
+  color: var(--pz-texto);
+}
+
+@media (forced-colors: active) {
+  .pzi-avatar {
+    border: 2px solid CanvasText;
+  }
+}

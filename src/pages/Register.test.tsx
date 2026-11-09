@@ -112,7 +112,7 @@ describe('Register', () => {
 
     expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Fénix' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana' })).toBeInTheDocument()
   })
 
   it('409 muestra "El email ya está registrado" en el campo email y permanece en /registro (FE-02)', async () => {
