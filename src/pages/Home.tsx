@@ -1,20 +1,23 @@
+import '@fontsource/instrument-sans/latin-400.css'
+import '@fontsource/instrument-sans/latin-600.css'
+import '@fontsource/instrument-sans/latin-700.css'
 import { Link } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
-import type { ReactNode } from 'react'
-import { CourtLines } from '../components/ui/CourtLines'
-import { buttonClass, CARD_CLASS } from '../components/ui/styles'
 import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { useMotionMode } from '../features/canchas/useMotionMode'
 import { useReceivedMatchesCount } from '../hooks/useReceivedMatchesCount'
+import '../styles/pizarraTokens.css'
+import '../features/canchas/canchas.css'
+import '../features/desafios/bandeja.css'
+import '../features/inicio/inicio.css'
 
 // SCRUM-53: la landing (y Motion) va en su propio chunk: quien tiene sesión no lo descarga.
 const Landing = lazy(() => import('../landing/Landing').then((m) => ({ default: m.Landing })))
 
-const TILE_CLASS = `${CARD_CLASS} flex h-full min-h-20 flex-col justify-between gap-2 p-3 text-asfalto hover:shadow-[0_2px_0_var(--color-tiza)] sm:min-h-24 sm:p-4`
-
 function TeamsIcon() {
   return (
-    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-cancha">
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pzi-icon">
       <circle cx="9" cy="8" r="3" />
       <circle cx="17" cy="9" r="2.5" />
       <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.3-4.5 3-4.5s3.5 2 3.5 4.5" />
@@ -24,7 +27,7 @@ function TeamsIcon() {
 
 function CourtIcon() {
   return (
-    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-cancha">
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pzi-icon">
       <rect x="3" y="5" width="18" height="14" rx="1" />
       <line x1="12" y1="5" x2="12" y2="19" />
       <circle cx="12" cy="12" r="3" />
@@ -34,7 +37,7 @@ function CourtIcon() {
 
 function CalendarIcon() {
   return (
-    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-cancha">
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pzi-icon">
       <rect x="4" y="5" width="16" height="15" rx="1" />
       <line x1="4" y1="10" x2="20" y2="10" />
       <line x1="9" y1="3" x2="9" y2="7" />
@@ -43,23 +46,10 @@ function CalendarIcon() {
   )
 }
 
-function HomeBand({ aside, children, tall }: { aside?: ReactNode; children?: ReactNode; tall: boolean }) {
-  return (
-    <header className="sobre-asfalto relative overflow-hidden bg-asfalto text-white">
-      <CourtLines />
-      <div className={`relative mx-auto max-w-2xl px-4 pt-5 sm:px-6 ${tall ? 'pb-24' : 'pb-12'}`}>
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <h1 className="text-t2 titulo-ancho">Fénix</h1>
-          {aside}
-        </div>
-        {children}
-      </div>
-    </header>
-  )
-}
-
+/** SCRUM-131 · Inicio con sesión en Pizarra (mini-spec de triage, comentario 10471). */
 export function Home() {
   const { user, accessToken, status, logout } = useAuth()
+  const mode = useMotionMode()
   const authenticated = accessToken !== null
   // Badge de propuestas recibidas pendientes; si falla, simplemente no se muestra.
   const pendingMatches = useReceivedMatchesCount(status === 'ready' ? accessToken : null)
@@ -67,102 +57,110 @@ export function Home() {
   const initial = (Array.from(name.trim())[0] ?? 'U').toUpperCase()
 
   if (status === 'ready' && authenticated) {
+    const matchesHref = pendingMatches ? `${ROUTES.matches}?tab=recibidos` : ROUTES.matches
     return (
-      <main className="min-h-screen bg-losa pb-12">
-        <HomeBand
-          tall
-          aside={
-            <Link
-              to={ROUTES.profile}
-              aria-label="Mi perfil"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-linea text-lg font-extrabold text-asfalto hover:bg-white"
-            >
-              <span aria-hidden="true">{initial}</span>
-            </Link>
-          }
-        >
-          <section aria-label="Sesión">
-            <p className="mt-9 text-t1 titulo">
-              Hola, {name}
-            </p>
-            <p className="mt-2 pr-10 text-base text-borde sm:pr-0">Tus equipos, canchas y partidos amistosos.</p>
-          </section>
-        </HomeBand>
-
-        <div className="relative mx-auto -mt-14 max-w-2xl space-y-4 px-4 sm:px-6">
-          {pendingMatches ? (
-            <Link
-              to={`${ROUTES.matches}?tab=recibidos`}
-              className="flex min-h-16 items-center gap-4 rounded-cancha bg-linea px-4 py-3 text-asfalto shadow-pintada hover:bg-white"
-            >
-              <span className="text-t1 titulo leading-none">{pendingMatches}</span>
-              <span className="text-base leading-snug">
-                <strong className="block font-bold">
-                  {pendingMatches === 1 ? 'partido espera tu respuesta' : 'partidos esperan tu respuesta'}
-                </strong>
-                Revisa la bandeja de recibidos
-              </span>
-            </Link>
-          ) : null}
-
-          <nav aria-label="Accesos principales">
-            <ul className="grid grid-cols-3 gap-2 sm:gap-3">
-              <li>
-                <Link to={ROUTES.teams} className={TILE_CLASS}>
-                  <TeamsIcon />
-                  <span className="text-base leading-tight font-bold">Mis equipos</span>
+      <main className="pz-app pzc" data-mode={mode}>
+        <div className="pzc-section">
+          <div className="pzi-wrap">
+            <header>
+              <div className="pzi-top">
+                <p className="pzc-eyebrow">Fénix</p>
+                <Link to={ROUTES.profile} aria-label="Mi perfil" className="pzi-avatar">
+                  <span aria-hidden="true">{initial}</span>
                 </Link>
-              </li>
-              <li>
-                <Link to={ROUTES.venues} className={TILE_CLASS}>
-                  <CourtIcon />
-                  <span className="text-base leading-tight font-bold">Canchas</span>
-                </Link>
-              </li>
-              <li>
-                <Link to={pendingMatches ? `${ROUTES.matches}?tab=recibidos` : ROUTES.matches} className={TILE_CLASS}>
-                  <CalendarIcon />
-                  <span className="flex flex-wrap items-center gap-1.5 text-base leading-tight font-bold">
-                    Partidos
-                    {pendingMatches ? (
-                      <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-linea px-1.5 text-sm font-extrabold text-asfalto">
-                        <span aria-hidden="true">{pendingMatches}</span>
-                        <span className="sr-only">
-                          , {pendingMatches} {pendingMatches === 1 ? 'pendiente' : 'pendientes'} de respuesta
+              </div>
+              <h1 className="pzc-h1 pzi-h1">Hola, {name}</h1>
+              <p className="pzc-muted pzi-lead">Tus equipos, canchas y partidos amistosos.</p>
+            </header>
+
+            {pendingMatches ? (
+              <Link
+                to={`${ROUTES.matches}?tab=recibidos`}
+                className="pzb-row pzi-pending"
+                data-tone="desafio"
+              >
+                <span className="pzc-h2 pzi-pending__count">{pendingMatches}</span>
+                <span className="pzi-pending__text">
+                  <strong>
+                    {pendingMatches === 1 ? 'partido espera tu respuesta' : 'partidos esperan tu respuesta'}
+                  </strong>
+                  <span className="pzi-pending__hint">Revisa la bandeja de recibidos</span>
+                </span>
+              </Link>
+            ) : null}
+
+            <nav aria-label="Accesos principales" className="pzi-nav">
+              <ul className="pzi-grid">
+                <li>
+                  <Link to={ROUTES.teams} className="pzb-row pzi-tile">
+                    <TeamsIcon />
+                    <span className="pzi-tile__label">Mis equipos</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link to={ROUTES.venues} className="pzb-row pzi-tile">
+                    <CourtIcon />
+                    <span className="pzi-tile__label">Canchas</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link to={matchesHref} className="pzb-row pzi-tile">
+                    <CalendarIcon />
+                    <span className="pzi-tile__label">
+                      Partidos
+                      {pendingMatches ? (
+                        <span className="pzb-badge">
+                          <span aria-hidden="true">{pendingMatches}</span>
+                          <span className="pzc-sr">
+                            , {pendingMatches} {pendingMatches === 1 ? 'pendiente' : 'pendientes'} de respuesta
+                          </span>
                         </span>
-                      </span>
-                    ) : null}
-                  </span>
-                </Link>
-              </li>
-            </ul>
-          </nav>
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
+              </ul>
+            </nav>
 
-          <Link to={newMatchPath()} className={buttonClass('primary', { size: 'lg', block: true })}>
-            Proponer partido
-          </Link>
+            <div className="pzi-logout-row">
+              <button
+                type="button"
+                onClick={() => {
+                  void logout()
+                }}
+                className="pzi-logout"
+              >
+                Cerrar sesión
+              </button>
+            </div>
+          </div>
+        </div>
 
-          <div className="flex justify-center pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                void logout()
-              }}
-              className={buttonClass('link')}
-            >
-              Cerrar sesión
-            </button>
+        <div className="pzc-dock">
+          <div className="pzc-dock__inner pzc-dock__inner--narrow">
+            <Link to={newMatchPath()} className="pzc-cta pzc-dock__primary">
+              Lanzar desafío
+            </Link>
           </div>
         </div>
       </main>
     )
   }
 
-  // Restaurando la sesión (o bajando el chunk de la landing): banda mínima, sin
-  // accesos, para que un usuario con sesión no vea aparecer la landing al recargar.
+  // Restaurando la sesión (o bajando el chunk de la landing): fondo carbón con solo la
+  // marca, sin accesos, para que un usuario con sesión no vea aparecer la landing al recargar.
   const waiting = (
-    <main className="min-h-screen bg-losa pb-12">
-      <HomeBand tall={false} />
+    <main className="pz-app pzc" data-mode={mode}>
+      <div className="pzc-section">
+        <div className="pzi-wrap">
+          <div className="pzi-top">
+            <p className="pzc-eyebrow">Fénix</p>
+          </div>
+          <p role="status" className="pzc-sr">
+            Cargando…
+          </p>
+        </div>
+      </div>
     </main>
   )
 

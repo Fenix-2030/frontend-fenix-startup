@@ -135,6 +135,93 @@ describe('Home', () => {
     )
   })
 
+  describe('Pizarra (SCRUM-131)', () => {
+    async function loginAsAna() {
+      vi.mocked(refresh).mockRejectedValue(new Error('sin cookie'))
+      vi.mocked(login).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
+      const view = renderHome()
+      await waitFor(() => expect(captured?.status).toBe('ready'))
+      await act(async () => {
+        await captured?.login('ana@example.com', 'password123')
+      })
+      return view
+    }
+
+    it('la raíz usa el scope .pz-app.pzc y el único h1 es el saludo', async () => {
+      await loginAsAna()
+
+      const main = screen.getByRole('main')
+      expect(main).toHaveClass('pz-app', 'pzc')
+      const headings = screen.getAllByRole('heading', { level: 1 })
+      expect(headings).toHaveLength(1)
+      expect(headings[0]).toHaveTextContent('Hola, Ana')
+      // Sin clases del sistema anterior (SCRUM-49).
+      expect(main.innerHTML).not.toMatch(/bg-losa|bg-asfalto|rounded-cancha|shadow-pintada|text-asfalto|text-cancha|bg-linea|titulo/)
+    })
+
+    it('enlace a Mi perfil con la inicial del nombre', async () => {
+      await loginAsAna()
+
+      const profile = screen.getByRole('link', { name: 'Mi perfil' })
+      expect(profile).toHaveAttribute('href', '/profile')
+      expect(profile).toHaveTextContent('A')
+    })
+
+    it('con 3 pendientes: el aviso lleva a recibidos y usa la fila "desafío"', async () => {
+      vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 3, limit: 1, offset: 0 })
+      await loginAsAna()
+
+      const notice = await screen.findByRole('link', { name: /3\s*partidos esperan tu respuesta/ })
+      expect(notice).toHaveAttribute('href', '/partidos?tab=recibidos')
+      expect(notice).toHaveAttribute('data-tone', 'desafio')
+      expect(notice).toHaveTextContent('Revisa la bandeja de recibidos')
+    })
+
+    it('con 1 pendiente: el aviso va en singular', async () => {
+      vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 1, limit: 1, offset: 0 })
+      await loginAsAna()
+
+      expect(await screen.findByRole('link', { name: /1\s*partido espera tu respuesta/ })).toHaveAttribute(
+        'href',
+        '/partidos?tab=recibidos',
+      )
+      expect(screen.getByRole('link', { name: /^Partidos.*1 pendiente de respuesta$/ })).toBeInTheDocument()
+    })
+
+    it('sin pendientes: no hay aviso y los tres accesos siguen visibles', async () => {
+      vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 0, limit: 1, offset: 0 })
+      await loginAsAna()
+      await waitFor(() => expect(listMatches).toHaveBeenCalled())
+
+      expect(screen.queryByText(/esperan? tu respuesta/)).not.toBeInTheDocument()
+      const nav = screen.getByRole('navigation', { name: 'Accesos principales' })
+      expect(nav.querySelectorAll('a')).toHaveLength(3)
+      expect(screen.getByRole('link', { name: 'Partidos' })).toHaveAttribute('href', '/partidos')
+    })
+
+    it('el dock "Lanzar desafío" lleva a /partidos/nuevo (decisión 10473)', async () => {
+      const user = userEvent.setup()
+      await loginAsAna()
+
+      const cta = screen.getByRole('link', { name: 'Lanzar desafío' })
+      expect(cta).toHaveAttribute('href', '/partidos/nuevo')
+      expect(cta).toHaveClass('pzc-cta')
+      await user.click(cta)
+      expect(screen.queryByRole('heading', { level: 1, name: 'Hola, Ana' })).not.toBeInTheDocument()
+    })
+
+    it('mientras restaura la sesión: fondo carbón con role=status y sin accesos', () => {
+      vi.mocked(refresh).mockReturnValue(new Promise(() => {}))
+      renderHome()
+
+      const main = screen.getByRole('main')
+      expect(main).toHaveClass('pz-app', 'pzc')
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando…')
+      expect(screen.queryByRole('navigation', { name: 'Accesos principales' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Lanzar desafío' })).not.toBeInTheDocument()
+    })
+  })
+
   it('con sesión: si el conteo falla o es 0, "Partidos" va sin badge', async () => {
     vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
     renderHome()
