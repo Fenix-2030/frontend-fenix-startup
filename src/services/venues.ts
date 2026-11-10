@@ -1,8 +1,8 @@
 import type { SportToken } from '../constants/sports'
 import { apiDelete, apiGet, apiPatch, apiPost } from './api'
 import type { Comuna } from './comunas'
-import { OCCUPANCY_DAYS } from '../utils/matchSlots'
-import type { OccupancyBlock } from '../utils/matchSlots'
+import { OCCUPANCY_DAYS } from '../constants/occupancy'
+import type { OccupancyBlock } from '../constants/occupancy'
 
 /**
  * Servicio de canchas: consume el wire-contract congelado en SCRUM-16

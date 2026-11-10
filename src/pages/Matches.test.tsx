@@ -10,6 +10,7 @@ import { listMatches } from '../services/matches'
 import type { MatchListData, MatchListParams, MatchSummary } from '../services/matches'
 import { NO_VIEWER, makeMatch as makeFixture, matchPage } from '../test/matches-fixtures'
 import { formatLongDay, formatShortDay } from '../utils/matchSchedule'
+import { addDaysToKey, santiagoDayKey, santiagoWallTimeToDate } from '../utils/matchSlots'
 import { Matches } from './Matches'
 
 vi.mock('../services/matches', async (importOriginal) => ({
@@ -59,11 +60,12 @@ function listCalls(): MatchListParams[] {
 const CAPTAIN = { ...NO_VIEWER, myTeamSide: 'rival' as const, canAccept: true, canReject: true }
 const PLAYER = { ...NO_VIEWER, myTeamSide: 'rival' as const }
 
-/** Fechas relativas a hoy (hora local), para que los tests no caduquen. */
+/** Fechas relativas a hoy en hora de Chile (la UI muestra America/Santiago, SCRUM-127), para que no caduquen. */
 function daysFromNow(days: number, hours: number, minutes = 0): Date {
-  const date = new Date()
-  date.setDate(date.getDate() + days)
-  date.setHours(hours, minutes, 0, 0)
+  const date = santiagoWallTimeToDate(addDaysToKey(santiagoDayKey(new Date()), days), hours * 60 + minutes)
+  if (date === null) {
+    throw new Error('hora inexistente en Chile')
+  }
   return date
 }
 const FUTURE_START = daysFromNow(10, 18)

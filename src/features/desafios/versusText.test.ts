@@ -11,8 +11,9 @@ import {
   versusSummary,
 } from './versusText'
 
-const START = new Date(2030, 9, 26, 18, 0).toISOString()
-const END = new Date(2030, 9, 26, 19, 30).toISOString()
+// 18:00–19:30 en Chile (UTC−3): la hora se muestra en America/Santiago (SCRUM-127).
+const START = '2030-10-26T21:00:00.000Z'
+const END = '2030-10-26T22:30:00.000Z'
 
 describe('versusText', () => {
   it('venueComuna: comuna de SCRUM-123 o, si no llega, la ciudad', () => {
@@ -33,9 +34,9 @@ describe('versusText', () => {
   })
 
   it('isExpiredProposal: solo propuestos con inicio pasado', () => {
-    const now = new Date(2030, 9, 26, 18, 0)
+    const now = new Date(START)
     expect(isExpiredProposal({ status: 'propuesto', startAt: START }, now)).toBe(true)
-    expect(isExpiredProposal({ status: 'propuesto', startAt: START }, new Date(2030, 9, 26, 17, 59))).toBe(false)
+    expect(isExpiredProposal({ status: 'propuesto', startAt: START }, new Date('2030-10-26T20:59:00.000Z'))).toBe(false)
     expect(isExpiredProposal({ status: 'confirmado', startAt: START }, now)).toBe(false)
     expect(isExpiredProposal({ status: 'propuesto', startAt: 'x' }, now)).toBe(false)
   })

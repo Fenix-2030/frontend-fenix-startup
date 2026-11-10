@@ -1,12 +1,19 @@
 import type { MatchDetail, MatchVenue } from '../../services/matches'
 import { formatTime } from '../../utils/matchSchedule'
+import { SANTIAGO_TIME_ZONE } from '../../utils/matchSlots'
 
 /**
  * SCRUM-126 · textos del versus (SPEC SCRUM-78 §2, §4 y §7). Sin React: los usa el
  * detalle del desafío para la escena (aria-hidden) y su resumen `sr-only`.
  */
 
-const dayFormat = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long' })
+// Día en hora de Chile, igual que la hora (SCRUM-127): si no, en otra zona el día y la hora no calzan.
+const dayFormat = new Intl.DateTimeFormat('es-CL', {
+  timeZone: SANTIAGO_TIME_ZONE,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
 
 /** Comuna de la cancha (SCRUM-123); hasta que llegue, la ciudad. */
 export function venueComuna(venue: MatchVenue): string {
@@ -19,7 +26,7 @@ export function versusDay(iso: string): string {
   return Number.isNaN(date.getTime()) ? '—' : dayFormat.format(date).replace(',', '')
 }
 
-/** "18:00" (hora local de inicio). '—' si la fecha es inválida. */
+/** "18:00" (hora de inicio en Chile). '—' si la fecha es inválida. */
 export function versusHour(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? '—' : formatTime(date)

@@ -715,6 +715,23 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.getByRole('radio', { name: '05:30' })).toBeInTheDocument()
     })
 
+    it('SCRUM-127 AC-4: el botón de la madrugada refleja aria-expanded al abrir y al cerrar', async () => {
+      const { user } = renderNew()
+      await toGrid(user)
+      const closed = screen.getByRole('button', { name: 'Ver madrugada' })
+      expect(closed).toHaveAttribute('aria-expanded', 'false')
+      expect(closed).toHaveAttribute('aria-controls', 'match-start-panel-madrugada')
+      await user.click(closed)
+      const open = screen.getByRole('button', { name: 'Ocultar madrugada' })
+      expect(open).toHaveAttribute('aria-expanded', 'true')
+      expect(document.getElementById('match-start-panel-madrugada')).toContainElement(
+        screen.getByRole('radio', { name: '05:30' }),
+      )
+      await user.click(open)
+      expect(screen.getByRole('button', { name: 'Ver madrugada' })).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('radio', { name: '05:30' })).not.toBeInTheDocument()
+    })
+
     it('las flechas mueven la selección dentro de la grilla y de la duración', async () => {
       const { user } = renderNew()
       await toGrid(user)

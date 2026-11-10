@@ -7,6 +7,12 @@
  * Funciones puras y sin React: SCRUM-80 (El Desafío) las reutiliza al re-vestir el paso.
  */
 
+import type { OccupancyBlock } from '../constants/occupancy'
+
+// Se re-exportan para no cambiar los imports de quienes ya los toman de aquí.
+export { OCCUPANCY_DAYS } from '../constants/occupancy'
+export type { OccupancyBlock } from '../constants/occupancy'
+
 export const SANTIAGO_TIME_ZONE = 'America/Santiago'
 const LOCALE = 'es-CL'
 
@@ -21,8 +27,6 @@ export const MATCH_DURATION_LABELS: Record<MatchDuration, string> = {
 
 /** Paso entre inicios (el BE exige :00 o :30). */
 export const SLOT_STEP_MINUTES = 30
-/** El FE pide 2 días: un bloque que empieza a las 23:00 puede cruzar la medianoche. */
-export const OCCUPANCY_DAYS = 2
 /** Horizonte del día elegible (SCRUM-93: `from` y `startAt` ≤ hoy + 365 d). */
 export const MAX_DAY_OFFSET = 365
 
@@ -32,11 +36,6 @@ export const SLOT_PAST_LABEL = 'Ya pasó'
 const MINUTE_MS = 60_000
 const DAY_MINUTES = 24 * 60
 
-/** Bloque ocupado tal como lo serializa `GET /venues/:id/occupancy` (ISO UTC). */
-export interface OccupancyBlock {
-  startAt: string
-  endAt: string
-}
 
 export type SlotGroupId = 'madrugada' | 'manana' | 'tarde' | 'noche'
 
@@ -252,12 +251,23 @@ export function occupiedLabel(block: OccupancyBlock): string {
   return `Ocupado ${formatSantiagoTime(new Date(block.startAt))}–${formatSantiagoTime(new Date(block.endAt))}`
 }
 
-/** Descripción de un inicio deshabilitado ("Ocupado 19:00–20:30" o "Ya pasó"). */
-export function availabilityLabel(availability: SlotAvailability): string | null {
+export const NEXT_DAY_SUFFIX = '(día siguiente)'
+
+/**
+ * Descripción de un inicio deshabilitado ("Ocupado 19:00–20:30" o "Ya pasó"). Con
+ * `dayKey` (el día elegido), un bloque que empieza el día siguiente lo dice:
+ * "Ocupado 00:00–01:00 (día siguiente)".
+ */
+export function availabilityLabel(availability: SlotAvailability, dayKey?: string): string | null {
   if (!availability.disabled) {
     return null
   }
-  return availability.reason === 'past' ? SLOT_PAST_LABEL : occupiedLabel(availability.block)
+  if (availability.reason === 'past') {
+    return SLOT_PAST_LABEL
+  }
+  const label = occupiedLabel(availability.block)
+  const nextDay = dayKey !== undefined && santiagoDayKey(new Date(availability.block.startAt)) > dayKey
+  return nextDay ? `${label} ${NEXT_DAY_SUFFIX}` : label
 }
 
 /** Bloques que tocan el día elegido (en Chile), para la lista sobre la grilla. */
