@@ -62,4 +62,28 @@ describe('RequireAuth', () => {
 
     expect(screen.getByRole('status', { name: 'Cargando sesión' })).toBeInTheDocument()
   })
+
+  // SCRUM-137 (QA 10507): la carga de sesión no puede pintar losa en las rutas Pizarra
+  // (destello carbón → gris → carbón al recargar) ni carbón en las Multicancha.
+  it.each([
+    ['/venues', 'pizarra'],
+    ['/venues/v-1', 'pizarra'],
+    ['/partidos', 'pizarra'],
+    ['/partidos/nuevo', 'pizarra'],
+    ['/partidos/m-1', 'pizarra'],
+    ['/teams', 'losa'],
+    ['/teams/new', 'losa'],
+    ['/teams/t-1', 'losa'],
+    ['/profile', 'losa'],
+    ['/venues/new', 'losa'],
+    ['/venues/v-1/edit', 'losa'],
+  ])('carga de sesión en %s: fondo %s, igual al de la pantalla', (path, tone) => {
+    vi.mocked(refresh).mockReturnValue(new Promise(() => undefined))
+    renderTeams(path)
+
+    const main = screen.getByRole('main')
+    expect(main).toHaveAttribute('data-tone', tone)
+    expect(main).toHaveClass(tone === 'pizarra' ? 'bg-pizarra' : 'bg-losa')
+    expect(main).not.toHaveClass(tone === 'pizarra' ? 'bg-losa' : 'bg-pizarra')
+  })
 })
