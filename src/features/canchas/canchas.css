@@ -542,6 +542,19 @@
   color: var(--pz-texto);
 }
 
+/* SCRUM-119: alto reservado del aviso de la escena 3D (16 px + 2 líneas), con o sin error. El aire
+   va como padding del hueco: un margin del aviso colapsaría hacia afuera y movería la escena. */
+.pzc-more-slot {
+  box-sizing: border-box;
+  min-height: calc(16px + 3em);
+  padding-top: 16px;
+}
+
+.pzc-more-slot .pzc-more-error {
+  margin: 0 auto;
+  line-height: 1.5;
+}
+
 .pzc-more {
   display: flex;
   justify-content: center;

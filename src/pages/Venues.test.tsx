@@ -12,6 +12,7 @@ import type { TeamSummary } from '../services/teams'
 import { getVenue, listVenues } from '../services/venues'
 import type { VenueListData, VenueListParams, VenueSummary } from '../services/venues'
 import { rememberSelector, resetSelectorMemory } from '../features/canchas/selectorMemory'
+import canchasCss from '../features/canchas/canchas.css?raw'
 
 vi.mock('../services/venues', () => ({
   createVenue: vi.fn(),
@@ -504,6 +505,81 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar más canchas')
     expect(screen.getByRole('region', { name: 'Canchas' })).toBeInTheDocument()
+  })
+
+  it('SCRUM-119 AC-1: el aviso de la escena 3D tiene su hueco reservado antes del error', async () => {
+    const user = userEvent.setup()
+    serve(30)
+    renderVenues()
+    await screen.findByText('1 de 30')
+    const slot = screen.getByTestId('pzc-more-slot')
+    expect(slot).toBeEmptyDOMElement()
+    // El hueco va justo antes de la escena.
+    const next = slot.nextElementSibling as HTMLElement
+    expect(next === screen.getByTestId('pzc-scene') || next.contains(screen.getByTestId('pzc-scene'))).toBe(true)
+    // El alto se reserva en CSS (jsdom no calcula layout): margen + 2 líneas.
+    expect(canchasCss).toMatch(/\.pzc-more-slot \{[^}]*min-height: calc\(16px \+ 3em\);[^}]*padding-top: 16px;/)
+    expect(canchasCss).toMatch(/\.pzc-more-slot \.pzc-more-error \{[^}]*margin: 0 auto;/)
+    vi.mocked(listVenues).mockRejectedValueOnce(new ApiError('No hay conexión', undefined, [], 'network'))
+    for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('No pudimos cargar más canchas')
+    // El aviso aparece DENTRO del hueco reservado: el mismo nodo sigue antes de la escena.
+    expect(screen.getByTestId('pzc-more-slot')).toBe(slot)
+    expect(slot).toContainElement(alert)
+  })
+
+  /** Evento de puntero con tipo (jsdom no trae PointerEvent; React lee `pointerType` del evento nativo). */
+  function pointer(type: string, x: number, y: number, pointerType: string) {
+    const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 })
+    Object.defineProperty(e, 'pointerType', { value: pointerType })
+    return e
+  }
+
+  it('SCRUM-119 AC-3: con mouse, 8 px de temblor vertical siguen siendo clic; con touch, 8 px es gesto', async () => {
+    serve(5)
+    renderVenues()
+    await screen.findByText('1 de 5')
+    const tap = (pointerType: string) => {
+      const target = screen.getByRole('button', { name: /^Cancha 2,/ })
+      act(() => {
+        target.dispatchEvent(pointer('pointerdown', 300, 300, pointerType))
+        window.dispatchEvent(pointer('pointermove', 300, 308, pointerType))
+        window.dispatchEvent(pointer('pointerup', 300, 308, pointerType))
+        target.click()
+      })
+    }
+    tap('touch')
+    expect(screen.getByText('1 de 5')).toBeInTheDocument()
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    tap('mouse')
+    expect(await screen.findByText('2 de 5')).toBeInTheDocument()
+  })
+
+  it('SCRUM-119 AC-2: si se desmonta a mitad de un gesto vertical no queda ningún listener en window', async () => {
+    serve(5)
+    const { router } = renderVenues()
+    await screen.findByText('1 de 5')
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    const target = screen.getByRole('button', { name: /^Cancha 2,/ })
+    act(() => {
+      target.dispatchEvent(pointer('pointerdown', 300, 300, 'touch'))
+      window.dispatchEvent(pointer('pointermove', 302, 360, 'touch'))
+    })
+    const gestureListeners = added.mock.calls.filter(([type]) => type === 'pointerup' || type === 'pointercancel')
+    expect(gestureListeners.length).toBeGreaterThan(0)
+    await act(async () => {
+      await router.navigate('/teams')
+    })
+    expect(screen.queryByTestId('pzc-scene')).toBeNull()
+    for (const [type, fn] of gestureListeners) {
+      expect(removed.mock.calls.some(([t, f]) => t === type && f === fn), `${type} sin quitar`).toBe(true)
+    }
+    added.mockRestore()
+    removed.mockRestore()
   })
 
   it('un gesto vertical sobre una tarjeta no la elige al soltar', async () => {

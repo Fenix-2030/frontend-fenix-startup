@@ -322,10 +322,15 @@ export function Venues() {
           </div>
         ) : null}
 
-        {showScene && sel.moreError ? (
-          <p role="alert" className="pzc-more-error">
-            No pudimos cargar más canchas. Sigue avanzando para reintentar.
-          </p>
+        {showScene ? (
+          // SCRUM-119: el hueco del aviso está reservado siempre, así su aparición no empuja la escena.
+          <div className="pzc-more-slot" data-testid="pzc-more-slot">
+            {sel.moreError ? (
+              <p role="alert" className="pzc-more-error">
+                No pudimos cargar más canchas. Sigue avanzando para reintentar.
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {showScene ? (
           <CoverflowScene

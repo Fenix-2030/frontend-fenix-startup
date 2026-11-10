@@ -10,7 +10,7 @@ import type { TeamSummary } from '../../services/teams'
 import { listVenues } from '../../services/venues'
 import type { VenueSummary } from '../../services/venues'
 import { errorMessage } from '../../utils/errors'
-import { PAGE_SIZE } from './coverflow'
+import { FILTER_OUT_MS, PAGE_SIZE } from './coverflow'
 import { getSelectorMemory, rememberSelector } from './selectorMemory'
 import type { Phase } from './coverflow'
 
@@ -19,8 +19,8 @@ export type ComunaFilter = 'team' | string
 
 export type SelectorStatus = 'loading' | 'ready' | 'error'
 
-/** Mínimo de la fase de salida al cambiar filtro (SPEC §4.2). */
-export const OUT_MS = 200
+/** Mínimo de la fase de salida al cambiar filtro (SPEC §4.2): lo mismo que dura su transición. */
+export const OUT_MS = FILTER_OUT_MS
 /** Duración de la fase de entrada. */
 export const ENTER_MS = 260
 
@@ -49,7 +49,7 @@ interface ListResult {
 /**
  * SCRUM-76 · Datos del selector "Encuentra cancha": equipos del capitán, catálogo de comunas
  * y `GET /api/venues` paginado de a 12 (`forTeamId` + `comunaId`). En 3D, al cambiar el
- * filtro hay una fase de salida (≥ 200 ms, el listado anterior se aleja) → se aplica el nuevo
+ * filtro hay una fase de salida (≥ 190 ms, el listado anterior se aleja) → se aplica el nuevo
  * en `pre` → entrada (260 ms). En 2D se muestra el estado de carga.
  *
  * El estado se deriva de una clave de consulta: el efecto solo pide datos y aplica resultados
