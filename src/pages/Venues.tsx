@@ -60,7 +60,7 @@ export function Venues() {
   const rawIdx = pick.list === sel.listKey ? pick.idx : 0
   const idx = Math.max(0, Math.min(rawIdx, venues.length - 1))
   const setIdxState = useCallback((i: number) => setPick({ list: sel.listKey, idx: i }), [sel.listKey])
-  const rootRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLElement>(null)
   const focusNext = useRef(false)
 
   const comunaName = comuna === 'team' ? null : (comunas.find((c) => c.id === comuna)?.nombre ?? null)
@@ -201,7 +201,7 @@ export function Venues() {
   const resultLine = status === 'loading' || sel.phase === 'out' ? 'Buscando canchas…' : ready ? summaryText : ''
 
   return (
-    <div ref={rootRef} className="pz-app pzc" data-mode={mode}>
+    <main ref={rootRef} className="pz-app pzc" data-mode={mode}>
       <p className="pzc-sr" role="status" aria-live="polite">
         {announce}
       </p>
@@ -414,7 +414,7 @@ export function Venues() {
           </div>
         </div>
       ) : null}
-    </div>
+    </main>
   )
 }
 

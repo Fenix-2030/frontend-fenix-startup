@@ -281,6 +281,18 @@
   color: var(--pz-tinta);
 }
 
+/*
+ * SCRUM-137 · Foco sobre papel hueso: el amarillo de `.pzc :focus-visible` da 1,33:1 sobre
+ * --pz-hueso; tinta da 12,87:1 (WCAG 1.4.11 / 2.4.11 piden ≥ 3:1). `.pzc` delante: gana a
+ * `.pzc :focus-visible` sin depender del orden de carga. Incluye los controles que pintan el foco
+ * en su etiqueta (opción, chip).
+ */
+.pzc .pzl-paper :focus-visible,
+.pzc .pzl-paper .pzl-option:has(input:focus-visible),
+.pzc .pzl-paper .pzl-chip:has(input:focus-visible) {
+  outline-color: var(--pz-tinta);
+}
+
 /* Opciones (rival, cancha): la tarjeta entera elige (::after del label). */
 .pzl-options {
   display: grid;

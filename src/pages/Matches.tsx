@@ -167,7 +167,7 @@ export function Matches() {
   const rows = current === null ? [] : tab === 'recibidos' ? orderReceived(current.matches, current.now) : current.matches
 
   return (
-    <div className="pz-app pzc pzb" data-mode={mode}>
+    <main className="pz-app pzc pzb" data-mode={mode}>
       <section className="pzc-section pzb-section" aria-labelledby="bandeja-title">
         <Link to={ROUTES.home} className="pzc-back">
           <span aria-hidden="true">←</span> Inicio
@@ -288,6 +288,6 @@ export function Matches() {
           </div>
         ))}
       </section>
-    </div>
+    </main>
   )
 }

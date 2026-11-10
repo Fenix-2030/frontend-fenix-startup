@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import '../styles/pizarraForm.css'
 import { FieldError, Hint, Label } from './ui/Field'
 import { INPUT_CLASS, TEXTAREA_CLASS } from './ui/styles'
 
@@ -20,8 +21,10 @@ export interface FormFieldProps {
   /** Textarea en lugar de input (p. ej. dirección). */
   multiline?: boolean
   /**
-   * SCRUM-132 (D-a) · Variante opt-in con clases Pizarra (`pzl-*`, `pzc-*`). Requiere montarse en
-   * `.pz-app.pzc` con lanzar.css. Solo cambia clases: ids, aria-* y role del error quedan iguales.
+   * SCRUM-132 (D-a) · Variante opt-in con clases Pizarra (`pzl-*`, `pzc-*`). Solo cambia clases: ids,
+   * aria-* y role del error quedan iguales. Requiere montarse en `.pz-app.pzc` (tokens `--pz-*`) con
+   * lanzar.css (base `.pzl-field`/`.pzl-input`/`.pzl-error`). Sus estados (error, disabled, textarea)
+   * vienen de styles/pizarraForm.css, que importa este archivo (SCRUM-137): no dependen de AuthLayout.
    */
   variant?: 'pizarra'
 }
