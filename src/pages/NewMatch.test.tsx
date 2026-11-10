@@ -169,6 +169,8 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
     it('cargando: esqueleto del cartel; sin equipos que capitanee: mensaje y enlace a crear equipo', async () => {
       vi.mocked(listTeams).mockResolvedValue([secondTeamSummary])
       renderNew()
+      // SCRUM-137: un único landmark <main> también mientras carga.
+      expect(screen.getAllByRole('main')).toHaveLength(1)
       expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Cargando tus equipos')
       expect(await screen.findByText('Necesitas ser capitán de un equipo para proponer partidos')).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Crear equipo' })).toHaveAttribute('href', '/teams/new')
@@ -188,6 +190,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       vi.mocked(listTeams).mockResolvedValue([teamSummary, tigres, secondTeamSummary])
       const { user } = renderNew('/partidos/nuevo?teamId=team-9')
       await toRivalStep()
+      expect(screen.getAllByRole('main')).toHaveLength(1)
       const select = screen.getByLabelText('Desafías con')
       expect(select).toHaveValue('team-9')
       expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([

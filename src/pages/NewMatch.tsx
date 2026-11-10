@@ -562,7 +562,7 @@ export function NewMatch() {
   if (sentVisible) {
     const retired = retire === 'done'
     return (
-      <div className="pz-app pzc pzl" data-mode={mode}>
+      <main className="pz-app pzc pzl" data-mode={mode}>
         <section className="pzc-detail pzc-detail--narrow" aria-labelledby={SENT_HEADING_ID}>
           {backLink}
           <p className="pzc-eyebrow pzc-detail__eyebrow">El desafío</p>
@@ -606,13 +606,13 @@ export function NewMatch() {
             returnFocusFallbackRef={sentHeadingRef}
           />
         ) : null}
-      </div>
+      </main>
     )
   }
 
   if (teamsState.status !== 'ready' || team === null) {
     return (
-      <div className="pz-app pzc pzl" data-mode={mode}>
+      <main className="pz-app pzc pzl" data-mode={mode}>
         <section className="pzc-detail pzc-detail--narrow">
           {backLink}
           {teamsState.status === 'loading' ? (
@@ -647,7 +647,7 @@ export function NewMatch() {
             </div>
           ) : null}
         </section>
-      </div>
+      </main>
     )
   }
 
@@ -661,7 +661,7 @@ export function NewMatch() {
       : nextFreeSlot(dayKey, conflict.takenIso, duration, blocks, now)
 
   return (
-    <div className="pz-app pzc pzl" data-mode={mode}>
+    <main className="pz-app pzc pzl" data-mode={mode}>
       <section className="pzc-detail">
         {backLink}
         <div className="pzl-layout">
@@ -865,6 +865,6 @@ export function NewMatch() {
           </form>
         </div>
       </section>
-    </div>
+    </main>
   )
 }

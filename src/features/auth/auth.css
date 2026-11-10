@@ -22,20 +22,7 @@
   margin-top: 16px;
 }
 
-/* §3 · Campos (FormField variant="pizarra"). */
-.pzl .pzl-input[aria-invalid='true'] {
-  border: 2px solid var(--pz-amarillo);
-}
-
-.pzl .pzl-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.pza-textarea {
-  min-height: 96px;
-  padding: 12px;
-}
+/* §3 · Campos (FormField variant="pizarra"): sus estados viven en styles/pizarraForm.css (SCRUM-137). */
 
 /* §6 · Enviar a todo el ancho. */
 .pza-submit {

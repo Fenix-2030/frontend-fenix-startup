@@ -102,6 +102,7 @@ describe('/partidos — bandeja de El Desafío (SCRUM-125)', () => {
     renderAt('/partidos')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mis desafíos' })).toBeInTheDocument()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
     const tab = await screen.findByRole('tab', { name: /Recibidos/, selected: true })
     expect(listCalls()).toEqual([{ scope: 'received', limit: 20, offset: 0 }])
 

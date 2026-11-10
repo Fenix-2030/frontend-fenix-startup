@@ -134,6 +134,7 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     serve(20)
     renderVenues()
     expect(screen.getByRole('heading', { level: 1, name: 'Elige tu cancha' })).toBeInTheDocument()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
     expect(await screen.findByRole('region', { name: 'Canchas' })).toHaveAttribute('aria-roledescription', 'carrusel')
     expect(listVenues).toHaveBeenCalledTimes(1)
     expect(lastParams()).toEqual({ sport: 'futbol', forTeamId: 'team-1', comunaId: undefined, limit: 12, offset: 0 })
