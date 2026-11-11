@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { OUT_MS } from './useVenueSelector'
 import {
+  DRAG_THRESHOLD_MOUSE,
+  DRAG_THRESHOLD_TOUCH,
+  FILTER_ENTER_MS,
+  FILTER_OUT_MS,
   cardHeight,
   cardOpacity,
   cardTransform,
@@ -7,6 +12,7 @@ import {
   cardWidth,
   cardZ,
   dragOffset,
+  dragThreshold,
   nodeIndices,
   releaseTarget,
   spacing,
@@ -49,10 +55,26 @@ describe('SCRUM-76 · geometría del coverflow "Marquesina" (SPEC §4.2)', () =>
     expect(cardZ(-2)).toBe(80)
   })
 
+  it('SCRUM-119 AC-4: salida de 190 ms; salida + entrada nominales = 440 ms bajo el tope de 450 del SPEC §4.2', () => {
+    expect(FILTER_OUT_MS).toBe(190)
+    expect(OUT_MS).toBe(FILTER_OUT_MS)
+    expect(FILTER_ENTER_MS).toBe(250)
+    // Los 2 rAF entre `pre` y `enter` no son una constante (1–2 frames según el refresco).
+    expect(FILTER_OUT_MS + FILTER_ENTER_MS).toBeLessThanOrEqual(440)
+  })
+
+  it('SCRUM-119 AC-3: umbral de gesto de 10 px con mouse y 6 px con touch/pen', () => {
+    expect(dragThreshold('mouse')).toBe(DRAG_THRESHOLD_MOUSE)
+    expect(DRAG_THRESHOLD_MOUSE).toBe(10)
+    expect(dragThreshold('touch')).toBe(DRAG_THRESHOLD_TOUCH)
+    expect(dragThreshold('pen')).toBe(6)
+    expect(dragThreshold(undefined)).toBe(6)
+  })
+
   it('transiciones por fase', () => {
     const base = { d: 0, wide: true, dragging: false }
     expect(cardTransition({ ...base, phase: 'idle' })).toBe('transform 420ms cubic-bezier(.22,1.18,.36,1), opacity 300ms ease')
-    expect(cardTransition({ ...base, phase: 'out' })).toBe('transform 200ms cubic-bezier(.4,0,1,1), opacity 200ms ease-in')
+    expect(cardTransition({ ...base, phase: 'out' })).toBe('transform 190ms cubic-bezier(.4,0,1,1), opacity 190ms ease-in')
     expect(cardTransition({ ...base, phase: 'enter' })).toBe('transform 250ms cubic-bezier(0,0,.2,1), opacity 250ms ease-out')
     expect(cardTransition({ ...base, phase: 'pre' })).toBe('none')
     expect(cardTransition({ ...base, dragging: true, phase: 'idle' })).toBe('none')

@@ -15,6 +15,15 @@ export const PREFETCH_AHEAD = 4
 /** Espera antes de pedir la página siguiente (SPEC §4.3). */
 export const PREFETCH_DELAY_MS = 250
 
+/**
+ * Movimiento mínimo para que un toque cuente como gesto (arrastre o scroll vertical) y no como clic.
+ * SCRUM-119: con mouse el umbral es mayor (el temblor del clic no debe anularlo).
+ */
+export const DRAG_THRESHOLD_TOUCH = 6
+export const DRAG_THRESHOLD_MOUSE = 10
+export const dragThreshold = (pointerType: string | undefined) =>
+  pointerType === 'mouse' ? DRAG_THRESHOLD_MOUSE : DRAG_THRESHOLD_TOUCH
+
 export const isWide = (viewportW: number) => viewportW >= WIDE_MIN
 
 /** Ancho de tarjeta: 300 px en desktop; 66 % del viewport (tope 270) en mobile. */
@@ -58,11 +67,18 @@ export const cardZ = (d: number) => 100 - Math.round(Math.abs(d) * 10)
 export type Phase = 'idle' | 'out' | 'pre' | 'enter'
 
 /** Transición CSS de una tarjeta según la fase (SPEC §4.2, tabla de transiciones). */
+/**
+ * Cambio de filtro (SPEC SCRUM-74 §4.2, total ≤ 450 ms): salida → `pre` → 2 rAF → entrada.
+ * SCRUM-119: la salida baja de 200 a 190 ms para cumplir el tope del SPEC.
+ */
+export const FILTER_OUT_MS = 190
+export const FILTER_ENTER_MS = 250
+
 export function cardTransition(opts: { d: number; wide: boolean; dragging: boolean; phase: Phase }): string {
   const { d, wide, dragging, phase } = opts
   if (dragging || phase === 'pre' || Math.abs(d) >= visibleNeighbors(wide) + 1.5) return 'none'
-  if (phase === 'out') return 'transform 200ms cubic-bezier(.4,0,1,1), opacity 200ms ease-in'
-  if (phase === 'enter') return 'transform 250ms cubic-bezier(0,0,.2,1), opacity 250ms ease-out'
+  if (phase === 'out') return `transform ${FILTER_OUT_MS}ms cubic-bezier(.4,0,1,1), opacity ${FILTER_OUT_MS}ms ease-in`
+  if (phase === 'enter') return `transform ${FILTER_ENTER_MS}ms cubic-bezier(0,0,.2,1), opacity ${FILTER_ENTER_MS}ms ease-out`
   return 'transform 420ms cubic-bezier(.22,1.18,.36,1), opacity 300ms ease'
 }
 

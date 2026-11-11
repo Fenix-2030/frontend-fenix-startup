@@ -12,7 +12,9 @@ import {
   cardTransition,
   cardWidth,
   cardZ,
+  DRAG_THRESHOLD_TOUCH,
   dragOffset,
+  dragThreshold,
   isWide,
   nodeIndices,
   releaseTarget,
@@ -41,7 +43,6 @@ interface SceneProps {
   viewportW: number
 }
 
-const DRAG_THRESHOLD = 6
 const WHEEL_STEP = 50
 const WHEEL_GAP_MS = 220
 
@@ -75,7 +76,7 @@ export function CoverflowScene({
   const [dragging, setDragging] = useState(false)
   const sceneRef = useRef<HTMLDivElement>(null)
   const nodeRefs = useRef<(HTMLButtonElement | null)[]>([])
-  const gesture = useRef({ x0: 0, y0: 0, moved: false, lastX: 0, lastT: 0, vel: 0, suppress: false })
+  const gesture = useRef({ x0: 0, y0: 0, threshold: DRAG_THRESHOLD_TOUCH, moved: false, lastX: 0, lastT: 0, vel: 0, suppress: false })
   const wheel = useRef({ acc: 0, last: -Infinity })
   // Valores vigentes para los handlers del gesto (registrados una vez por gesto).
   const live = useRef({ idx, count, sp, onIdx })
@@ -127,20 +128,13 @@ export function CoverflowScene({
         const dx = e.clientX - g.x0
         if (!g.moved) {
           const dy = e.clientY - g.y0
-          if (Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return
+          if (Math.abs(dx) < g.threshold && Math.abs(dy) < g.threshold) return
           if (Math.abs(dy) > Math.abs(dx)) {
             // Gesto vertical (scroll): el clic que llega al soltar no debe elegir una tarjeta.
             g.suppress = true
             h.detach()
-            const release = () => {
-              window.removeEventListener('pointerup', release)
-              window.removeEventListener('pointercancel', release)
-              window.setTimeout(() => {
-                g.suppress = false
-              }, 0)
-            }
-            window.addEventListener('pointerup', release)
-            window.addEventListener('pointercancel', release)
+            window.addEventListener('pointerup', h.release)
+            window.addEventListener('pointercancel', h.release)
             return
           }
           g.moved = true
@@ -169,15 +163,33 @@ export function CoverflowScene({
         setDragging(false)
         go(target)
       },
+      /** Fin del gesto vertical: el clic que llega al soltar ya se descartó. */
+      release: () => {
+        h.detachRelease()
+        window.setTimeout(() => {
+          gesture.current.suppress = false
+        }, 0)
+      },
       detach: () => {
         window.removeEventListener('pointermove', h.move)
         window.removeEventListener('pointerup', h.up)
         window.removeEventListener('pointercancel', h.up)
       },
+      detachRelease: () => {
+        window.removeEventListener('pointerup', h.release)
+        window.removeEventListener('pointercancel', h.release)
+      },
     }
     return h
   })
-  useEffect(() => () => handlers.detach(), [handlers])
+  // SCRUM-119: al desmontar a mitad de un gesto vertical también se quita `release` de `window`.
+  useEffect(
+    () => () => {
+      handlers.detach()
+      handlers.detachRelease()
+    },
+    [handlers],
+  )
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button) return
@@ -189,6 +201,7 @@ export function CoverflowScene({
     const g = gesture.current
     g.x0 = e.clientX
     g.y0 = e.clientY
+    g.threshold = dragThreshold(e.pointerType)
     g.moved = false
     g.lastX = e.clientX
     g.lastT = performance.now()
