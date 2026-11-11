@@ -152,10 +152,9 @@ export function CoverflowScene({
         h.detach()
         const g = gesture.current
         if (!g.moved) return
+        // SCRUM-156: el clic que llega al soltar el arrastre lo consume `onClick`; si no llega,
+        // la marca se limpia en el próximo pointerdown o tecla (sin `setTimeout`).
         g.suppress = true
-        window.setTimeout(() => {
-          g.suppress = false
-        }, 0)
         const { idx: i, count: n, sp: s2, onIdx: go } = live.current
         const target = releaseTarget(i, dragRef.current, g.vel, s2, n)
         dragRef.current = 0
@@ -163,12 +162,13 @@ export function CoverflowScene({
         setDragging(false)
         go(target)
       },
-      /** Fin del gesto vertical: el clic que llega al soltar ya se descartó. */
+      /**
+       * Fin del gesto vertical. SCRUM-156: `suppress` sigue en pie hasta que `onClick` consume el
+       * clic de ese gesto (con touch llega después de un `setTimeout(0)`, por eso ya no se usa) o
+       * hasta el próximo pointerdown o tecla, si el navegador no manda clic (pointercancel).
+       */
       release: () => {
         h.detachRelease()
-        window.setTimeout(() => {
-          gesture.current.suppress = false
-        }, 0)
       },
       detach: () => {
         window.removeEventListener('pointermove', h.move)
@@ -199,6 +199,8 @@ export function CoverflowScene({
       return
     }
     const g = gesture.current
+    // SCRUM-156: un gesto nuevo nunca hereda la supresión del anterior.
+    g.suppress = false
     g.x0 = e.clientX
     g.y0 = e.clientY
     g.threshold = dragThreshold(e.pointerType)
@@ -213,6 +215,9 @@ export function CoverflowScene({
   }
 
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    // SCRUM-156: Enter/Espacio sobre una tarjeta generan un clic de teclado; no lo frena un gesto
+    // de puntero anterior que no trajo su propio clic.
+    gesture.current.suppress = false
     if (busy || pico) return
     if (e.key === 'ArrowRight') onIdx(idx + 1, true)
     else if (e.key === 'ArrowLeft') onIdx(idx - 1, true)
@@ -286,7 +291,11 @@ export function CoverflowScene({
               aria-label={venueLabel(v)}
               tabIndex={active ? 0 : -1}
               onClick={() => {
-                if (gesture.current.suppress) return
+                if (gesture.current.suppress) {
+                  // SCRUM-156: el clic del gesto (arrastre o scroll vertical) se consume una vez.
+                  gesture.current.suppress = false
+                  return
+                }
                 if (pico) {
                   if (pico === 'enter') onSkipPico?.()
                   return

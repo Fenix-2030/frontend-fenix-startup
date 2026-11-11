@@ -565,6 +565,84 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     expect(await screen.findByText('2 de 5')).toBeInTheDocument()
   })
 
+  // SCRUM-156: con touch el clic sintético del tap llega DESPUÉS de un setTimeout(0); la supresión
+  // del gesto no puede depender de ese tiempo.
+  const flushTimers = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 0))
+      await new Promise((r) => setTimeout(r, 0))
+    })
+
+  it.each([8, 12])(
+    'SCRUM-156 AC-4: touch con %i px verticales → pointerup → timers → clic: no elige la tarjeta; un tap limpio después sí',
+    async (dy) => {
+      serve(5)
+      const { router } = renderVenues()
+      await screen.findByText('1 de 5')
+      const target = () => screen.getByRole('button', { name: /^Cancha 2,/ })
+      act(() => {
+        target().dispatchEvent(pointer('pointerdown', 300, 300, 'touch'))
+        window.dispatchEvent(pointer('pointermove', 300, 300 + dy, 'touch'))
+        window.dispatchEvent(pointer('pointerup', 300, 300 + dy, 'touch'))
+      })
+      await flushTimers()
+      act(() => target().click())
+      await flushTimers()
+      expect(screen.getByText('1 de 5')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/venues')
+
+      // La supresión no queda pegada: un tap sin movimiento elige la tarjeta (AC-2).
+      act(() => {
+        target().dispatchEvent(pointer('pointerdown', 300, 300, 'touch'))
+        window.dispatchEvent(pointer('pointerup', 300, 302, 'touch'))
+        target().click()
+      })
+      expect(await screen.findByText('2 de 5')).toBeInTheDocument()
+    },
+  )
+
+  it('SCRUM-156 AC-5: el clic tardío tras un arrastre horizontal tampoco elige la tarjeta activa', async () => {
+    serve(5)
+    const { router } = renderVenues()
+    await screen.findByText('1 de 5')
+    const scene = screen.getByTestId('pzc-scene')
+    act(() => {
+      scene.dispatchEvent(pointer('pointerdown', 300, 300, 'touch'))
+      window.dispatchEvent(pointer('pointermove', 150, 302, 'touch'))
+      window.dispatchEvent(pointer('pointerup', 150, 302, 'touch'))
+    })
+    const moved = await screen.findByText(/^[2-5] de 5$/)
+    const after = moved.textContent
+    await flushTimers()
+    const active = screen.getAllByRole('button').find((b) => b.classList.contains('pzc-node') && b.dataset.active === '1')
+    if (!active) throw new Error('sin tarjeta activa')
+    act(() => active.click())
+    // Se espera más que el pico 3D (620 ms): si el clic hubiera elegido, ya habría navegado.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 800))
+    })
+    // El clic del arrastre no abrió la tarjeta activa ni movió el carrusel.
+    expect(router.state.location.pathname).toBe('/venues')
+    expect(screen.getByText(after ?? '')).toBeInTheDocument()
+  })
+
+  it('SCRUM-156: tras un gesto vertical sin clic (pointercancel), Enter sobre una tarjeta funciona', async () => {
+    const user = userEvent.setup()
+    serve(5)
+    renderVenues()
+    await screen.findByText('1 de 5')
+    const target = screen.getByRole('button', { name: /^Cancha 2,/ })
+    act(() => {
+      target.dispatchEvent(pointer('pointerdown', 300, 300, 'touch'))
+      window.dispatchEvent(pointer('pointermove', 300, 340, 'touch'))
+      window.dispatchEvent(pointer('pointercancel', 300, 340, 'touch'))
+    })
+    await flushTimers()
+    act(() => target.focus())
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('2 de 5')).toBeInTheDocument()
+  })
+
   it('SCRUM-119 AC-2: si se desmonta a mitad de un gesto vertical no queda ningún listener en window', async () => {
     serve(5)
     const { router } = renderVenues()
