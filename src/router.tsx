@@ -18,11 +18,34 @@ import { TeamsNew } from './pages/TeamsNew'
 import { VenueDetail } from './pages/VenueDetail'
 import { Venues } from './pages/Venues'
 
+/** Ruta privada: pantalla detrás de `RequireAuth` y tono de su carga de sesión. */
+export interface ProtectedRouteDef {
+  path: string
+  page: ReactElement
+  tone: RequireAuthTone
+}
+
 /**
  * SCRUM-137: `tone` = fondo de la carga de sesión, igual al de la pantalla (Pizarra en carbón,
  * Multicancha en losa), para que la recarga no muestre un destello de otro color.
+ * SCRUM-150: la tabla se exporta para que `router.test.tsx` compare cada `tone` con el fondo
+ * real de su pantalla; al migrar una pantalla a Pizarra hay que cambiar su `tone` aquí.
  */
-function protectedRoute(path: string, page: ReactElement, tone: RequireAuthTone) {
+export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
+  { path: ROUTES.profile, page: <Profile />, tone: 'losa' },
+  { path: ROUTES.teams, page: <TeamsList />, tone: 'losa' },
+  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
+  { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
+  { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
+  { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
+  { path: ROUTES.venueDetail, page: <VenueDetail />, tone: 'pizarra' },
+  { path: ROUTES.venueEdit, page: <EditVenue />, tone: 'losa' },
+  { path: ROUTES.matches, page: <Matches />, tone: 'pizarra' },
+  { path: ROUTES.matchesNew, page: <NewMatch />, tone: 'pizarra' },
+  { path: ROUTES.matchDetail, page: <MatchDetail />, tone: 'pizarra' },
+]
+
+function protectedRoute({ path, page, tone }: ProtectedRouteDef) {
   return { path, element: <RequireAuth tone={tone}>{page}</RequireAuth> }
 }
 
@@ -30,17 +53,7 @@ const pages = [
   { path: ROUTES.home, element: <Home /> },
   { path: ROUTES.login, element: <Login /> },
   { path: ROUTES.register, element: <Register /> },
-  protectedRoute(ROUTES.profile, <Profile />, 'losa'),
-  protectedRoute(ROUTES.teams, <TeamsList />, 'losa'),
-  protectedRoute(ROUTES.teamsNew, <TeamsNew />, 'losa'),
-  protectedRoute(ROUTES.teamDetail, <TeamDetail />, 'losa'),
-  protectedRoute(ROUTES.venues, <Venues />, 'pizarra'),
-  protectedRoute(ROUTES.venuesNew, <NewVenue />, 'losa'),
-  protectedRoute(ROUTES.venueDetail, <VenueDetail />, 'pizarra'),
-  protectedRoute(ROUTES.venueEdit, <EditVenue />, 'losa'),
-  protectedRoute(ROUTES.matches, <Matches />, 'pizarra'),
-  protectedRoute(ROUTES.matchesNew, <NewMatch />, 'pizarra'),
-  protectedRoute(ROUTES.matchDetail, <MatchDetail />, 'pizarra'),
+  ...PROTECTED_ROUTES.map(protectedRoute),
   { path: '*', element: <Navigate to={ROUTES.home} replace /> },
 ]
 
