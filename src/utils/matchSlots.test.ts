@@ -97,6 +97,17 @@ describe('matchSlots (SCRUM-63)', () => {
     expect(disabledLabels(120, [nextDay]).filter((label) => label >= '22:00')).toEqual(['22:30', '23:00', '23:30'])
   })
 
+  it('SCRUM-127 AC-5: si el bloque que deshabilita empieza el día siguiente, el motivo dice "(día siguiente)"', () => {
+    const nextDay: OccupancyBlock = { startAt: '2030-11-16T03:00:00.000Z', endAt: '2030-11-16T04:00:00.000Z' } // 00:00–01:00 del 16
+    const at2330 = slotAvailability(slotAt(DAY, '23:30').start, 60, [nextDay], NOW)
+    expect(availabilityLabel(at2330, DAY)).toBe('Ocupado 00:00–01:00 (día siguiente)')
+    // Un bloque del mismo día no lleva el sufijo, ni tampoco sin día (compatibilidad).
+    expect(availabilityLabel(slotAvailability(slotAt(DAY, '19:30').start, 60, [BLOCK_19_20], NOW), DAY)).toBe(
+      'Ocupado 19:00–20:00',
+    )
+    expect(availabilityLabel(at2330)).toBe('Ocupado 00:00–01:00')
+  })
+
   it('un inicio igual o anterior a ahora queda deshabilitado como "Ya pasó"', () => {
     const now = new Date('2030-11-15T21:00:00.000Z') // 18:00 en Chile
     const at18 = slotAvailability(slotAt(DAY, '18:00').start, 60, [], now)

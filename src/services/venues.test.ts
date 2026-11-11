@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { archiveVenue, createVenue, getVenue, getVenueOccupancy, listVenues, updateVenue } from './venues'
 import type { VenueCreatePayload } from './venues'
+import venuesSource from './venues.ts?raw'
 
 const baseUrl = 'https://api.fenix.example'
 
@@ -299,5 +300,11 @@ describe('venues service', () => {
         message: 'Cancha no encontrada',
       })
     })
+  })
+})
+
+describe('SCRUM-127 AC-6: capas', () => {
+  it('services/venues.ts no importa desde utils/', () => {
+    expect(venuesSource).not.toMatch(/from '\.\.\/utils\//)
   })
 })

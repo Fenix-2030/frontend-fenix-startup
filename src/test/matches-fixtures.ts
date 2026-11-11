@@ -17,8 +17,9 @@ export function makeMatch(overrides: Partial<MatchSummary> = {}): MatchSummary {
     id: 'm-1',
     sport: 'futbol',
     status: 'propuesto',
-    startAt: new Date(2030, 9, 26, 18, 0).toISOString(),
-    endAt: new Date(2030, 9, 26, 19, 30).toISOString(),
+    // 18:00–19:30 en Chile (UTC−3), explícito: la UI muestra la hora de Chile (SCRUM-127).
+    startAt: '2030-10-26T21:00:00.000Z',
+    endAt: '2030-10-26T22:30:00.000Z',
     createdAt: '2026-10-20T00:00:00.000Z',
     venue: { id: 'v-1', name: 'Cancha Ñuñoa', address: 'Av. Grecia 2001', city: 'Santiago' },
     teams: [
