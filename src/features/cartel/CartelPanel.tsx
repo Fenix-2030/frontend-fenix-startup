@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { track } from '../../analytics/events'
 import {
   CARTEL_FORMATS,
@@ -27,6 +27,8 @@ const ANNOUNCEMENTS: Record<ShareOutcome, string> = {
   downloaded: 'Cartel descargado.',
   cancelled: 'No se compartió el cartel.',
 }
+/** SCRUM-129: si compartir/descargar lanza, se avisa y el botón queda usable. */
+export const SHARE_ERROR_ANNOUNCEMENT = 'No pudimos compartir el cartel. Intenta de nuevo.'
 
 function pngFile(blobs: CartelBlobs, format: CartelFormat): File {
   return new File([blobs[format]], cartelFileName(format), { type: 'image/png' })
@@ -52,6 +54,7 @@ export function CartelPanel({ data, env = browserCartelEnv, nav = navigator }: C
   const [busy, setBusy] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const groupName = useId()
+  const actionRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let active = true
@@ -77,14 +80,24 @@ export function CartelPanel({ data, env = browserCartelEnv, nav = navigator }: C
   }, [cartel, env, nav, attempt])
 
   async function share(blobs: CartelBlobs): Promise<void> {
+    if (busy) {
+      return
+    }
     setBusy(true)
     setAnnouncement('')
-    const outcome = await shareOrDownload(pngFile(blobs, format), cartelShareText(cartel, window.location.origin), nav)
-    if (outcome !== 'cancelled') {
-      track({ name: 'cartel_compartido', params: { method: outcome === 'shared' ? 'share' : 'download', format } })
+    try {
+      const outcome = await shareOrDownload(pngFile(blobs, format), cartelShareText(cartel, window.location.origin), nav)
+      if (outcome !== 'cancelled') {
+        track({ name: 'cartel_compartido', params: { method: outcome === 'shared' ? 'share' : 'download', format } })
+      }
+      setAnnouncement(ANNOUNCEMENTS[outcome])
+    } catch {
+      setAnnouncement(SHARE_ERROR_ANNOUNCEMENT)
+    } finally {
+      // SCRUM-129: `busy` se libera siempre y el foco vuelve al botón (el menú nativo puede soltarlo).
+      setBusy(false)
+      actionRef.current?.focus()
     }
-    setAnnouncement(ANNOUNCEMENTS[outcome])
-    setBusy(false)
   }
 
   const size = CARTEL_SIZES[format]
@@ -121,10 +134,12 @@ export function CartelPanel({ data, env = browserCartelEnv, nav = navigator }: C
             width={size.width}
             height={size.height}
           />
+          {/* aria-disabled (no `disabled`): mientras comparte, el botón conserva el foco (SCRUM-129). */}
           <button
+            ref={actionRef}
             type="button"
             className="pzc-secondary pzk-action"
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() => void share(state.blobs)}
           >
             {state.shareable ? 'Compartir cartel' : 'Descargar cartel'}

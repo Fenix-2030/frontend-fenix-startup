@@ -109,18 +109,49 @@ describe('CartelPanel (SCRUM-81)', () => {
     expect(screen.getByRole('button', { name: 'Compartir cartel' })).toBeEnabled()
   })
 
-  it('mientras se comparte, el botón queda deshabilitado (sin doble envío)', async () => {
+  it('mientras se comparte, el botón queda aria-disabled (sin doble envío) y conserva el foco', async () => {
     let finish: () => void = () => undefined
     const share = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
     const user = userEvent.setup()
     render(<CartelPanel data={DATA} env={makeCanvasEnv().env} nav={{ share, canShare: () => true }} />)
     const button = await screen.findByRole('button', { name: 'Compartir cartel' })
     await user.click(button)
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveFocus()
     await user.click(button)
     expect(share).toHaveBeenCalledTimes(1)
     finish()
-    await waitFor(() => expect(button).toBeEnabled())
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+  })
+
+  it('SCRUM-129 AC-5: al terminar de compartir o descargar, el foco queda en el botón (no en <body>)', async () => {
+    const share = vi.fn(async () => {
+      // El menú nativo se lleva el foco mientras está abierto.
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    })
+    const user = userEvent.setup()
+    render(<CartelPanel data={DATA} env={makeCanvasEnv().env} nav={{ share, canShare: () => true }} />)
+    const button = await screen.findByRole('button', { name: 'Compartir cartel' })
+    await user.click(button)
+    await waitFor(() => expect(live()).toHaveTextContent('Cartel compartido.'))
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('SCRUM-129 AC-4: si compartir lanza, el botón vuelve a estar usable y se anuncia el error', async () => {
+    const share = vi.fn(() => Promise.reject(new Error('NotAllowedError')))
+    const user = userEvent.setup()
+    // Sin canShare → descarga; la descarga falla al crear la URL.
+    const { env } = makeCanvasEnv()
+    render(<CartelPanel data={DATA} env={env} nav={{ share, canShare: () => false }} />)
+    const button = await screen.findByRole('button', { name: 'Descargar cartel' })
+    vi.mocked(URL.createObjectURL).mockImplementation(() => {
+      throw new Error('sin memoria')
+    })
+    await user.click(button)
+    await waitFor(() => expect(live()).toHaveTextContent('No pudimos compartir el cartel. Intenta de nuevo.'))
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(button).toHaveFocus()
+    expect(cartelEvents()).toEqual([])
   })
 
   it('si no se puede generar: alerta con Reintentar, que vuelve a generar', async () => {
