@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Fénix">
+  <!-- Monograma F de Fenix, direccion Pizarra (D6): tiza pz-texto sobre carbon pz-carbon, acento pz-amarillo -->
+  <rect width="32" height="32" rx="6" fill="#2b2f33"/>
+  <path d="M10 7h13v4h-8.5v4H21v4h-6.5v6H10z" fill="#f4f1ea"/>
+  <rect x="10" y="26.5" width="13" height="1.8" rx="0.9" fill="#f2c230"/>
+</svg>
