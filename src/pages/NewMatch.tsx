@@ -75,6 +75,8 @@ export const FLIGHT_MS = 560
 
 const STEP_HEADING_ID = 'new-match-step-heading'
 const SENT_HEADING_ID = 'new-match-sent-heading'
+/** SCRUM-157: "Reintentar" del aviso general (sin red); recibe el foco tras el error. */
+const RETRY_BUTTON_ID = 'new-match-retry'
 const COMUNAS_INPUT_ID = 'team-comunas'
 const SENT_PATH = `${ROUTES.matches}?tab=enviados`
 
@@ -433,6 +435,8 @@ export function NewMatch() {
       }
       if (error instanceof ApiError && error.isNetworkError) {
         setGeneralError({ text: OFFLINE_ERROR, retry: true })
+        // SCRUM-157 (AC-2): el foco va a "Reintentar", no queda en <body>.
+        setFocusRequest({ target: RETRY_BUTTON_ID })
         return
       }
       if (error instanceof ApiError && error.status === 400 && error.errors.length > 0) {
@@ -448,6 +452,7 @@ export function NewMatch() {
       }
       if (error instanceof ApiError && error.status === 403) {
         setGeneralError({ text: NOT_CAPTAIN_ERROR })
+        setFocusRequest({ target: STEP_HEADING_ID })
         return
       }
       if (error instanceof ApiError && error.status === 404) {
@@ -462,10 +467,15 @@ export function NewMatch() {
         } else if (error.message === TEAM_NOT_FOUND_MESSAGE) {
           setRival(null)
           goTo('rival')
+        } else {
+          setFocusRequest({ target: STEP_HEADING_ID })
         }
         return
       }
       setGeneralError({ text: errorMessage(error, SUBMIT_FALLBACK_ERROR) })
+      // SCRUM-157 (AC-1): tras el aviso, el foco pasa al título del paso (nuevo objeto en cada
+      // error, así un segundo error seguido vuelve a mover el foco).
+      setFocusRequest({ target: STEP_HEADING_ID })
     }
   }
 
@@ -512,6 +522,9 @@ export function NewMatch() {
     if (target !== null) {
       if (target.step === 'venue') setForceVenueStep(true)
       goTo(target.step, target.focus)
+    } else {
+      // SCRUM-157 (AC-1): 400 solo con error general → el foco pasa al título del paso.
+      setFocusRequest({ target: STEP_HEADING_ID })
     }
   }
 
@@ -674,7 +687,7 @@ export function NewMatch() {
               <div role="alert" className="pzl-alert">
                 <p className="pzl-alert__text">{generalError.text}</p>
                 {generalError.retry ? (
-                  <button type="button" className="pzl-alert__action" onClick={() => void launch()}>
+                  <button id={RETRY_BUTTON_ID} type="button" className="pzl-alert__action" onClick={() => void launch()}>
                     Reintentar
                   </button>
                 ) : null}
