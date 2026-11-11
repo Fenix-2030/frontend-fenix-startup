@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installHarness, stubMatchMedia } from '../../test/pizarra-harness'
 import type { Geometry } from '../../test/pizarra-harness'
 import { PizarraMotion } from './PizarraMotion'
-import { ART_MIN_H, capState, FORMS, lateOpacity, linesFor, liveScene, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
+import { ART_MIN_H, capState, ctaOpacity, FORMS, lateOpacity, linesFor, liveScene, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -80,6 +80,19 @@ describe('motor Pizarra · cruce de escenas 1 → 2 (SCRUM-86 AC-1)', () => {
     expect(liveScene(1)).toBe(3)
   })
 
+  it('SCRUM-105 AC-1/AC-2: fuera de su liveScene los CTA de la escena 1 tienen opacidad 0; dentro, ≥ 0,5', () => {
+    const hiddenAt = CROSS.filter((p) => liveScene(p) !== 0)
+    // El tramo del defecto (opacidad del texto entre 0 y 0,5 sin puntero) existe y queda cubierto.
+    expect(hiddenAt.some((p) => capState(0, p).opacity > 0 && capState(0, p).opacity < 0.5)).toBe(true)
+    for (const p of CROSS) {
+      if (liveScene(p) === 0) expect(ctaOpacity(0, p), `p=${p}`).toBeGreaterThanOrEqual(0.5)
+      else expect(ctaOpacity(0, p), `p=${p}`).toBe(0)
+    }
+    // Sin cambios fuera del cruce ni en la entrada de la escena final.
+    expect(ctaOpacity(0, 0.1)).toBe(1)
+    expect(ctaOpacity(3, 0.9)).toBe(capState(3, 0.9).opacity)
+  })
+
   it('en el DOM: los CTA de la escena 1 son tocables si y solo si se ven, y la escena 2 no les roba el toque', () => {
     for (const W of [320, 1280]) {
       const geo = { W, H: W < 760 ? 640 : 800, p: 0 }
@@ -105,6 +118,10 @@ describe('motor Pizarra · cruce de escenas 1 → 2 (SCRUM-86 AC-1)', () => {
         caps.forEach((c, i) => {
           if (c.style.pointerEvents === 'auto') expect(ops[i], msg).toBeGreaterThanOrEqual(0.5)
         })
+        // SCRUM-105 (AC-1): opacidad efectiva del CTA = la del texto × la de su fila; 0 sin puntero.
+        const eff = ops[0] * (row.style.opacity === '' ? 1 : Number(row.style.opacity))
+        if (caps[0].style.pointerEvents !== 'auto') expect(eff, msg).toBe(0)
+        else expect(eff, msg).toBeGreaterThanOrEqual(0.5)
         // CTA visible ⇔ su escena tiene el puntero ⇔ sin inert (coherente con B4).
         const visible = ops[0] >= 0.5
         expect(caps[0].style.pointerEvents === 'auto', msg).toBe(visible)

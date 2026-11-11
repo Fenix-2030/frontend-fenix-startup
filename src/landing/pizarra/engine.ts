@@ -189,6 +189,18 @@ export function liveScene(p: number): number | null {
   return null
 }
 
+/**
+ * SCRUM-105: el CTA de una escena que ya está saliendo (pasó el fin de su ventana) y perdió el
+ * puntero deja de verse en ese mismo punto. Antes quedaba a la vista con opacidad < 0,5 sin
+ * recibir el toque. La entrada de cada escena y el umbral 0,5 de `liveScene` no cambian.
+ */
+export function ctaHidden(s: number, p: number, live: number | null = liveScene(p)): boolean {
+  return s !== live && p >= WINDOWS[s][1]
+}
+
+/** Opacidad efectiva de los CTA de la escena `s` (la del texto, o 0 si salió sin puntero). */
+export const ctaOpacity = (s: number, p: number) => (ctaHidden(s, p) ? 0 : capState(s, p).opacity)
+
 /** Opacidad del párrafo + CTA finales (escena 4). */
 export const lateOpacity = (p: number) => ease.out(seg(p, 0.86, 0.93))
 
@@ -314,6 +326,7 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
     cap: Number(el.closest<HTMLElement>('[data-fx="cap"]')?.dataset.s ?? 0),
     late: !!el.closest('[data-fx="late"]'),
     inert: el.hasAttribute('inert'),
+    hidden: false,
   }))
   const one = (k: string) => q(k)
   const $ = {
@@ -1003,6 +1016,13 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
       if (inert !== row.inert) {
         row.el.toggleAttribute('inert', inert)
         row.inert = inert
+      }
+      // SCRUM-105: en el cruce, el CTA que sale sin puntero no queda semivisible (opacidad 0 en el
+      // mismo frame; `.pz-ctas` no tiene transición de opacidad).
+      const hidden = ctaHidden(row.cap, p, live)
+      if (hidden !== row.hidden) {
+        row.el.style.opacity = hidden ? '0' : ''
+        row.hidden = hidden
       }
     })
     // SCRUM-84 (UX #6): fuera de compacto, la cabecera ofrece "Crear cuenta" solo cuando
