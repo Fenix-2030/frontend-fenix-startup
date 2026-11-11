@@ -507,7 +507,7 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     expect(screen.getByRole('region', { name: 'Canchas' })).toBeInTheDocument()
   })
 
-  it('SCRUM-119 AC-1: el aviso de la escena 3D tiene su hueco reservado antes del error', async () => {
+  it('SCRUM-119 AC-1: el aviso de la escena 3D tiene su hueco antes del error, sin ocupar lugar en el flujo', async () => {
     const user = userEvent.setup()
     serve(30)
     renderVenues()
@@ -517,9 +517,16 @@ describe('SCRUM-76 · selector "Encuentra cancha" (dirección 1a)', () => {
     // El hueco va justo antes de la escena.
     const next = slot.nextElementSibling as HTMLElement
     expect(next === screen.getByTestId('pzc-scene') || next.contains(screen.getByTestId('pzc-scene'))).toBe(true)
-    // El alto se reserva en CSS (jsdom no calcula layout): margen + 2 líneas.
-    expect(canchasCss).toMatch(/\.pzc-more-slot \{[^}]*min-height: calc\(16px \+ 3em\);[^}]*padding-top: 16px;/)
-    expect(canchasCss).toMatch(/\.pzc-more-slot \.pzc-more-error \{[^}]*margin: 0 auto;/)
+    // Contrato CSS (jsdom no calcula layout). Corrección de QA (rebote 1): el hueco NO ocupa lugar
+    // (0 px; la paginación sigue sobre la barra fija en el primer viewport) y el aviso se superpone
+    // sin capturar el toque, así su aparición tampoco mueve la escena.
+    const slotRule = /\.pzc-more-slot \{([^}]*)\}/.exec(canchasCss)?.[1] ?? ''
+    expect(slotRule).toMatch(/position: relative;/)
+    expect(slotRule).toMatch(/(^|\s)height: 0;/)
+    expect(slotRule).not.toMatch(/min-height|padding/)
+    const errorRule = /\.pzc-more-slot \.pzc-more-error \{([^}]*)\}/.exec(canchasCss)?.[1] ?? ''
+    expect(errorRule).toMatch(/position: absolute;/)
+    expect(errorRule).toMatch(/pointer-events: none;/)
     vi.mocked(listVenues).mockRejectedValueOnce(new ApiError('No hay conexión', undefined, [], 'network'))
     for (let i = 0; i < 8; i++) await user.click(screen.getByRole('button', { name: 'Cancha siguiente' }))
     const alert = await screen.findByRole('alert')
