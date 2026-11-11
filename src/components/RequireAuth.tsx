@@ -29,7 +29,7 @@ export function RequireAuth({ children, tone = 'losa' }: { children: ReactNode; 
   if (status === 'loading') {
     return (
       <main className={`flex min-h-screen items-center justify-center ${LOADING_BG[tone]} p-4`} data-tone={tone}>
-        <Spinner label="Cargando sesión" />
+        <Spinner label="Cargando sesión" tone={tone} />
       </main>
     )
   }
