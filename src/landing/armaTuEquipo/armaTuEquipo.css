@@ -214,6 +214,15 @@
   transform: translate(-50%, -50%);
 }
 
+/* SCRUM-117 (QA): bajo 360 px de viewport la cancha mide < 308 px y las fichas de 32 px de JP y CR
+   (30 px entre centros a 320 px) se tocaban. Ahí la ficha baja a 28 px (CHIP_PX.compact, demo.ts). */
+@media (max-width: 359.98px) {
+  .pz-demo__chip,
+  .pz-demo__slot {
+    width: 28px;
+  }
+}
+
 .pz-demo__chip-in {
   position: relative;
   display: grid;

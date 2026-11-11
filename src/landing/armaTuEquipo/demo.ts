@@ -99,3 +99,31 @@ export function liveText(count: number, sport: Sport): string {
   if (count >= DEMO_TARGET) return `¡Ya tienen equipo! ${SPORT_LABEL[sport]}, ${count} jugadores.`
   return `${SPORT_LABEL[sport]}: ${count} ${count === 1 ? 'jugador' : 'jugadores'}. ${progressText(count)}.`
 }
+
+/**
+ * SCRUM-117 · Lado de la ficha en px, igual que armaTuEquipo.css: `clamp(32px, 8 % de la cancha,
+ * 52px)` y, bajo 360 px de viewport, 28 px fijos.
+ */
+export const CHIP_PX = { min: 32, max: 52, compact: 28 } as const
+export const CHIP_COMPACT_MAX_VIEWPORT = 359
+
+export function chipSize(fieldWidth: number, viewportWidth: number): number {
+  if (viewportWidth <= CHIP_COMPACT_MAX_VIEWPORT) return CHIP_PX.compact
+  return Math.min(CHIP_PX.max, Math.max(CHIP_PX.min, fieldWidth * 0.08))
+}
+
+/** Menor distancia (px) entre centros de fichas en una cancha de `fieldWidth` px (alto = 0,6 del ancho). */
+export function minSlotDistance(slots: readonly (readonly [number, number])[], fieldWidth: number): number {
+  const pts = slots.map((slot) => {
+    const { left, top } = slotPosition(slot)
+    return [(parseFloat(left) / 100) * fieldWidth, (parseFloat(top) / 100) * fieldWidth * 0.6] as const
+  })
+  let min = Infinity
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      min = Math.min(min, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]))
+    }
+  }
+  return min
+}
+
