@@ -1156,6 +1156,73 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
     })
   })
 
+  describe('SCRUM-157 · foco tras un error general al lanzar', () => {
+    async function launchWith(error: unknown) {
+      vi.mocked(createMatch).mockRejectedValue(error)
+      const rendered = renderNew()
+      await toReview(rendered.user)
+      await rendered.user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      return rendered
+    }
+    const stepHeading = () => screen.getByRole('heading', { level: 1, name: TITLES.review })
+
+    it.each([
+      ['500', new ApiError('Error interno', 500), 'Error interno'],
+      ['403', new ApiError('Solo el capitán puede proponer partidos', 403), 'Solo el capitán del equipo puede lanzar desafíos.'],
+      ['otro 404', new ApiError('Cancha cerrada', 404), 'Esa cancha o ese equipo ya no está en Fénix. Elige de nuevo.'],
+      [
+        '400 solo con error general',
+        new ApiError('Datos inválidos', 400, [{ field: 'otro', message: 'Campo raro' }]),
+        'Campo raro',
+      ],
+    ])('AC-1: %s → aviso role="alert" y foco en el título del paso (nunca <body>)', async (_name, error, text) => {
+      await launchWith(error)
+      await waitFor(() => expect(alertWith(text)).toBeDefined())
+      await waitFor(() => expect(stepHeading()).toHaveFocus())
+      expect(document.activeElement).not.toBe(document.body)
+    })
+
+    it('AC-2 y AC-4: sin red → foco en "Reintentar"; un segundo error seguido lo vuelve a mover', async () => {
+      vi.mocked(createMatch)
+        .mockRejectedValueOnce(new ApiError(NETWORK_ERROR_MESSAGE, 0, [], 'network'))
+        .mockRejectedValueOnce(new ApiError(NETWORK_ERROR_MESSAGE, 0, [], 'network'))
+        .mockRejectedValueOnce(new ApiError('Error interno', 500))
+      const { user } = renderNew()
+      await toReview(user)
+      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus())
+
+      // Reintentar → sin red otra vez: mismo destino, el foco se mueve de nuevo.
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+      await waitFor(() => expect(createMatch).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus())
+
+      // Reintentar → 500: el foco pasa al título del paso.
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+      await waitFor(() => expect(alertWith('Error interno')).toBeDefined())
+      await waitFor(() => expect(stepHeading()).toHaveFocus())
+    })
+
+    it('AC-4: dos 500 seguidos (con Tab entre medio) → el foco vuelve al título las dos veces', async () => {
+      const { user } = await launchWith(new ApiError('Error interno', 500))
+      await waitFor(() => expect(stepHeading()).toHaveFocus())
+      await user.tab()
+      expect(stepHeading()).not.toHaveFocus()
+      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await waitFor(() => expect(createMatch).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(stepHeading()).toHaveFocus())
+    })
+
+    it.each([
+      ['Cancha no encontrada', TITLES.venue],
+      ['Equipo no encontrado', TITLES.rival],
+    ])('AC-3: 404 "%s" → el foco sigue yendo al paso que hay que corregir', async (message, title) => {
+      await launchWith(new ApiError(message, 404))
+      await heading(title)
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toHaveFocus())
+    })
+  })
+
   describe('AC-7 · accesibilidad', () => {
     it('cada cambio de paso mueve el foco al título y anuncia "Paso N de 3" por aria-live', async () => {
       const { user } = renderNew()
