@@ -453,3 +453,63 @@ describe('SCRUM-118 · detalle "Marquesina" y "Jugar aquí"', () => {
   })
 })
 
+
+describe('SCRUM-149 · landmark <main> en cada estado de VenueDetail', () => {
+  function expectRootMain(): HTMLElement {
+    const mains = screen.getAllByRole('main')
+    expect(mains).toHaveLength(1)
+    const [main] = mains
+    expect(main.tagName).toBe('MAIN')
+    expect(main).toHaveClass('pz-app', 'pzc')
+    return main
+  }
+
+  it('cargando: la raíz es <main class="pz-app pzc">', async () => {
+    vi.mocked(getVenue).mockReturnValue(new Promise<VenueDetail>(() => {}))
+    renderDetail('usr-1')
+    const status = await screen.findByRole('status', { name: 'Cargando cancha' })
+    expect(expectRootMain()).toContainElement(status)
+  })
+
+  it('error 500: la raíz es <main class="pz-app pzc">', async () => {
+    vi.mocked(getVenue).mockRejectedValue(new ApiError('Fallo de red', 500))
+    renderDetail('usr-1')
+    const heading = await screen.findByRole('heading', { level: 1, name: 'No pudimos cargar la cancha' })
+    expect(expectRootMain()).toContainElement(heading)
+  })
+
+  it('404: la raíz es <main class="pz-app pzc">', async () => {
+    vi.mocked(getVenue).mockRejectedValue(new ApiError('Cancha no encontrada', 404))
+    renderDetail('usr-1')
+    // El h1 lleva role="alert", así que se busca por texto.
+    const heading = await screen.findByText('No encontramos esta cancha')
+    expect(expectRootMain()).toContainElement(heading)
+  })
+
+  it('detalle: un solo <main> con data-mode que contiene el título de la cancha (AC-1)', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-1')
+    const title = await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })
+    const main = expectRootMain()
+    expect(main).toContainElement(title)
+    expect(main).toHaveAttribute('data-mode', '3d')
+  })
+
+  it('detalle en 2D: data-mode="2d" se mantiene en el <main>', async () => {
+    motion.mode = '2d'
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    renderDetail('usr-1')
+    await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })
+    expect(expectRootMain()).toHaveAttribute('data-mode', '2d')
+  })
+
+  it('"Tu plantel": la raíz es <main class="pz-app pzc">', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams).mockResolvedValue([])
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, sports: ['basquetbol'] })
+    renderDetail('usr-2')
+    await user.click(await screen.findByRole('button', { name: 'Arma tu equipo para jugar aquí' }))
+    const heading = screen.getByRole('heading', { level: 1, name: 'Arma tu equipo de básquet' })
+    expect(expectRootMain()).toContainElement(heading)
+  })
+})
