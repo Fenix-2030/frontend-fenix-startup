@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
+import { lazy, Suspense } from 'react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DemoBoundary, Landing } from './Landing'
 
 function renderLanding() {
@@ -15,6 +16,12 @@ function renderLanding() {
 function events(name: string) {
   return (window.dataLayer ?? []).filter((e) => !('length' in e) && (e as Record<string, unknown>).event === name)
 }
+
+// SCRUM-117 AC-1: el chunk de la demo se precarga una vez; así ningún `findBy*` necesita esperar el
+// import diferido (antes usaba 10 s, por sobre el testTimeout de 5 s de vitest).
+beforeAll(async () => {
+  await import('./armaTuEquipo/ArmaTuEquipo')
+}, 5_000)
 
 beforeEach(() => {
   window.dataLayer = []
@@ -44,8 +51,8 @@ describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84 · SCRUM-72)', () =
 
   it('SCRUM-72: la demo "Arma tu equipo" va entre el hero y el cierre, en carga diferida', async () => {
     renderLanding()
-    // Chunk diferido: en el runner de CI cargado el import puede pasar de 1 s.
-    const demo = await screen.findByRole('region', { name: 'Pruébalo: arma tu equipo.' }, { timeout: 10_000 })
+    // El chunk ya está precargado (beforeAll): basta el timeout por defecto de findBy*.
+    const demo = await screen.findByRole('region', { name: 'Pruébalo: arma tu equipo.' })
     const hero = screen.getByRole('region', { name: 'Presentación de Fénix' })
     const cierre = screen.getByRole('region', { name: 'Tu próximo amistoso parte con un equipo.' })
     expect(hero.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -85,6 +92,9 @@ describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84 · SCRUM-72)', () =
       throw new Error('ChunkLoadError')
     }
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    // SCRUM-117: sin esto jsdom imprime el stack del error relanzado por React en desarrollo.
+    const swallow = (event: ErrorEvent) => event.preventDefault()
+    window.addEventListener('error', swallow)
     render(
       <MemoryRouter>
         <p>hero</p>
@@ -96,7 +106,37 @@ describe('Landing pública (SCRUM-53 · SCRUM-67 · SCRUM-84 · SCRUM-72)', () =
     )
     expect(screen.getByText('hero')).toBeInTheDocument()
     expect(screen.getByText('cierre')).toBeInTheDocument()
+    window.removeEventListener('error', swallow)
     spy.mockRestore()
+  })
+
+  it('SCRUM-117 AC-3: con un lazy() que rechaza (chunk que no carga), DemoBoundary deja la landing en pie sin imprimir el error', async () => {
+    const Rejected = lazy(() => Promise.reject(new Error('chunk')))
+    // React reporta el error capturado por console.error y, en desarrollo, lo relanza como evento
+    // `error` de window (jsdom lo imprime con su stack). Se silencian ambos solo en este test.
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const swallow = (event: ErrorEvent) => event.preventDefault()
+    window.addEventListener('error', swallow)
+    try {
+      render(
+        <MemoryRouter>
+          <p>hero</p>
+          <DemoBoundary>
+            <Suspense fallback={<p>cargando demo</p>}>
+              <Rejected />
+            </Suspense>
+          </DemoBoundary>
+          <p>cierre</p>
+        </MemoryRouter>,
+      )
+      // Primero el fallback; al rechazar, el límite quita la demo (incluido el fallback).
+      expect(await screen.findByText('hero')).toBeInTheDocument()
+      await vi.waitFor(() => expect(screen.queryByText('cargando demo')).toBeNull())
+      expect(screen.getByText('cierre')).toBeInTheDocument()
+    } finally {
+      window.removeEventListener('error', swallow)
+      spy.mockRestore()
+    }
   })
 
   it('"Saltar intro" lleva al cierre (SCRUM-84 AC-2)', () => {

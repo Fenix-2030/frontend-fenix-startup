@@ -11,6 +11,21 @@
   min-height: max(960px, calc(530px + 74vw));
 }
 
+/*
+ * SCRUM-117 · 768–899 px: el hueco superaba a la sección por solo 4–6 px y, con la fuente del sistema
+ * al 115 % (Chrome móvil, text-size-adjust), la sección crece ~25–30 px y empujaba el cierre. +70 px
+ * de reserva dejan ≥ 40 px de holgura también al 115 %.
+ * Medido (Chrome, demo en su estado inicial), sección / hueco / holgura:
+ *   768 → 100 %: 1092 / 1168 / 76 · 115 %: 1121 / 1168 / 47
+ *   899 → 100 %: 1191 / 1265 / 74 · 115 %: 1221 / 1265 / 45
+ * El cierre no se mueve al llegar el chunk (0 px) en esos cuatro casos.
+ */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .pz-demo-slot {
+    min-height: calc(600px + 74vw);
+  }
+}
+
 @media (min-width: 900px) {
   .pz-demo-slot {
     min-height: min(960px, calc(58vw + 240px));

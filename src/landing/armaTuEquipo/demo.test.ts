@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { FORMS } from '../pizarra/engine'
+import demoCss from './armaTuEquipo.css?raw'
 import {
+  CHIP_COMPACT_MAX_VIEWPORT,
+  CHIP_PX,
   DEMO_TARGET,
   EXAMPLE_NAME,
   INITIAL,
   NAME_MAX,
   YOU,
+  chipSize,
+  minSlotDistance,
   demoReducer,
   initialsOf,
   isComplete,
@@ -84,3 +90,31 @@ describe('SCRUM-72 · slotPosition', () => {
     expect(slotPosition([500, 300])).toEqual({ left: '40%', top: '50%' })
   })
 })
+
+describe('SCRUM-117 AC-4 · fichas sin superponerse', () => {
+  // Ancho real de la cancha medido en Chrome (landing de develop) por ancho de viewport.
+  const FIELD_AT: Record<number, number> = { 320: 292, 360: 331, 390: 359, 1280: 736 }
+
+  it.each([320, 360, 390, 1280])('a %i px, en fútbol y básquet, la distancia entre fichas es ≥ al lado de la ficha', (vw) => {
+    const field = FIELD_AT[vw]
+    for (const sport of ['futbol', 'basket'] as const) {
+      expect(minSlotDistance(FORMS[sport], field), `${sport} ${vw}px`).toBeGreaterThanOrEqual(chipSize(field, vw))
+    }
+  })
+
+  it('a 390 y 1280 px el tamaño de la ficha no cambia (32 y 52 px)', () => {
+    expect(chipSize(FIELD_AT[390], 390)).toBe(32)
+    expect(chipSize(FIELD_AT[1280], 1280)).toBe(52)
+    expect(chipSize(FIELD_AT[360], 360)).toBe(32)
+    expect(chipSize(FIELD_AT[320], 320)).toBe(CHIP_PX.compact)
+  })
+
+  it('el CSS usa los mismos valores que chipSize', () => {
+    expect(demoCss).toMatch(/width: clamp\(32px, 8%, 52px\);/)
+    const compact = new RegExp(
+      `@media \\(max-width: ${CHIP_COMPACT_MAX_VIEWPORT}\\.98px\\) \\{\\s*\\.pz-demo__chip,\\s*\\.pz-demo__slot \\{\\s*width: ${CHIP_PX.compact}px;`,
+    )
+    expect(demoCss).toMatch(compact)
+  })
+})
+
