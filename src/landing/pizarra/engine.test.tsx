@@ -438,6 +438,21 @@ describe('motor Pizarra · robustez', () => {
     }
   })
 
+  it('el imán no actúa con el puntero lejos del CTA (fuera del radio de 46 px)', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('pz-cta') ? 150 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('pz-cta') ? 52 : 0
+    })
+    const { h, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => {
+      pointer('pointermove', { clientX: 1200, clientY: 760, pointerType: 'mouse' })
+      h.step(60)
+    })
+    for (const m of fxAll('magnet')) expect(m.style.transform).toBe('translate3d(0px,0px,0)')
+  })
+
   it('usa ResizeObserver si existe y pausa fuera de la vista (IntersectionObserver)', () => {
     const observed: Element[] = []
     let ioCallback: IntersectionObserverCallback = () => {}
@@ -472,4 +487,78 @@ describe('motor Pizarra · robustez', () => {
     act(() => ioCallback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver))
     expect(h.pending()).toBe(1)
   })
+})
+
+describe('motor Pizarra · entrada de escena sin CTA visible fuera de su liveScene (SCRUM-154)', () => {
+  it('AC-1: en 2001 puntos de p ∈ [0, 1] ningún CTA tiene opacidad > 0 si su escena no es liveScene', () => {
+    const points = Array.from({ length: 2001 }, (_, i) => i / 2000)
+    const offenders: string[] = []
+    for (const p of points) {
+      const live = liveScene(p)
+      for (let s = 0; s < WINDOWS.length; s++) {
+        if (s !== live && ctaOpacity(s, p) > 0) offenders.push(`s=${s} p=${p}`)
+      }
+    }
+    expect(offenders).toEqual([])
+    // Dentro de su liveScene el CTA conserva la opacidad del texto (sin cambios).
+    for (const p of points) {
+      const live = liveScene(p)
+      if (live !== null) expect(ctaOpacity(live, p), `p=${p}`).toBe(capState(live, p).opacity)
+    }
+  })
+
+  // Cruces del ticket: 1→2 (p ≈ 0,205–0,22) y 3→4 (p ≈ 0,756–0,758), con margen a ambos lados.
+  const CROSSINGS = [
+    { from: 0, to: 1, ps: Array.from({ length: 31 }, (_, i) => +(0.2 + i * 0.001).toFixed(4)) },
+    { from: 2, to: 3, ps: Array.from({ length: 31 }, (_, i) => +(0.745 + i * 0.001).toFixed(4)) },
+  ]
+
+  it('AC-2: en el DOM la fila de la escena que entra queda en opacidad 0 e inert hasta ser liveScene', () => {
+    for (const W of [390, 1280]) {
+      const geo = { W, H: W < 760 ? 640 : 800, p: 0 }
+      const { h, fxAll, unmount } = renderMotion(geo)
+      const caps = fxAll('cap')
+      const rowsOf = (s: number) => Array.from(caps[s].querySelectorAll<HTMLElement>('[data-fx="ctas"]'))
+      for (const { from, to, ps } of CROSSINGS) {
+        act(() => {
+          h.scroll(ps[0])
+          h.step(200)
+        })
+        let sawHiddenEntry = false
+        let sawEntryLive = false
+        for (const p of ps) {
+          act(() => {
+            h.scroll(p)
+            h.step(20)
+          })
+          const msg = `W=${W} p=${p} ${from}→${to}`
+          const live = caps.findIndex((c) => c.style.pointerEvents === 'auto')
+          const entering = rowsOf(to)
+          const leaving = rowsOf(from)
+          if (live === to) {
+            sawEntryLive = true
+            // En el mismo frame en que recibe el puntero, su fila recupera la opacidad.
+            entering.forEach((row) => expect(row.style.opacity, msg).toBe(''))
+          } else {
+            const textOp = Number(caps[to].style.opacity)
+            if (textOp > 0) sawHiddenEntry = true
+            entering.forEach((row) => {
+              expect(row.style.opacity, msg).toBe('0')
+              expect(row.hasAttribute('inert'), msg).toBe(true)
+            })
+          }
+          if (live === from) {
+            // La escena que sale conserva su opacidad y su puntero.
+            leaving.forEach((row) => expect(row.style.opacity, msg).toBe(''))
+            expect(Number(caps[from].style.opacity), msg).toBeGreaterThanOrEqual(0.5)
+          }
+        }
+        // El tramo del defecto (texto que entra visible sin puntero) existe y quedó cubierto.
+        expect(sawHiddenEntry, `W=${W} ${from}→${to}`).toBe(true)
+        expect(sawEntryLive, `W=${W} ${from}→${to}`).toBe(true)
+      }
+      unmount()
+      vi.unstubAllGlobals()
+    }
+  }, 30_000)
 })
