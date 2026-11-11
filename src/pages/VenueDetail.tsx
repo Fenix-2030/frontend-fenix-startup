@@ -157,7 +157,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
 
   if (loadState === 'loading') {
     return (
-      <div className="pz-app pzc">
+      <main className="pz-app pzc">
         <section className="pzc-detail">
           {backButton}
           <div className="pzc-marquee" aria-hidden="true" data-loading="">
@@ -169,13 +169,13 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
             Cargando cancha…
           </p>
         </section>
-      </div>
+      </main>
     )
   }
 
   if (loadState === 'notfound' || (loadState === 'ready' && venue === null)) {
     return (
-      <div className="pz-app pzc">
+      <main className="pz-app pzc">
         <section className="pzc-detail">
           {backButton}
           <div className="pzc-box">
@@ -187,13 +187,13 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
             </Link>
           </div>
         </section>
-      </div>
+      </main>
     )
   }
 
   if (loadState === 'error' || venue === null) {
     return (
-      <div className="pz-app pzc">
+      <main className="pz-app pzc">
         <section className="pzc-detail">
           {backButton}
           <div role="alert" className="pzc-box">
@@ -204,7 +204,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
             </button>
           </div>
         </section>
-      </div>
+      </main>
     )
   }
 
@@ -217,7 +217,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
 
   if (screen === 'team' && plan.kind === 'team') {
     return (
-      <div className="pz-app pzc">
+      <main className="pz-app pzc">
         <section className="pzc-detail pzc-detail--narrow" aria-labelledby="team-title">
           <button type="button" className="pzc-backbtn" onClick={() => setScreen('detail')}>
             <span aria-hidden="true">←</span> Volver a la cancha
@@ -238,12 +238,12 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     )
   }
 
   return (
-    <div className="pz-app pzc" data-mode={is3d ? '3d' : '2d'}>
+    <main className="pz-app pzc" data-mode={is3d ? '3d' : '2d'}>
       <section className="pzc-detail" aria-labelledby="venue-title">
         {backButton}
 
@@ -362,7 +362,7 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
           onCancel={() => setArchiveOpen(false)}
         />
       ) : null}
-    </div>
+    </main>
   )
 }
 
