@@ -34,16 +34,22 @@ export const SLOT_BUSY_ERROR = 'Elige otro horario: ese se cruza con un partido 
 export const SLOT_PAST_LABEL = 'Ya pasó'
 
 const MINUTE_MS = 60_000
-const DAY_MINUTES = 24 * 60
 
+/**
+ * Ventana de inicio (SCRUM-163, DECISIÓN del dueño, comentario 10620): de 08:00 a 23:00
+ * **inclusive** en Chile, para cualquier duración; el partido puede terminar después de la
+ * medianoche. El backend la valida (SCRUM-166, `START_AT_WINDOW_ERROR`).
+ */
+export const FIRST_START_MINUTES = 8 * 60
+export const LAST_START_MINUTES = 23 * 60
 
-export type SlotGroupId = 'madrugada' | 'manana' | 'tarde' | 'noche'
+export type SlotGroupId = 'manana' | 'tarde' | 'noche'
 
+/** Bloques del día (SCRUM-165: sin Madrugada). `to` es exclusivo; Noche incluye las 23:00. */
 export const SLOT_GROUPS: readonly { id: SlotGroupId; label: string; from: number; to: number }[] = [
-  { id: 'manana', label: 'Mañana', from: 6 * 60, to: 12 * 60 },
+  { id: 'manana', label: 'Mañana', from: FIRST_START_MINUTES, to: 12 * 60 },
   { id: 'tarde', label: 'Tarde', from: 12 * 60, to: 18 * 60 },
-  { id: 'noche', label: 'Noche', from: 18 * 60, to: DAY_MINUTES },
-  { id: 'madrugada', label: 'Madrugada', from: 0, to: 6 * 60 },
+  { id: 'noche', label: 'Noche', from: 18 * 60, to: LAST_START_MINUTES + 1 },
 ]
 
 export interface DaySlot {
@@ -179,22 +185,22 @@ export function santiagoWallTimeToDate(dayKey: string, minutesOfDay: number): Da
   return matches.length === 0 ? null : new Date(Math.min(...matches))
 }
 
-/** Grupo (Mañana, Tarde, Noche, Madrugada) de un inicio. */
-export function slotGroup(minutesOfDay: number): SlotGroupId {
-  const group = SLOT_GROUPS.find((item) => minutesOfDay >= item.from && minutesOfDay < item.to)
-  return group?.id ?? 'madrugada'
+/** Bloque (Mañana, Tarde o Noche) de un inicio; `null` fuera de la ventana de 08:00 a 23:00. */
+export function slotGroup(minutesOfDay: number): SlotGroupId | null {
+  return SLOT_GROUPS.find((item) => minutesOfDay >= item.from && minutesOfDay < item.to)?.id ?? null
 }
 
 /**
- * Inicios del día en Chile, de 00:00 a 23:30 cada 30 min. Las horas que no existen
- * por el cambio de horario se omiten.
+ * Inicios del día en Chile, de 08:00 a 23:00 inclusive cada 30 min (31 inicios). Si una hora
+ * existe dos veces (fin del horario de verano) se ofrece una sola vez, en su primer instante.
  */
 export function buildDaySlots(dayKey: string): DaySlot[] {
   const slots: DaySlot[] = []
-  for (let minutes = 0; minutes < DAY_MINUTES; minutes += SLOT_STEP_MINUTES) {
+  for (let minutes = FIRST_START_MINUTES; minutes <= LAST_START_MINUTES; minutes += SLOT_STEP_MINUTES) {
     const start = santiagoWallTimeToDate(dayKey, minutes)
-    if (start !== null) {
-      slots.push({ label: `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`, minutes, start, group: slotGroup(minutes) })
+    const group = slotGroup(minutes)
+    if (start !== null && group !== null) {
+      slots.push({ label: `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`, minutes, start, group })
     }
   }
   return slots

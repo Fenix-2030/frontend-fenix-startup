@@ -17,6 +17,11 @@ export const START_PAST_ERROR = 'El inicio debe ser en el futuro'
 export const START_HORIZON_ERROR = 'El partido debe ser dentro del próximo año'
 /** Mensaje del BE (SCRUM-93) para el tope de 1 año; se mapea a `START_HORIZON_ERROR`. */
 export const BACKEND_START_HORIZON_MESSAGE = 'startAt no puede superar 1 año desde hoy'
+/**
+ * Mensaje exacto del BE (SCRUM-166, `START_AT_WINDOW_ERROR`) cuando el inicio cae fuera de 08:00–23:00
+ * en Chile. El cliente no ofrece esos inicios; si llega (reloj o zona desfasados) se muestra tal cual.
+ */
+export const BACKEND_START_WINDOW_MESSAGE = 'El partido debe empezar entre las 08:00 y las 23:00 (hora de Chile)'
 export const END_BEFORE_START_ERROR = 'El fin debe ser posterior al inicio'
 
 const dayFormat = new Intl.DateTimeFormat(LOCALE, {

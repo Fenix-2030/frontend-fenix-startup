@@ -707,14 +707,27 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.queryByText('Elige otro horario: ese se cruza con un partido confirmado')).not.toBeInTheDocument()
     })
 
-    it('un confirmado del día siguiente 00:00–01:00 deshabilita 23:30 con 60 min', async () => {
-      occupancyWith([{ startAt: '2031-03-16T03:00:00.000Z', endAt: '2031-03-16T04:00:00.000Z' }])
+    it('SCRUM-165 AC-5: un confirmado del día siguiente 00:30–01:30 deshabilita 23:00 con 120 min, no con 60', async () => {
+      occupancyWith([{ startAt: '2031-03-16T03:30:00.000Z', endAt: '2031-03-16T04:30:00.000Z' }])
+      const { user } = renderNew()
+      await toGrid(user)
+      await chooseDuration(user, '2 h')
+      expect(isOff('23:00')).toBe(true)
+      expect(screen.getByRole('radio', { name: '23:00' })).toHaveAccessibleDescription('Ocupado 00:30–01:30 (día siguiente)')
+      await chooseDuration(user, '1 h')
+      expect(isOff('23:00')).toBe(false)
+      expect(screen.getByText('La cancha no tiene partidos confirmados este día')).toBeInTheDocument()
+    })
+
+    it('SCRUM-165 AC-4: con 23:00 elegido, pasar de 60 a 120 min no lo deselecciona (la ventana es solo del inicio)', async () => {
       const { user } = renderNew()
       await toGrid(user)
       await chooseDuration(user, '1 h')
-      expect(isOff('23:30')).toBe(true)
-      expect(isOff('23:00')).toBe(false)
-      expect(screen.getByText('La cancha no tiene partidos confirmados este día')).toBeInTheDocument()
+      await user.click(await slotRadio('23:00'))
+      await chooseDuration(user, '2 h')
+      expect(startInput('23:00')).toBeChecked()
+      await next(user)
+      expect(await screen.findByText('sáb 15 mar · 23:00 – dom 16 mar · 01:00')).toBeInTheDocument()
     })
 
     it('inicios que ya pasaron: deshabilitados con "Ya pasó" y sin etiqueta "Tomado"', async () => {
@@ -755,29 +768,21 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await waitFor(() => expect(logout).toHaveBeenCalled())
     })
 
-    it('la madrugada está colapsada y se abre con "Ver madrugada"', async () => {
+    // SCRUM-165 retira el toggle "Ver/Ocultar madrugada" de SCRUM-127 (AC-4): la ventana es 08:00–23:00.
+    it('SCRUM-165 AC-1 y AC-2: inicios de 08:00 a 23:00 (31) y sin bloque Madrugada ni su botón', async () => {
       const { user } = renderNew()
       await toGrid(user)
-      expect(screen.queryByRole('radio', { name: '00:00' })).not.toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Ver madrugada' }))
-      expect(screen.getByRole('radio', { name: '05:30' })).toBeInTheDocument()
-    })
-
-    it('SCRUM-127 AC-4: el botón de la madrugada refleja aria-expanded al abrir y al cerrar', async () => {
-      const { user } = renderNew()
-      await toGrid(user)
-      const closed = screen.getByRole('button', { name: 'Ver madrugada' })
-      expect(closed).toHaveAttribute('aria-expanded', 'false')
-      expect(closed).toHaveAttribute('aria-controls', 'match-start-panel-madrugada')
-      await user.click(closed)
-      const open = screen.getByRole('button', { name: 'Ocultar madrugada' })
-      expect(open).toHaveAttribute('aria-expanded', 'true')
-      expect(document.getElementById('match-start-panel-madrugada')).toContainElement(
-        screen.getByRole('radio', { name: '05:30' }),
-      )
-      await user.click(open)
-      expect(screen.getByRole('button', { name: 'Ver madrugada' })).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryByRole('radio', { name: '05:30' })).not.toBeInTheDocument()
+      const starts = within(screen.getByRole('group', { name: 'Inicio' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.querySelector('.pzl-chip__time')?.textContent ?? '')
+      expect(starts).toHaveLength(31)
+      expect([starts[0], starts[starts.length - 1]]).toEqual(['08:00', '23:00'])
+      for (const time of ['00:00', '05:30', '07:30', '23:30']) {
+        expect(screen.queryByText(time, { selector: '.pzl-chip__time' })).not.toBeInTheDocument()
+      }
+      expect(screen.queryByRole('button', { name: /madrugada/i })).not.toBeInTheDocument()
+      expect(screen.queryByText('Madrugada')).not.toBeInTheDocument()
+      expect(document.getElementById('match-start-panel-madrugada')).toBeNull()
     })
 
     it('las flechas mueven la selección dentro de la grilla y de la duración', async () => {
@@ -1045,6 +1050,16 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
     it('400 técnico en endAt → "El fin debe ser posterior al inicio"', async () => {
       await launchWith(invalid('endAt', 'endAt debe ser posterior a startAt'))
       expect(await screen.findByText('El fin debe ser posterior al inicio')).toBeInTheDocument()
+    })
+
+    it('SCRUM-165 AC-6: 400 de ventana del BE (SCRUM-166) → horario con su texto exacto y foco en Inicio', async () => {
+      await launchWith(invalid('startAt', 'El partido debe empezar entre las 08:00 y las 23:00 (hora de Chile)'))
+      expect(await heading(TITLES.slot)).toBeInTheDocument()
+      expect(
+        screen.getByText('El partido debe empezar entre las 08:00 y las 23:00 (hora de Chile)', { selector: '.pzl-error' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Elige un inicio en punto o y media, y 60, 90 o 120 minutos.')).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus())
     })
 
     it('SCRUM-115: 400 de horizonte del BE muestra el mensaje de horizonte', async () => {
