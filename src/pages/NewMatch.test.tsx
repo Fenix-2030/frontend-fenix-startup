@@ -17,6 +17,15 @@ import { makeMatchDetail, makeRival, makeVenue, rivalsPage, venuesPage } from '.
 import { makeTeamDetail, secondTeamSummary, teamSummary } from '../test/teams-fixtures'
 import { DAY_RANGE_ERROR, DAY_REQUIRED_ERROR, SLOT_REQUIRED_ERROR, defaultTeam, validateSlot } from '../features/desafios/lanzar'
 
+/*
+ * SCRUM-155: este archivo recorre el wizard completo con user-event y consultas por rol (jsdom
+ * calcula nombre accesible y visibilidad en cada una). Localmente el test más largo tarda ~1,1 s y
+ * con la CPU saturada ~1,7 s, pero en el runner self-hosted (WSL) cargado uno pasó de 5 s. Además
+ * de abaratar las consultas más repetidas, el archivo usa un tope de 15 s (≈9× el peor caso medido
+ * bajo carga): un test colgado sigue fallando, y uno lento por el runner no.
+ */
+vi.setConfig({ testTimeout: 15_000 })
+
 vi.mock('../services/comunas', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/comunas')>()),
   getComunas: vi.fn(),
@@ -576,8 +585,21 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await slotRadio('12:00')
     }
 
+    /**
+     * Radio de un inicio por el texto de su chip. SCRUM-155: `getByRole('radio', { name })` cuesta
+     * ~27 ms por llamada (nombre accesible + visibilidad de las 39 radios) frente a ~2 ms de esta
+     * búsqueda; con 10+ consultas por test, bajo carga del runner el test pasaba de 5 s. El nombre
+     * accesible se sigue verificando con getByRole donde el test lo afirma.
+     */
+    function startInput(time: string): HTMLInputElement {
+      const label = screen.getByText(time, { selector: '.pzl-chip__time' }).closest('label')
+      const input = label?.querySelector<HTMLInputElement>('input[type="radio"]')
+      if (!input) throw new Error(`sin radio para ${time}`)
+      return input
+    }
+
     function isOff(time: string): boolean {
-      return screen.getByRole('radio', { name: time }).getAttribute('aria-disabled') === 'true'
+      return startInput(time).getAttribute('aria-disabled') === 'true'
     }
 
     async function chooseDuration(user: User, label: '1 h' | '1 h 30' | '2 h') {
@@ -653,19 +675,21 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await chooseDuration(user, '1 h')
       expect(['18:30', '19:00', '19:30'].every(isOff)).toBe(true)
       expect(isOff('18:00') || isOff('20:00')).toBe(false)
+      // El nombre accesible del inicio tomado se afirma con getByRole (una vez).
       const taken = screen.getByRole('radio', { name: '19:00' })
       expect(taken).toHaveAccessibleDescription('Ocupado 19:00–20:00')
       const chip = taken.closest('label') as HTMLElement
       expect(chip).toHaveAttribute('data-off')
       expect(within(chip).getByText('Tomado')).toHaveAttribute('aria-hidden', 'true')
-      expect(screen.getByRole('radio', { name: '18:00' }).closest('label')).not.toHaveAttribute('data-off')
+      expect(startInput('18:00').closest('label')).not.toHaveAttribute('data-off')
 
       await chooseDuration(user, '2 h')
       expect(['17:30', '18:00', '18:30', '19:00', '19:30'].every(isOff)).toBe(true)
       expect(isOff('17:00') || isOff('20:00')).toBe(false)
 
-      await user.click(screen.getByRole('radio', { name: '19:00' }))
-      expect(screen.getByRole('radio', { name: '19:00' })).not.toBeChecked()
+      await user.click(startInput('19:00'))
+      expect(startInput('19:00')).not.toBeChecked()
+      expect(startInput('19:00')).toBe(taken)
     })
 
     it('si al cambiar la duración el inicio elegido choca, se deselecciona con error de campo', async () => {
