@@ -11,6 +11,10 @@ import {
   slotAvailability,
 } from '../../utils/matchSlots'
 import type { DaySlot, OccupancyBlock } from '../../utils/matchSlots'
+import { SLOT_BUSY_ERROR } from '../../utils/matchSlots'
+import { MATCH_MAX_START_DAYS, START_HORIZON_ERROR, START_PAST_ERROR } from '../../utils/matchSchedule'
+import type { TeamSummary } from '../../services/teams'
+import type { VenueDetail } from '../../services/venues'
 
 /** Días elegibles: 14 desde mañana (SPEC §1 "Horario"). */
 export const CHALLENGE_DAYS = 14
@@ -123,3 +127,63 @@ export function cartelSummary({ teamName, rivalName, venueName, startIso, durati
   }
   return parts.join(', ')
 }
+
+// SCRUM-129: reglas del paso de horario y del equipo por defecto (antes dentro de NewMatch.tsx).
+export const DAY_REQUIRED_ERROR = 'Elige el día del partido'
+/** SCRUM-129: el día fuera de "14 días desde mañana" (p. ej. manipulando el input) se valida también en JS. */
+export const DAY_RANGE_ERROR = 'Elige un día entre mañana y los próximos 14 días'
+export const SLOT_REQUIRED_ERROR = 'Elige la hora de inicio'
+const MATCH_MAX_START_MS = MATCH_MAX_START_DAYS * 24 * 60 * 60 * 1000
+
+/**
+ * Validación del horario elegido (SCRUM-63): día e inicio requeridos; el día dentro de
+ * `bounds` (SCRUM-129: de mañana a mañana + 13, en Chile); el inicio no puede haber pasado,
+ * superar 1 año ni cruzarse con un bloque ocupado.
+ */
+export function validateSlot(
+  dayKey: string,
+  startIso: string,
+  duration: number,
+  blocks: readonly OccupancyBlock[],
+  now: Date,
+  bounds: { min: string; max: string },
+): { day?: string; startAt?: string } {
+  if (dayKey === '') {
+    return { day: DAY_REQUIRED_ERROR, startAt: SLOT_REQUIRED_ERROR }
+  }
+  // "YYYY-MM-DD" se compara como texto.
+  if (dayKey < bounds.min || dayKey > bounds.max) {
+    return { day: DAY_RANGE_ERROR }
+  }
+  if (startIso === '') {
+    return { startAt: SLOT_REQUIRED_ERROR }
+  }
+  const start = new Date(startIso)
+  const availability = slotAvailability(start, duration, blocks, now)
+  if (availability.disabled) {
+    return { startAt: availability.reason === 'past' ? START_PAST_ERROR : SLOT_BUSY_ERROR }
+  }
+  if (start.getTime() > now.getTime() + MATCH_MAX_START_MS) {
+    return { startAt: START_HORIZON_ERROR }
+  }
+  return {}
+}
+
+/**
+ * SCRUM-129 · "Desafías con" al entrar: el equipo de `?teamId=` si lo capitaneo; si no, el primero
+ * cuyo deporte admite la cancha de `?venueId=` ("Jugar aquí"); si no, el primero que capitaneo.
+ */
+export function defaultTeam(
+  captainTeams: readonly TeamSummary[],
+  presetTeamId: string | null,
+  presetVenue: Pick<VenueDetail, 'sports' | 'archived'> | null,
+): TeamSummary | undefined {
+  const byId = captainTeams.find((team) => team.id === presetTeamId)
+  if (byId) return byId
+  const fits =
+    presetVenue !== null && !presetVenue.archived
+      ? captainTeams.find((team) => presetVenue.sports.includes(team.sport))
+      : undefined
+  return fits ?? captainTeams[0]
+}
+

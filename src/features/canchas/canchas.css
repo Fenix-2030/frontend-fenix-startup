@@ -614,7 +614,8 @@
   color: var(--pz-texto);
 }
 
-.pzc-secondary:disabled {
+.pzc-secondary:disabled,
+.pzc-secondary[aria-disabled='true'] {
   cursor: progress;
 }
 
