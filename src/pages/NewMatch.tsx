@@ -30,6 +30,8 @@ import {
   SPORT_ERROR,
   STEP_TITLES,
   challengeDayBounds,
+  defaultTeam,
+  validateSlot,
   nextFreeSlot,
   sentTitle,
   takenText,
@@ -50,12 +52,9 @@ import {
   BACKEND_START_HORIZON_MESSAGE,
   END_BEFORE_START_ERROR,
   MATCH_DEFAULT_DURATION_MINUTES,
-  MATCH_MAX_START_DAYS,
   START_HORIZON_ERROR,
-  START_PAST_ERROR,
 } from '../utils/matchSchedule'
-import { SLOT_BUSY_ERROR, formatSantiagoRange, slotAvailability, slotEnd } from '../utils/matchSlots'
-import type { OccupancyBlock } from '../utils/matchSlots'
+import { formatSantiagoRange, slotEnd } from '../utils/matchSlots'
 
 type Step = 'rival' | 'venue' | 'slot' | 'review'
 const STEP_ORDER: readonly Step[] = ['rival', 'venue', 'slot', 'review']
@@ -63,14 +62,14 @@ const STEP_ORDER: readonly Step[] = ['rival', 'venue', 'slot', 'review']
 export const NOT_CAPTAIN_MESSAGE = 'Necesitas ser capitán de un equipo para proponer partidos'
 export const RIVAL_REQUIRED_ERROR = 'Elige un equipo rival'
 export const VENUE_REQUIRED_ERROR = 'Elige una cancha'
-export const DAY_REQUIRED_ERROR = 'Elige el día del partido'
-export const SLOT_REQUIRED_ERROR = 'Elige la hora de inicio'
+/** Mensajes 404 exactos de `POST /api/matches` (backend `src/modules/matches/service.ts`). */
+export const VENUE_NOT_FOUND_MESSAGE = 'Cancha no encontrada'
+export const TEAM_NOT_FOUND_MESSAGE = 'Equipo no encontrado'
 const TEAMS_LOAD_ERROR = 'No pudimos cargar tus equipos.'
 const SUBMIT_FALLBACK_ERROR = 'No pudimos lanzar el desafío. Intenta de nuevo en unos minutos.'
 const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Intenta de nuevo.'
 const RETIRE_FALLBACK_ERROR = 'No pudimos retirar el desafío. Intenta de nuevo.'
 const RETIRE_CONFLICT_ERROR = 'Este desafío ya cambió de estado. Revísalo en tus desafíos.'
-const MATCH_MAX_START_MS = MATCH_MAX_START_DAYS * 24 * 60 * 60 * 1000
 /** Duración del vuelo del cartel (SPEC §3). */
 export const FLIGHT_MS = 560
 
@@ -94,34 +93,6 @@ const FIELD_STEPS: Record<string, { step: Step; focus: string; key: FieldKey | n
 
 /** Mensajes técnicos del BE para fechas ("startAt debe ser una fecha ISO 8601…"): no se muestran. */
 const TECHNICAL_SCHEDULE_MESSAGE = /startAt|endAt|ISO 8601/
-
-/**
- * Validación del horario elegido (SCRUM-63): día e inicio requeridos; el inicio no
- * puede haber pasado, superar 1 año ni cruzarse con un bloque ocupado.
- */
-function validateSlot(
-  dayKey: string,
-  startIso: string,
-  duration: number,
-  blocks: readonly OccupancyBlock[],
-  now: Date,
-): { day?: string; startAt?: string } {
-  if (dayKey === '') {
-    return { day: DAY_REQUIRED_ERROR, startAt: SLOT_REQUIRED_ERROR }
-  }
-  if (startIso === '') {
-    return { startAt: SLOT_REQUIRED_ERROR }
-  }
-  const start = new Date(startIso)
-  const availability = slotAvailability(start, duration, blocks, now)
-  if (availability.disabled) {
-    return { startAt: availability.reason === 'past' ? START_PAST_ERROR : SLOT_BUSY_ERROR }
-  }
-  if (start.getTime() > now.getTime() + MATCH_MAX_START_MS) {
-    return { startAt: START_HORIZON_ERROR }
-  }
-  return {}
-}
 
 type TeamsState =
   | { status: 'loading' }
@@ -170,6 +141,13 @@ export function NewMatch() {
   /** Respaldo del foco al cerrar "¿Retirar este desafío?" si el botón ya no existe (SPEC §7). */
   const sentHeadingRef = useRef<HTMLHeadingElement>(null)
   const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null)
+  // SCRUM-129: equipos y cancha preseleccionada llegan en paralelo; el equipo por defecto se
+  // decide con lo que haya llegado, hasta que la persona elige equipo o rival.
+  const autoTeam = useRef<{ teams: TeamSummary[] | null; venue: VenueDetail | null; touched: boolean }>({
+    teams: null,
+    venue: null,
+    touched: false,
+  })
 
   useEffect(() => {
     if (accessToken === null) {
@@ -183,9 +161,9 @@ export function NewMatch() {
         }
         const captainTeams = teams.filter((team) => team.myRole === 'capitan')
         setTeamsState({ status: 'ready', teams: captainTeams })
-        // "Desafías con": ?teamId= (si lo capitaneo) o el primero que capitaneo.
-        const preset = captainTeams.find((team) => team.id === presetTeamId) ?? captainTeams[0]
-        if (preset) {
+        autoTeam.current.teams = captainTeams
+        const preset = defaultTeam(captainTeams, presetTeamId, autoTeam.current.venue)
+        if (preset && !autoTeam.current.touched) {
           setTeamId(preset.id)
         }
       })
@@ -206,13 +184,18 @@ export function NewMatch() {
     const controller = new AbortController()
     getVenue(presetVenueId, accessToken, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setPresetVenue(data)
+        if (controller.signal.aborted) return
+        setPresetVenue(data)
+        const auto = autoTeam.current
+        auto.venue = data
+        const preset = auto.teams !== null && !auto.touched ? defaultTeam(auto.teams, presetTeamId, data) : undefined
+        if (preset) setTeamId(preset.id)
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) logoutOn401(error)
       })
     return () => controller.abort()
-  }, [accessToken, presetVenueId, logoutOn401])
+  }, [accessToken, presetVenueId, presetTeamId, logoutOn401])
 
   useEffect(() => {
     if (focusRequest) {
@@ -260,7 +243,7 @@ export function NewMatch() {
   const blocks = occupancy.status === 'ready' ? occupancy.blocks : []
   // Un inicio que pasó a chocar (otra duración, ocupación recargada) o que ya pasó queda
   // deseleccionado, con su error de campo.
-  const slotErrors = validateSlot(dayKey, startIso, duration, blocks, now)
+  const slotErrors = validateSlot(dayKey, startIso, duration, blocks, now, bounds)
   const selectedStart = startIso !== '' && slotErrors.startAt === undefined ? startIso : ''
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
   const stepIndex = steps.indexOf(step)
@@ -289,6 +272,7 @@ export function NewMatch() {
   }
 
   function selectTeam(id: string): void {
+    autoTeam.current.touched = true
     setTeamId(id)
     // Otro equipo → otro deporte y otras comunas: el rival y la cancha elegidos ya no valen.
     setRival(null)
@@ -323,6 +307,8 @@ export function NewMatch() {
       setComunasOpen(false)
       // Remonta el paso para pedir los rivales con las comunas nuevas.
       setComunasVersion((value) => value + 1)
+      // SCRUM-129 (review PR #51): el formulario se desmonta; el foco va al título del paso.
+      setFocusRequest({ target: STEP_HEADING_ID })
     } catch (error) {
       if (logoutOn401(error)) {
         return
@@ -364,7 +350,7 @@ export function NewMatch() {
 
   /** Errores del horario y el elemento a enfocar (primero el día, luego el inicio). */
   function scheduleCheck(): { errors: FieldErrors; focus: string | null } {
-    const errors: FieldErrors = { ...validateSlot(dayKey, startIso, duration, blocks, new Date()) }
+    const errors: FieldErrors = { ...validateSlot(dayKey, startIso, duration, blocks, new Date(), bounds) }
     const focus = errors.day ? MATCH_DAY_ID : errors.startAt ? MATCH_START_ID : null
     return { errors, focus }
   }
@@ -466,13 +452,14 @@ export function NewMatch() {
       }
       if (error instanceof ApiError && error.status === 404) {
         setGeneralError({ text: NOT_FOUND_ERROR })
-        // "Elige de nuevo": se descarta lo que ya no existe y se vuelve a ese paso.
-        if (/cancha/i.test(error.message)) {
+        // "Elige de nuevo": se descarta lo que ya no existe y se vuelve a ese paso. SCRUM-129: por
+        // mensaje exacto del backend; otro 404 deja las selecciones como están.
+        if (error.message === VENUE_NOT_FOUND_MESSAGE) {
           setVenue(null)
           setPresetVenue(null)
           setForceVenueStep(true)
           goTo('venue')
-        } else {
+        } else if (error.message === TEAM_NOT_FOUND_MESSAGE) {
           setRival(null)
           goTo('rival')
         }
@@ -487,7 +474,7 @@ export function NewMatch() {
     const mapped: FieldErrors = {}
     let target: { step: Step; focus: string } | null = null
     const general: string[] = []
-    const schedule = validateSlot(dayKey, startIso, duration, blocks, new Date())
+    const schedule = validateSlot(dayKey, startIso, duration, blocks, new Date(), bounds)
     // SCRUM-115: si el BE rechaza por horizonte y el cliente no lo detectó (reloj desfasado),
     // se muestra el mensaje de horizonte.
     const serverStartHorizon = error.errors.some(
@@ -752,6 +739,7 @@ export function NewMatch() {
                   sportLabel={sportLabel}
                   selected={rival}
                   onSelect={(selected) => {
+                    autoTeam.current.touched = true
                     setRival(selected)
                     clearError('rivalTeamId')
                   }}

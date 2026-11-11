@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { teamInitials } from './versusText'
+import { Escudo } from './Escudo'
 
 /**
  * SCRUM-126 · escena versus de la dirección A "Pizarra" (SPEC SCRUM-78 §3). Es decorativa:
@@ -32,17 +31,10 @@ export interface VersusSceneProps {
   celebrate: boolean
 }
 
-function Escudo({ team, side }: { team: VersusTeam | null; side: 'proponente' | 'rival' }) {
-  const [failed, setFailed] = useState(false)
+function Equipo({ team, side }: { team: VersusTeam | null; side: 'proponente' | 'rival' }) {
   return (
     <div className={`pzd-team pzd-team--${side}`}>
-      <div className={`pzd-escudo pzd-escudo--${side}`}>
-        {team?.logoUrl && !failed ? (
-          <img src={team.logoUrl} alt="" className="pzd-escudo__logo" onError={() => setFailed(true)} />
-        ) : (
-          <span className="pzd-escudo__initials">{team ? teamInitials(team.name) : '?'}</span>
-        )}
-      </div>
+      <Escudo name={team?.name ?? null} logoUrl={team?.logoUrl ?? null} variant="versus" side={side} />
       <p className="pzd-team__name">{team?.name ?? 'Sin rival'}</p>
     </div>
   )
@@ -70,7 +62,7 @@ export function VersusScene({
       data-celebrate={celebrate ? '' : undefined}
     >
       <div className="pzd-versus">
-        <Escudo team={proponente} side="proponente" />
+        <Equipo team={proponente} side="proponente" />
         <div className="pzd-center">
           {outcome === 'confirmed' ? (
             <span className={`pzd-ball${basket ? ' pzd-ball--basket' : ''}`} />
@@ -78,7 +70,7 @@ export function VersusScene({
             <span className="pzd-disc">vs</span>
           )}
         </div>
-        <Escudo team={rival} side="rival" />
+        <Equipo team={rival} side="rival" />
       </div>
       {outcome === 'confirmed' ? (
         <div className="pzd-stamp-row">

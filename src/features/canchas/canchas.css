@@ -542,16 +542,30 @@
   color: var(--pz-texto);
 }
 
-/* SCRUM-119: alto reservado del aviso de la escena 3D (16 px + 2 líneas), con o sin error. El aire
-   va como padding del hueco: un margin del aviso colapsaría hacia afuera y movería la escena. */
+/* SCRUM-119: el aviso de la escena 3D no ocupa lugar en el flujo. El hueco mide 0 px (así la
+   escena y su paginación "← n de N →" quedan donde estaban, sobre la barra fija, en el primer
+   viewport) y el aviso se superpone al borde superior de la escena (sobre el aire de arriba de
+   las tarjetas) cuando aparece: la escena tampoco se mueve entonces (AC-1). No tapa los filtros
+   de arriba y deja pasar el toque (`pointer-events: none`; es solo texto).
+   Medición (Chrome, API simulada, equipo con comunas): paginación a 1280×800 en y 672–720 con la
+   barra desde 723; a 390×844 en 686–734 con la barra desde 767; 0 px de salto al aparecer el aviso. */
 .pzc-more-slot {
-  box-sizing: border-box;
-  min-height: calc(16px + 3em);
-  padding-top: 16px;
+  position: relative;
+  height: 0;
 }
 
 .pzc-more-slot .pzc-more-error {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  pointer-events: none;
   margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--pz-tile);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
   line-height: 1.5;
 }
 
@@ -600,7 +614,8 @@
   color: var(--pz-texto);
 }
 
-.pzc-secondary:disabled {
+.pzc-secondary:disabled,
+.pzc-secondary[aria-disabled='true'] {
   cursor: progress;
 }
 
