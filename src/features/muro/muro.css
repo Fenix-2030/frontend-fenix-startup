@@ -38,20 +38,22 @@
 
 .pzm-nav__list {
   display: flex;
-  gap: 4px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .pzm-nav__link {
+  /* relative: el texto oculto del badge (pzc-sr, absolute) no escapa del scroller de la nav. */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 8px;
   color: var(--pz-texto-2);
-  font: 700 15px var(--pz-body);
+  font: 700 14px var(--pz-body);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -66,6 +68,11 @@
 }
 
 @media (min-width: 720px) {
+  .pzm-nav__link {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+
   .pzm-nav {
     order: 0;
     flex: 1 1 auto;
@@ -396,13 +403,15 @@
 }
 
 .pzm-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
   min-height: 44px;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--pz-texto);
-  font: 900 18px var(--pz-body);
   cursor: pointer;
 }
 
@@ -486,7 +495,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
+  /* Arriba queda lugar para el sello: no tapa el escudo del rival. */
+  padding: 36px 14px 14px;
   border: 1px solid var(--pzm-borde);
   border-radius: 12px;
   background: var(--pz-carbon);

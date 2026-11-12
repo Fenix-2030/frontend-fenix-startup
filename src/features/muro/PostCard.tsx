@@ -128,7 +128,11 @@ export function PostCard({ post, mine, now, onDelete, fresh = false, actions }: 
               aria-controls={menuOpen ? menuId : undefined}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              <span aria-hidden="true">···</span>
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="19" cy="12" r="2" />
+              </svg>
             </button>
             {menuOpen ? (
               <div ref={menuRef} id={menuId} className="pzm-menu__list">
