@@ -50,6 +50,7 @@ import { errorMessage } from '../utils/errors'
 import { isConflictError } from '../utils/matchCancellation'
 import {
   BACKEND_START_HORIZON_MESSAGE,
+  BACKEND_START_WINDOW_MESSAGE,
   END_BEFORE_START_ERROR,
   MATCH_DEFAULT_DURATION_MINUTES,
   START_HORIZON_ERROR,
@@ -490,12 +491,19 @@ export function NewMatch() {
     const serverStartHorizon = error.errors.some(
       (item) => item.field === 'startAt' && item.message === BACKEND_START_HORIZON_MESSAGE,
     )
+    // SCRUM-165: la ventana de 08:00 a 23:00 (SCRUM-166) se muestra con su texto exacto.
+    const serverStartWindow = error.errors.some(
+      (item) => item.field === 'startAt' && item.message === BACKEND_START_WINDOW_MESSAGE,
+    )
     const message = (item: { field: string; message: string }): string => {
       const technical = TECHNICAL_SCHEDULE_MESSAGE.test(item.message)
       if (item.field === 'rivalTeamId') return OWN_TEAM_ERROR
       if (item.field === 'sport') return SPORT_ERROR
       if (item.field === 'startAt') {
-        return schedule.startAt ?? (serverStartHorizon ? START_HORIZON_ERROR : technical ? DATE_GONE_ERROR : BLOCK_ERROR)
+        if (schedule.startAt) return schedule.startAt
+        if (serverStartHorizon) return START_HORIZON_ERROR
+        if (serverStartWindow) return BACKEND_START_WINDOW_MESSAGE
+        return technical ? DATE_GONE_ERROR : BLOCK_ERROR
       }
       if (item.field === 'endAt') return technical ? END_BEFORE_START_ERROR : BLOCK_ERROR
       return item.message

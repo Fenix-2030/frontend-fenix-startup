@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { VenueOccupancyState } from '../hooks/useVenueOccupancy'
 import {
   MATCH_DURATIONS,
@@ -73,15 +72,10 @@ export function MatchSlotPicker({
   disabled = false,
   now,
 }: MatchSlotPickerProps) {
-  // null = automático (cerrada salvo que el inicio elegido esté ahí); true/false = lo eligió la persona.
-  const [showMadrugada, setShowMadrugada] = useState<boolean | null>(null)
   const loading = occupancy.status === 'loading'
   const blocks = occupancy.status === 'ready' ? occupancy.blocks : []
   const dayBlocks = occupancy.status === 'ready' ? blocksForDay(blocks, dayKey) : []
   const slots = hasVenue && dayKey !== '' ? buildDaySlots(dayKey) : []
-  const selectedSlot = slots.find((slot) => slot.start.toISOString() === selectedStart)
-  // La madrugada se abre sola si el inicio elegido está ahí.
-  const madrugadaOpen = showMadrugada ?? selectedSlot?.group === 'madrugada'
 
   function renderChip(slot: DaySlot) {
     const iso = slot.start.toISOString()
@@ -241,18 +235,7 @@ export function MatchSlotPicker({
               </ul>
             ) : null}
 
-            {SLOT_GROUPS.filter((group) => group.id !== 'madrugada').map((group) => renderGroup(group.id, group.label))}
-
-            {madrugadaOpen ? renderGroup('madrugada', 'Madrugada') : null}
-            <button
-              type="button"
-              onClick={() => setShowMadrugada(!madrugadaOpen)}
-              aria-expanded={madrugadaOpen}
-              aria-controls="match-start-panel-madrugada"
-              className="pzl-link"
-            >
-              {madrugadaOpen ? 'Ocultar madrugada' : 'Ver madrugada'}
-            </button>
+            {SLOT_GROUPS.map((group) => renderGroup(group.id, group.label))}
           </>
         ) : null}
 
