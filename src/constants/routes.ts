@@ -1,5 +1,7 @@
 export const ROUTES = {
   home: '/',
+  /** SCRUM-172: inicio con sesión. */
+  muro: '/muro',
   login: '/login',
   register: '/registro',
   profile: '/profile',

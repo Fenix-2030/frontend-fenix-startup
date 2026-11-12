@@ -2,6 +2,8 @@
 export interface ApiFieldError {
   field: string
   message: string
+  /** Código de máquina opcional (p. ej. `OFFENSIVE_CONTENT` del muro, SCRUM-169). */
+  code?: string
 }
 
 /**

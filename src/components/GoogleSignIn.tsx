@@ -42,7 +42,7 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
         const result = await loginWithGoogle(response.credential)
         trackAuth('google', result.isNewUser)
         onSuccess?.(result)
-        navigate(ROUTES.home, { replace: true })
+        navigate(ROUTES.muro, { replace: true })
       } catch (err) {
         setError(errorMessage(err, GOOGLE_FALLBACK_ERROR))
         setBusy(false)

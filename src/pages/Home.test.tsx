@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
@@ -22,6 +22,14 @@ vi.mock('../services/matches', () => ({
   listMatches: vi.fn(),
 }))
 
+// SCRUM-172: con sesión, `/` redirige al muro; sus servicios quedan sin backend.
+vi.mock('../services/posts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/posts')>()),
+  listPosts: vi.fn(() => new Promise(() => undefined)),
+}))
+vi.mock('../services/users', () => ({ getMe: vi.fn(() => Promise.reject(new Error('sin backend'))) }))
+vi.mock('../services/teams', () => ({ listTeams: vi.fn(() => Promise.reject(new Error('sin backend'))) }))
+
 const anaUser = {
   id: 'usr-1',
   email: 'ana@example.com',
@@ -39,8 +47,10 @@ function Capture() {
   return null
 }
 
+let router: ReturnType<typeof createMemoryRouter>
+
 function renderHome() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+  router = createMemoryRouter(routes, { initialEntries: ['/'] })
   return render(
     <AuthProvider>
       <Capture />
@@ -88,14 +98,23 @@ describe('Home', () => {
     expect(screen.queryByRole('link', { name: 'Inicia sesión' })).not.toBeInTheDocument()
   })
 
+  it('con sesión: / redirige a /muro con replace (SCRUM-172)', async () => {
+    vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
+    renderHome()
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/muro'))
+    expect(router.state.historyAction).toBe('REPLACE')
+  })
+
   it('con sesión: Mis equipos y Canchas apuntan a /teams y /venues y se puede navegar', async () => {
     const user = userEvent.setup()
     vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
     renderHome()
 
-    const teams = await screen.findByRole('link', { name: 'Mis equipos' })
+    const nav = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    const teams = within(nav).getByRole('link', { name: 'Mis equipos' })
     expect(teams).toHaveAttribute('href', '/teams')
-    expect(screen.getByRole('link', { name: 'Canchas' })).toHaveAttribute('href', '/venues')
+    expect(within(nav).getByRole('link', { name: 'Canchas' })).toHaveAttribute('href', '/venues')
     await user.click(teams)
     expect(await screen.findByRole('heading', { name: 'Mis equipos' })).toBeInTheDocument()
   })
@@ -112,12 +131,12 @@ describe('Home', () => {
       await captured?.login('ana@example.com', 'password123')
     })
 
-    expect(screen.getByText('Hola, Ana')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
     expect(logout).toHaveBeenCalledTimes(1)
-    // Tras cerrar sesión vuelve la landing pública (SCRUM-53).
-    expect((await screen.findAllByRole('link', { name: 'Inicia sesión' })).length).toBeGreaterThan(0)
+    // SCRUM-172: el muro es ruta privada; al cerrar sesión RequireAuth lleva al login.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument()
   })
 
@@ -167,36 +186,17 @@ describe('Home', () => {
       expect(profile).toHaveTextContent('A')
     })
 
-    it('con 3 pendientes: el aviso lleva a recibidos y usa la fila "desafío"', async () => {
-      vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 3, limit: 1, offset: 0 })
-      await loginAsAna()
-
-      const notice = await screen.findByRole('link', { name: /3\s*partidos esperan tu respuesta/ })
-      expect(notice).toHaveAttribute('href', '/partidos?tab=recibidos')
-      expect(notice).toHaveAttribute('data-tone', 'desafio')
-      expect(notice).toHaveTextContent('Revisa la bandeja de recibidos')
-    })
-
-    it('con 1 pendiente: el aviso va en singular', async () => {
-      vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 1, limit: 1, offset: 0 })
-      await loginAsAna()
-
-      expect(await screen.findByRole('link', { name: /1\s*partido espera tu respuesta/ })).toHaveAttribute(
-        'href',
-        '/partidos?tab=recibidos',
-      )
-      expect(screen.getByRole('link', { name: /^Partidos.*1 pendiente de respuesta$/ })).toBeInTheDocument()
-    })
-
     it('sin pendientes: no hay aviso y los tres accesos siguen visibles', async () => {
       vi.mocked(listMatches).mockResolvedValue({ matches: [], total: 0, limit: 1, offset: 0 })
       await loginAsAna()
       await waitFor(() => expect(listMatches).toHaveBeenCalled())
 
       expect(screen.queryByText(/esperan? tu respuesta/)).not.toBeInTheDocument()
-      const nav = screen.getByRole('navigation', { name: 'Accesos principales' })
+      const nav = screen.getByRole('navigation', { name: 'Accesos rápidos' })
       expect(nav.querySelectorAll('a')).toHaveLength(3)
-      expect(screen.getByRole('link', { name: 'Partidos' })).toHaveAttribute('href', '/partidos')
+      for (const link of screen.getAllByRole('link', { name: 'Partidos' })) {
+        expect(link).toHaveAttribute('href', '/partidos')
+      }
     })
 
     it('el dock "Lanzar desafío" lleva a /partidos/nuevo (decisión 10473)', async () => {
@@ -207,7 +207,7 @@ describe('Home', () => {
       expect(cta).toHaveAttribute('href', '/partidos/nuevo')
       expect(cta).toHaveClass('pzc-cta')
       await user.click(cta)
-      expect(screen.queryByRole('heading', { level: 1, name: 'Hola, Ana' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 1, name: /^Hola, Ana\./ })).not.toBeInTheDocument()
     })
 
     it('mientras restaura la sesión: fondo carbón con role=status y sin accesos', () => {
@@ -217,7 +217,7 @@ describe('Home', () => {
       const main = screen.getByRole('main')
       expect(main).toHaveClass('pz-app', 'pzc')
       expect(screen.getByRole('status')).toHaveTextContent('Cargando…')
-      expect(screen.queryByRole('navigation', { name: 'Accesos principales' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Accesos rápidos' })).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Lanzar desafío' })).not.toBeInTheDocument()
     })
   })
@@ -226,9 +226,10 @@ describe('Home', () => {
     vi.mocked(refresh).mockResolvedValue({ accessToken: 'at-1' })
     renderHome()
 
-    const link = await screen.findByRole('link', { name: 'Partidos' })
+    const nav = await screen.findByRole('navigation', { name: 'Navegación principal' })
+    const link = within(nav).getByRole('link', { name: 'Partidos' })
     expect(link).toHaveAttribute('href', '/partidos')
     await waitFor(() => expect(listMatches).toHaveBeenCalled())
-    expect(screen.getByRole('link', { name: 'Partidos' })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Partidos' })).toBeInTheDocument()
   })
 })

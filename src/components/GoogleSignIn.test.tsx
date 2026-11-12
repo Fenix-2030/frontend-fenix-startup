@@ -44,7 +44,7 @@ function renderAt(mode: 'signin' | 'signup' = 'signin', onSuccess = vi.fn()) {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<GoogleSignIn mode={mode} onSuccess={onSuccess} />} />
-          <Route path="/" element={<p>Inicio</p>} />
+          <Route path="/muro" element={<p>Inicio</p>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -93,7 +93,7 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(gsi.renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ text: 'signup_with' }))
   })
 
-  it('al elegir la cuenta envía el ID token al backend, avisa el resultado y entra a la Home', async () => {
+  it('al elegir la cuenta envía el ID token al backend, avisa el resultado y entra al muro (SCRUM-172)', async () => {
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
     installFakeGsi()
     vi.mocked(loginWithGoogle).mockResolvedValue({ user: ana, accessToken: 'at', isNewUser: true })
