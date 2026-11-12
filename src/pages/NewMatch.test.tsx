@@ -108,15 +108,36 @@ async function toVenueStep(user: User) {
   await heading(TITLES.venue)
 }
 
+/** SCRUM-165: radio de un día de la tira ("2031-03-15"). */
+function dayInput(day: string): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>(`input[name="match-day"][value="${day}"]`)
+  if (!input) throw new Error(`sin día ${day} en la tira`)
+  return input
+}
+
+/** SCRUM-165: abre la pestaña (Mañana/Tarde/Noche) de un inicio si no está abierta; solo se pinta su grilla. */
+function openBlockOf(time: string): void {
+  const hour = Number(time.slice(0, 2))
+  const tab = document.getElementById(`match-start-tab-${hour < 12 ? 'manana' : hour < 18 ? 'tarde' : 'noche'}`)
+  if (tab && tab.getAttribute('aria-selected') !== 'true') fireEvent.click(tab)
+}
+
 /** Radio de un inicio de la grilla ("18:00"), ya con la ocupación cargada. */
 async function slotRadio(time: string) {
+  await screen.findByRole('tablist', { name: 'Bloque del día' })
+  openBlockOf(time)
   const radio = await screen.findByRole('radio', { name: time })
   await waitFor(() => expect(radio).toBeEnabled())
   return radio
 }
 
+async function pickDay(user: User, day: string) {
+  const input = dayInput(day)
+  if (!input.checked) await user.click(input)
+}
+
 async function pickSlot(user: User, day = DAY, time = '18:00') {
-  fireEvent.change(screen.getByLabelText('Día'), { target: { value: day } })
+  await pickDay(user, day)
   await user.click(await slotRadio(time))
 }
 
@@ -581,7 +602,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
 
     async function toGrid(user: User, day = DAY) {
       await toSlotStep(user)
-      fireEvent.change(screen.getByLabelText('Día'), { target: { value: day } })
+      await pickDay(user, day)
       await slotRadio('12:00')
     }
 
@@ -592,6 +613,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
      * accesible se sigue verificando con getByRole donde el test lo afirma.
      */
     function startInput(time: string): HTMLInputElement {
+      openBlockOf(time)
       const label = screen.getByText(time, { selector: '.pzl-chip__time' }).closest('label')
       const input = label?.querySelector<HTMLInputElement>('input[type="radio"]')
       if (!input) throw new Error(`sin radio para ${time}`)
@@ -606,29 +628,103 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await user.click(screen.getByRole('radio', { name: label }))
     }
 
-    it('texto honesto y 14 días desde mañana (en Chile)', async () => {
+    it('SCRUM-165: aviso honesto acortado y tira de 14 días desde mañana (en Chile), con el primero elegido', async () => {
       const { user } = renderNew()
       await toSlotStep(user)
-      expect(
-        screen.getByText(
-          'Marcamos los horarios con partido confirmado en Fénix. Confirma con la cancha que esté disponible.',
-        ),
-      ).toBeInTheDocument()
-      const input = screen.getByLabelText('Día')
-      expect(input).toHaveAttribute('type', 'date')
-      expect(input).toHaveAttribute('min', '2031-03-02')
-      expect(input).toHaveAttribute('max', '2031-03-15')
-      expect(input).toHaveValue('2031-03-02')
+      expect(screen.getByText('Marcamos los partidos confirmados en Fénix. Confirma con la cancha.')).toHaveClass('pzl-note')
+      expect(document.querySelector('input[type="date"]')).toBeNull()
+      const days = within(screen.getByRole('group', { name: 'Día' })).getAllByRole('radio')
+      expect(days).toHaveLength(14)
+      expect(days.map((radio) => (radio as HTMLInputElement).value)[0]).toBe('2031-03-02')
+      expect(days.map((radio) => (radio as HTMLInputElement).value)[13]).toBe('2031-03-15')
+      expect(days[0]).toBeChecked()
+      expect(days[0]).toHaveAccessibleName('domingo 2 de marzo')
+      // Sábado y domingo llevan la marca de fin de semana; el día visible es "dom 2".
+      const chip = days[0].closest('label') as HTMLElement
+      expect(chip).toHaveAttribute('data-weekend')
+      expect(chip).toHaveTextContent('dom2')
+      expect(days[1].closest('label')).not.toHaveAttribute('data-weekend')
+      // Sin "mañana" en la tira (chocaría con el bloque Mañana).
+      expect(within(screen.getByRole('group', { name: 'Día' })).queryByText(/mañana/i)).toBeNull()
     })
 
-    it('sin día: pide el día y enfoca el campo', async () => {
+    it('SCRUM-165: pestaña por defecto Tarde el fin de semana y Noche de lunes a viernes; la elegida se respeta', async () => {
+      occupancyWith([])
       const { user } = renderNew()
       await toSlotStep(user)
-      fireEvent.change(screen.getByLabelText('Día'), { target: { value: '' } })
-      expect(screen.getByText('Elige el día para ver los horarios.')).toBeInTheDocument()
-      await next(user)
-      expect(screen.getByText('Elige el día del partido')).toBeInTheDocument()
-      await waitFor(() => expect(screen.getByLabelText('Día')).toHaveFocus())
+      // dom 2-mar → Tarde.
+      expect(await screen.findByRole('tab', { name: 'Tarde, 12 horarios libres' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: 'Mañana, 8 horarios libres' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Noche, 11 horarios libres' })).toBeInTheDocument()
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'match-start-tab-tarde')
+      expect(screen.getByRole('list', { name: 'Inicios de la tarde, de 12:00 a 17:30' })).toBeInTheDocument()
+      // lun 3-mar → Noche.
+      await pickDay(user, '2031-03-03')
+      expect(await screen.findByRole('tab', { name: /^Noche/, selected: true })).toBeInTheDocument()
+      expect(screen.getByRole('list', { name: 'Inicios de la noche, de 18:00 a 23:00' })).toBeInTheDocument()
+      // Flechas en las pestañas (roving tabindex); la elegida se mantiene al cambiar de día.
+      await user.click(screen.getByRole('tab', { name: /^Noche/ }))
+      await user.keyboard('{ArrowLeft}')
+      expect(screen.getByRole('tab', { name: /^Tarde/ })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tab', { name: /^Tarde/ })).toHaveFocus()
+      await user.keyboard('{End}')
+      expect(screen.getByRole('tab', { name: /^Noche/ })).toHaveFocus()
+      await user.keyboard('{Home}')
+      expect(screen.getByRole('tab', { name: /^Mañana/ })).toHaveAttribute('aria-selected', 'true')
+      await pickDay(user, '2031-03-04')
+      expect(screen.getByRole('tab', { name: /^Mañana/ })).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('SCRUM-165: si el bloque por defecto no tiene libres se abre el siguiente; "Ver Tarde (n)" desde un bloque lleno', async () => {
+      // lun 3-mar: confirmado 18:00–00:30 (toda la noche con 90 min) → abre Tarde.
+      vi.mocked(getVenueOccupancy).mockImplementation(async (_token, venueId, { from, days = 2 }) => ({
+        venueId,
+        from,
+        days,
+        blocks: from === '2031-03-03' ? [{ startAt: '2031-03-03T21:00:00.000Z', endAt: '2031-03-04T03:30:00.000Z' }] : [],
+      }))
+      const { user } = renderNew()
+      await toSlotStep(user)
+      await pickDay(user, '2031-03-03')
+      expect(await screen.findByRole('tab', { name: 'Tarde, 10 horarios libres', selected: true })).toBeInTheDocument()
+      const noche = screen.getByRole('tab', { name: 'Noche, 0 horarios libres' })
+      expect(noche.querySelector('.pzb-badge')).toHaveAttribute('data-zero')
+      await user.click(noche)
+      expect(screen.getByText(/Sin horarios libres en la noche\./)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Ver Tarde (10)' }))
+      expect(screen.getByRole('tab', { name: /^Tarde/ })).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('SCRUM-165: día sin horarios libres → aviso con "Ver <día siguiente>" y "Probar 1 h"; se oculta el resumen', async () => {
+      // lun 3-mar: confirmados 08:00–15:00 y 16:00–00:30 → con 90 min no queda ninguno; con 1 h, las 15:00.
+      vi.mocked(getVenueOccupancy).mockImplementation(async (_token, venueId, { from, days = 2 }) => ({
+        venueId,
+        from,
+        days,
+        blocks:
+          from === '2031-03-03'
+            ? [
+                { startAt: '2031-03-03T11:00:00.000Z', endAt: '2031-03-03T18:00:00.000Z' },
+                { startAt: '2031-03-03T19:00:00.000Z', endAt: '2031-03-04T03:30:00.000Z' },
+              ]
+            : [],
+      }))
+      const { user } = renderNew()
+      await toSlotStep(user)
+      await pickDay(user, '2031-03-03')
+      const empty = await screen.findByText('No quedan horarios libres el lun 3')
+      expect(empty.closest('[role="status"]')).toBeInTheDocument()
+      expect(screen.getByText('La cancha tiene partidos confirmados todo el día con 1 h 30.')).toBeInTheDocument()
+      expect(screen.queryByText('Elige la hora de inicio')).toBeNull()
+      // 15:00 + 60 min cabe entre los dos confirmados.
+      await user.click(screen.getByRole('button', { name: 'Probar 1 h' }))
+      expect(screen.getByRole('radio', { name: '1 h' })).toBeChecked()
+      expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus()
+      expect(await screen.findByRole('tab', { name: 'Tarde, 1 horario libre', selected: true })).toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: '1 h 30' }))
+      await user.click(await screen.findByRole('button', { name: 'Ver mar 4' }))
+      expect(dayInput('2031-03-04')).toBeChecked()
+      expect(screen.getByRole('group', { name: 'Inicio' })).toHaveFocus()
     })
 
     it('inicios solo en :00 y :30, duración 60/90/120 (90 por defecto) y payload ISO UTC', async () => {
@@ -670,7 +766,9 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       occupancyWith([BLOCK])
       const { user } = renderNew()
       await toGrid(user)
-      expect(within(screen.getByRole('list', { name: 'Horarios ocupados' })).getByText('Ocupado 19:00–20:00')).toBeInTheDocument()
+      // SCRUM-165: sin la lista "Ocupado…" sobre la grilla (P7); el conteo va en la pestaña.
+      expect(screen.queryByRole('list', { name: 'Horarios ocupados' })).toBeNull()
+      expect(screen.getByRole('tab', { name: /^Noche/ })).toHaveAccessibleName('Noche, 7 horarios libres')
 
       await chooseDuration(user, '1 h')
       expect(['18:30', '19:00', '19:30'].every(isOff)).toBe(true)
@@ -689,7 +787,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
 
       await user.click(startInput('19:00'))
       expect(startInput('19:00')).not.toBeChecked()
-      expect(startInput('19:00')).toBe(taken)
+      expect(startInput('19:00')).toHaveAccessibleDescription('Ocupado 19:00–20:00')
     })
 
     it('si al cambiar la duración el inicio elegido choca, se deselecciona con error de campo', async () => {
@@ -703,7 +801,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.getByText('Elige otro horario: ese se cruza con un partido confirmado')).toBeInTheDocument()
       await next(user)
       expect(screen.getByRole('heading', { level: 1, name: TITLES.slot })).toBeInTheDocument()
-      await user.click(screen.getByRole('radio', { name: '20:00' }))
+      await user.click(await slotRadio('20:00'))
       expect(screen.queryByText('Elige otro horario: ese se cruza con un partido confirmado')).not.toBeInTheDocument()
     })
 
@@ -716,7 +814,6 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.getByRole('radio', { name: '23:00' })).toHaveAccessibleDescription('Ocupado 00:30–01:30 (día siguiente)')
       await chooseDuration(user, '1 h')
       expect(isOff('23:00')).toBe(false)
-      expect(screen.getByText('La cancha no tiene partidos confirmados este día')).toBeInTheDocument()
     })
 
     it('SCRUM-165 AC-4: con 23:00 elegido, pasar de 60 a 120 min no lo deselecciona (la ventana es solo del inicio)', async () => {
@@ -730,13 +827,29 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(await screen.findByText('sáb 15 mar · 23:00 – dom 16 mar · 01:00')).toBeInTheDocument()
     })
 
-    it('inicios que ya pasaron: deshabilitados con "Ya pasó" y sin etiqueta "Tomado"', async () => {
+    it('SCRUM-165: si la sesión cruza la medianoche, el primer día dice "hoy" y lo pasado es "Ya pasó" (data-past), distinto de "Tomado"', async () => {
+      occupancyWith([{ startAt: '2031-03-02T22:00:00.000Z', endAt: '2031-03-02T23:00:00.000Z' }]) // 19:00–20:00 del 2-mar
       const { user } = renderNew()
-      await toGrid(user, '2031-03-01')
+      await toSlotStep(user)
+      // Pasó la medianoche: ahora son las 12:00 del 2-mar en Chile y la tira (fija al entrar) empieza hoy.
+      vi.setSystemTime(new Date('2031-03-02T15:00:00.000Z'))
+      await user.click(screen.getByRole('radio', { name: '1 h' }))
+      expect(dayInput('2031-03-02')).toHaveAccessibleName('hoy, domingo 2 de marzo')
+      expect(dayInput('2031-03-02').closest('label')).toHaveTextContent('hoy2')
       expect(isOff('12:00')).toBe(true)
-      expect(screen.getByRole('radio', { name: '11:30' })).toHaveAccessibleDescription('Ya pasó')
-      expect(within(screen.getByRole('radio', { name: '11:30' }).closest('label') as HTMLElement).queryByText('Tomado')).toBeNull()
+      openBlockOf('11:30')
+      const past = screen.getByRole('radio', { name: '11:30' })
+      expect(past).toHaveAccessibleDescription('Ya pasó')
+      const pastChip = past.closest('label') as HTMLElement
+      expect(pastChip).toHaveAttribute('data-off')
+      expect(pastChip).toHaveAttribute('data-past')
+      expect(within(pastChip).getByText('Ya pasó')).toHaveAttribute('aria-hidden', 'true')
+      expect(within(pastChip).queryByText('Tomado')).toBeNull()
       expect(isOff('12:30')).toBe(false)
+      const takenChip = startInput('19:00').closest('label') as HTMLElement
+      expect(takenChip).toHaveAttribute('data-off')
+      expect(takenChip).not.toHaveAttribute('data-past')
+      expect(within(takenChip).getByText('Tomado')).toBeInTheDocument()
     })
 
     it('cargando → estado y chips inactivos; error → aviso con Reintentar', async () => {
@@ -752,13 +865,20 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
       await next(user)
       expect(await screen.findByRole('status', { name: 'Cargando horarios…' })).toBeInTheDocument()
-      expect(screen.getByRole('radio', { name: '18:00' })).toBeDisabled()
+      // Las horas se ven de inmediato (deterministas), deshabilitadas; los contadores son pastillas vacías.
+      expect(screen.getByRole('radio', { name: '12:00' })).toBeDisabled()
+      expect(screen.getByRole('radio', { name: '12:00' }).closest('label')).toHaveAttribute('data-loading')
+      expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'true')
+      expect(screen.getByRole('tab', { name: 'Tarde' }).querySelector('.pzb-badge')).toHaveAttribute('data-loading')
 
       rejectFirst(new ApiError('Error interno', 500))
       expect(await screen.findByText(/No pudimos ver la ocupación de la cancha/)).toBeInTheDocument()
-      expect(screen.getByRole('radio', { name: '18:00' })).toBeEnabled()
+      // Con error se puede elegir igual y no hay contadores.
+      expect(screen.getByRole('radio', { name: '12:00' })).toBeEnabled()
+      expect(screen.getByRole('tab', { name: 'Tarde' }).querySelector('.pzb-badge')).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-      expect(await screen.findByText('La cancha no tiene partidos confirmados este día')).toBeInTheDocument()
+      expect(await screen.findByRole('tab', { name: 'Tarde, 12 horarios libres' })).toBeInTheDocument()
+      expect(screen.queryByText(/No pudimos ver la ocupación de la cancha/)).toBeNull()
     })
 
     it('401 en la ocupación cierra la sesión', async () => {
@@ -772,9 +892,18 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
     it('SCRUM-165 AC-1 y AC-2: inicios de 08:00 a 23:00 (31) y sin bloque Madrugada ni su botón', async () => {
       const { user } = renderNew()
       await toGrid(user)
-      const starts = within(screen.getByRole('group', { name: 'Inicio' }))
-        .getAllByRole('radio')
-        .map((radio) => radio.closest('label')?.querySelector('.pzl-chip__time')?.textContent ?? '')
+      // Solo se pinta el bloque abierto: se recorren las tres pestañas.
+      const tabs = screen.getAllByRole('tab')
+      expect(tabs.map((tab) => tab.textContent?.replace(/\d|,.*$/g, '').trim())).toEqual(['Mañana', 'Tarde', 'Noche'])
+      const starts: string[] = []
+      for (const tab of tabs) {
+        fireEvent.click(tab)
+        starts.push(
+          ...within(screen.getByRole('tabpanel'))
+            .getAllByRole('radio')
+            .map((radio) => radio.closest('label')?.querySelector('.pzl-chip__time')?.textContent ?? ''),
+        )
+      }
       expect(starts).toHaveLength(31)
       expect([starts[0], starts[starts.length - 1]]).toEqual(['08:00', '23:00'])
       for (const time of ['00:00', '05:30', '07:30', '23:30']) {
@@ -797,32 +926,80 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.getByRole('radio', { name: '2 h' })).toBeChecked()
     })
 
-    it('cambiar de día limpia el inicio elegido; Enter en el día no lanza', async () => {
+    it('SCRUM-165: cambiar de día conserva la hora si sigue libre y la borra si está tomada; Enter en el día no lanza', async () => {
+      // 14-mar: confirmado 18:00–19:30 en Chile.
+      vi.mocked(getVenueOccupancy).mockImplementation(async (_token, venueId, { from, days = 2 }) => ({
+        venueId,
+        from,
+        days,
+        blocks: from === '2031-03-14' ? [{ startAt: '2031-03-14T21:00:00.000Z', endAt: '2031-03-14T22:30:00.000Z' }] : [],
+      }))
       const { user } = renderNew()
       await toGrid(user)
       await user.click(await slotRadio('18:00'))
-      fireEvent.submit(screen.getByLabelText('Día').closest('form') as HTMLFormElement)
+      const pick = () => document.querySelector('.pzl-pick') as HTMLElement
+      expect(pick()).toHaveAttribute('aria-live', 'polite')
+      expect(pick()).toHaveTextContent('sábado 15 · 18:00 a 19:30')
+      expect(screen.getByTestId('cartel-mini')).toHaveTextContent('sáb 15 · 18:00–19:30')
+      fireEvent.submit(dayInput(DAY).closest('form') as HTMLFormElement)
       expect(createMatch).not.toHaveBeenCalled()
-      fireEvent.change(screen.getByLabelText('Día'), { target: { value: '2031-03-14' } })
-      expect(await slotRadio('18:00')).not.toBeChecked()
+
+      await pickDay(user, '2031-03-13')
+      await waitFor(() => expect(startInput('18:00')).toBeEnabled())
+      expect(startInput('18:00')).toBeChecked()
+      expect(pick()).toHaveTextContent('jueves 13 · 18:00 a 19:30')
+
+      await pickDay(user, '2031-03-14')
+      await waitFor(() => expect(isOff('18:00')).toBe(true))
+      expect(startInput('18:00')).not.toBeChecked()
+      expect(pick()).toHaveTextContent('Elige la hora de inicio')
+      expect(pick()).toHaveAttribute('data-empty')
+      // Se borra sin error de campo y no vuelve al pasar a un día libre.
+      expect(screen.queryByText('Elige otro horario: ese se cruza con un partido confirmado')).toBeNull()
+      await pickDay(user, '2031-03-13')
+      await waitFor(() => expect(startInput('18:00')).toBeEnabled())
+      expect(startInput('18:00')).not.toBeChecked()
     })
 
-    it('SCRUM-129 AC-1: un día fuera de "14 días desde mañana" (input manipulado) → error del día, foco en Día y sin createMatch', async () => {
-      // Antes (SCRUM-115) un día a +1 año caía en el error de horizonte; el rango de 14 días lo ataja antes.
+    it('SCRUM-165: recorrer los días con las flechas pide la ocupación una sola vez, para el día final (debounce 250 ms)', async () => {
+      const { user } = renderNew()
+      await toGrid(user, '2031-03-02')
+      const before = vi.mocked(getVenueOccupancy).mock.calls.length
+      dayInput('2031-03-02').focus()
+      await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+      expect(dayInput('2031-03-05')).toBeChecked()
+      expect(dayInput('2031-03-05')).toHaveFocus()
+      await waitFor(() =>
+        expect(getVenueOccupancy).toHaveBeenLastCalledWith('at-1', 'v-1', { from: '2031-03-05', days: 2 }, expect.any(AbortSignal)),
+      )
+      const froms = vi.mocked(getVenueOccupancy).mock.calls.slice(before).map((call) => call[2].from)
+      expect(froms).toEqual(['2031-03-05'])
+    })
+
+    it('SCRUM-165 AC-3: 23:00 con 2 h → el resumen dice "termina el dom 16 (día siguiente)" y el cartel compacto "(+1)"', async () => {
+      const { user } = renderNew()
+      await toGrid(user)
+      await user.click(screen.getByRole('radio', { name: '2 h' }))
+      await user.click(await slotRadio('23:00'))
+      const pick = document.querySelector('.pzl-pick') as HTMLElement
+      expect(within(pick).getByText('sábado 15 · 23:00 a 01:00')).toHaveClass('pzl-pick__main')
+      expect(within(pick).getByText('termina el dom 16 (día siguiente)')).toHaveClass('pzl-pick__next')
+      expect(screen.getByTestId('cartel-mini')).toHaveTextContent('sáb 15 · 23:00–01:00 (+1) · Cancha Ñuñoa')
+      expect(screen.getByTestId('cartel-mini')).toHaveAttribute('aria-hidden', 'true')
+      expect(screen.getByTestId('cartel-mini')).toHaveTextContent('Los Pumas vs Leones')
+    })
+
+    it('SCRUM-129 AC-1 / SCRUM-165: la tira solo ofrece de mañana a mañana + 13; los bordes son válidos', async () => {
+      // Con radios ya no se puede escribir un día fuera de rango; validateSlot lo sigue cubriendo (reglas puras).
       const { user } = renderNew()
       await toSlotStep(user)
-      for (const day of ['2032-03-01', '2031-03-01', '2031-03-16']) {
-        await pickSlot(user, day, '12:00')
-        await next(user)
-        expect(await screen.findByText(DAY_RANGE_ERROR)).toBeInTheDocument()
-        await waitFor(() => expect(screen.getByLabelText('Día')).toHaveFocus())
-        expect(screen.getByRole('heading', { level: 1, name: TITLES.slot })).toBeInTheDocument()
+      for (const day of ['2031-03-01', '2031-03-16', '2032-03-01']) {
+        expect(document.querySelector(`input[name="match-day"][value="${day}"]`)).toBeNull()
       }
-      expect(createMatch).not.toHaveBeenCalled()
-      // Los bordes del rango (mañana y mañana + 13) son válidos.
       await pickSlot(user, '2031-03-15', '12:00')
       await next(user)
       await heading(TITLES.review)
+      expect(createMatch).not.toHaveBeenCalled()
     })
   })
 
@@ -1111,7 +1288,10 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       // El aviso del 409 no se repite como error de campo.
       expect(screen.queryByText('Elige otro horario: ese se cruza con un partido confirmado')).not.toBeInTheDocument()
 
+      // "Usar 19:30" abre también el bloque de esa hora aunque se esté mirando otro.
+      await user.click(screen.getByRole('tab', { name: /^Tarde/ }))
       await user.click(screen.getByRole('button', { name: 'Usar 19:30' }))
+      expect(screen.getByRole('tab', { name: /^Noche/ })).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByRole('radio', { name: '19:30' })).toBeChecked()
       expect(alertWith('Esa hora se acaba de tomar')).toBeUndefined()
     })

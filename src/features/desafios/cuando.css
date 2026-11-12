@@ -1,0 +1,381 @@
+/*
+ * SCRUM-165 · "¿Cuándo se juega?" (brief y prototipo aprobados de SCRUM-164, Pizarra D6). Solo clases
+ * nuevas; todo lo demás viene de pizarraTokens.css, canchas.css, bandeja.css y lanzar.css.
+ * Solo tokens --pz-*. Solo se animan transform y opacity; data-mode='2d' (canchas.css) las apaga.
+ */
+
+/* ---------- Resumen del versus compacto (mobile y tablet) ---------- */
+
+.pzl-layout > * {
+  min-width: 0;
+}
+
+.pzl-mini-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -16px;
+  padding: 6px 16px;
+  background: var(--pz-carbon);
+}
+
+.pzl-mini {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 14px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzl-mini__crest {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.pzl-mini .pzb-escudo {
+  width: 32px;
+  height: 32px;
+  border-width: 1.5px;
+}
+
+.pzl-mini .pzb-escudo + .pzb-escudo {
+  margin-left: -6px;
+}
+
+.pzl-mini .pzb-escudo__initials {
+  font-size: 11px;
+}
+
+.pzl-mini__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pzl-mini__teams {
+  overflow: hidden;
+  font: 800 15px/1.2 var(--pz-display);
+  font-stretch: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pzl-mini__vs {
+  color: var(--pz-amarillo);
+}
+
+.pzl-mini__meta {
+  overflow: hidden;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pzl-mini__when {
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* El dato nuevo entra como en el cartel grande (pzl-in, 220 ms); inline para que la elipsis funcione. */
+  animation: pzl-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ---------- Paso ---------- */
+
+.pzl-step {
+  gap: 12px;
+}
+
+.pzl-step .pzl-field > legend {
+  margin-bottom: 4px;
+}
+
+.pzl-step .pzl-title {
+  font-size: clamp(26px, 4vw, 44px);
+}
+
+.pzl-legend-row {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pzl-legend-row__aside {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+}
+
+/* ---------- Días (radiogroup horizontal) ---------- */
+
+.pzl-days {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+  list-style: none;
+  /* Pista de "hay más": el borde derecho se desvanece. */
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+.pzl-days::-webkit-scrollbar {
+  display: none;
+}
+
+.pzl-day {
+  position: relative;
+  display: flex;
+  flex: 0 0 56px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 58px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+
+.pzl-day__wd {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pzl-day__num {
+  font: 900 22px/1 var(--pz-display);
+  font-stretch: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzl-day:has(input:checked) {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pzl-day:has(input:checked) .pzl-day__wd {
+  color: var(--pz-tinta);
+}
+
+.pzl-day:has(input:focus-visible) {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: 3px;
+}
+
+/* Fin de semana: subrayado discreto (no es un estado, es orientación). */
+.pzl-day[data-weekend] .pzl-day__wd::after {
+  content: '';
+  display: block;
+  height: 2px;
+  margin-top: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+/* ---------- Bloques (piel .pzb-tabs de la bandeja) ---------- */
+
+.pzl-blocks .pzb-tab {
+  min-height: 48px;
+}
+
+.pzl-blocks .pzb-badge[data-zero] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--pz-tile);
+  color: var(--pz-texto-2);
+}
+
+.pzl-blocks .pzb-badge[data-loading] {
+  background: var(--pz-carbon-claro);
+  color: transparent;
+}
+
+.pzl-block-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+  /* Al cambiar de pestaña el panel entra solo con opacidad (120 ms). */
+  animation: pzl-panel-in 120ms linear both;
+}
+
+.pzl-block-panel > p,
+.pzl-empty > p {
+  margin: 0;
+}
+
+@keyframes pzl-panel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Inicios: estados nuevos ---------- */
+
+/* "Ya pasó": sin borde ni relleno, hora atenuada y etiqueta. Distinto de "Tomado" (discontinuo + tachado). */
+.pzl-chip[data-past] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--pz-texto-2);
+  cursor: not-allowed;
+}
+
+.pzl-chip[data-past] .pzl-chip__time {
+  text-decoration: none;
+}
+
+.pzl-chip[data-loading] {
+  cursor: progress;
+}
+
+.pzl-chip[data-loading] .pzl-chip__time {
+  opacity: 0.55;
+}
+
+/* ---------- Resumen de la elección ---------- */
+
+.pzl-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--pz-amarillo);
+  border-radius: 0 10px 10px 0;
+  background: var(--pz-carbon-claro);
+}
+
+.pzl-pick__main {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzl-pick__next {
+  color: var(--pz-amarillo);
+  font-weight: 700;
+}
+
+.pzl-pick[data-empty] {
+  border-left-color: var(--pz-tile);
+  color: var(--pz-texto-2);
+}
+
+.pzl-note {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+/* ---------- Sin horarios ---------- */
+
+.pzl-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1.5px dashed var(--pz-tile);
+  border-radius: 14px;
+}
+
+.pzl-empty__title {
+  margin: 0;
+  font: 800 18px/1.2 var(--pz-display);
+  font-stretch: 100%;
+}
+
+.pzl-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pzl-empty__actions .pzc-secondary {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+/* ---------- Tamaños ---------- */
+
+/* El contenedor del CartelEnVivo no genera caja: el cartel sigue siendo hijo de la grilla y fijo. */
+.pzl-cartel-box {
+  display: contents;
+}
+
+/* Paso de horario bajo 1024 px: el cartel grande no se ve, pero su resumen accesible (pzc-sr) sigue
+   en el árbol de accesibilidad; se oculta solo visualmente (el resumen compacto es aria-hidden). */
+.pzl-cartel-box.pzl-cartel-desk {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .pzl-chips--starts {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  /* lanzar.css: la regla de 6 columnas de .pzl-chips (≥ 640 px) pisa a .pzl-chips--3 por orden;
+     la duración quedaba en media fila. Se sube la especificidad. */
+  .pzl-chips.pzl-chips--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .pzl-mini-wrap {
+    display: none;
+  }
+
+  .pzl-cartel-box.pzl-cartel-desk {
+    display: contents;
+  }
+
+  /* Desktop: los 14 días como dos semanas (7 × 2), sin scroll horizontal. */
+  .pzl-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .pzl-day {
+    height: 60px;
+  }
+}
+
+/* 320 px: los días siguen en fila; el texto del resumen se recorta con elipsis. */
+@media (max-width: 359px) {
+  .pzl-day {
+    flex-basis: 52px;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzl-day:has(input:checked),
+  .pzl-chip:has(input:checked) {
+    outline: 3px solid Highlight;
+  }
+}
