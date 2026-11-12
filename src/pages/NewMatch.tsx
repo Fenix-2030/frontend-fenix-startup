@@ -2,6 +2,7 @@ import '../styles/pizarraTokens.css'
 import '../features/canchas/canchas.css'
 import '../features/desafios/bandeja.css'
 import '../features/desafios/lanzar.css'
+import '../features/desafios/cuando.css'
 import { track } from '../analytics/events'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -16,6 +17,8 @@ import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
 import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
+import { CartelMini } from '../features/desafios/CartelMini'
+import { DAY_DEBOUNCE_MS } from '../features/desafios/cuando'
 import {
   BLOCK_ERROR,
   DATE_GONE_ERROR,
@@ -26,7 +29,6 @@ import {
   RETIRED_TEXT,
   REVIEW_NOTE,
   SENT_NOTE,
-  SLOT_HONEST_NOTE,
   SPORT_ERROR,
   STEP_TITLES,
   challengeDayBounds,
@@ -36,7 +38,8 @@ import {
   sentTitle,
   takenText,
 } from '../features/desafios/lanzar'
-import type { DaySlot } from '../utils/matchSlots'
+import type { DaySlot, SlotGroupId } from '../utils/matchSlots'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { useVenueOccupancy } from '../hooks/useVenueOccupancy'
 import { ApiError } from '../services/api'
@@ -55,7 +58,7 @@ import {
   MATCH_DEFAULT_DURATION_MINUTES,
   START_HORIZON_ERROR,
 } from '../utils/matchSchedule'
-import { formatSantiagoRange, slotEnd } from '../utils/matchSlots'
+import { buildDaySlots, formatSantiagoRange, slotEnd } from '../utils/matchSlots'
 
 type Step = 'rival' | 'venue' | 'slot' | 'review'
 const STEP_ORDER: readonly Step[] = ['rival', 'venue', 'slot', 'review']
@@ -130,6 +133,10 @@ export function NewMatch() {
   const [dayKey, setDayKey] = useState(bounds.min)
   const [duration, setDuration] = useState<number>(MATCH_DEFAULT_DURATION_MINUTES)
   const [startIso, setStartIso] = useState('')
+  /** SCRUM-165: inicio que se trajo del día anterior; se borra si en el día nuevo está tomado. */
+  const [carriedStart, setCarriedStart] = useState<string | null>(null)
+  /** Pestaña Mañana/Tarde/Noche que eligió la persona (`null` = la de por defecto). */
+  const [blockChoice, setBlockChoice] = useState<SlotGroupId | null>(null)
   const [step, setStep] = useState<Step>('rival')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<{ text: string; retry?: boolean } | null>(null)
@@ -232,11 +239,14 @@ export function NewMatch() {
     (item) => item !== 'review' && (item !== 'venue' || !presetFits || venueChoice !== null || forceVenueStep),
   )
 
-  const { state: occupancy, reload: reloadOccupancy } = useVenueOccupancy(
+  // SCRUM-165: recorrer la tira de días con las flechas no dispara una petición por día.
+  const occupancyDay = useDebouncedValue(dayKey, DAY_DEBOUNCE_MS)
+  const { state: loadedOccupancy, reload: reloadOccupancy } = useVenueOccupancy(
     accessToken,
     (step === 'slot' || step === 'review') && venue !== null ? venue.id : null,
-    dayKey,
+    occupancyDay,
   )
+  const occupancy = occupancyDay === dayKey ? loadedOccupancy : ({ status: 'loading' } as const)
 
   if (accessToken === null) {
     return null // RequireAuth redirige; defensivo.
@@ -247,8 +257,18 @@ export function NewMatch() {
   // Un inicio que pasó a chocar (otra duración, ocupación recargada) o que ya pasó queda
   // deseleccionado, con su error de campo.
   const slotErrors = validateSlot(dayKey, startIso, duration, blocks, now, bounds)
+  // SCRUM-165 (DECISIÓN del dueño): al cambiar de día la hora se conserva si sigue libre; si no, se
+  // borra sin error de campo y el resumen vuelve a "Elige la hora de inicio". Se resuelve al llegar
+  // la ocupación del día nuevo (ajuste de estado durante el render, sin efecto).
+  if (carriedStart !== null && (carriedStart !== startIso || occupancy.status !== 'loading')) {
+    if (carriedStart === startIso && occupancy.status === 'ready' && slotErrors.startAt !== undefined) {
+      setStartIso('')
+    }
+    setCarriedStart(null)
+  }
   const selectedStart = startIso !== '' && slotErrors.startAt === undefined ? startIso : ''
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
+  const venueName = venue?.name ?? null
   const stepIndex = steps.indexOf(step)
 
   function clearError(key: FieldKey): void {
@@ -329,9 +349,13 @@ export function NewMatch() {
   }
 
   function onDayChange(value: string): void {
+    // Otro día: se lleva la misma hora de pared (si existe ese día) y se confirma con su ocupación.
+    const minutes = buildDaySlots(dayKey).find((slot) => slot.start.toISOString() === startIso)?.minutes
+    const carried = minutes === undefined ? undefined : buildDaySlots(value).find((slot) => slot.minutes === minutes)
+    const carriedIso = carried ? carried.start.toISOString() : ''
     setDayKey(value)
-    // Otro día → otra grilla: el inicio elegido ya no vale.
-    setStartIso('')
+    setStartIso(carriedIso)
+    setCarriedStart(carriedIso === '' ? null : carriedIso)
     setConflict(null)
     clearError('day')
     clearError('startAt')
@@ -500,10 +524,16 @@ export function NewMatch() {
       if (item.field === 'rivalTeamId') return OWN_TEAM_ERROR
       if (item.field === 'sport') return SPORT_ERROR
       if (item.field === 'startAt') {
-        if (schedule.startAt) return schedule.startAt
-        if (serverStartHorizon) return START_HORIZON_ERROR
-        if (serverStartWindow) return BACKEND_START_WINDOW_MESSAGE
-        return technical ? DATE_GONE_ERROR : BLOCK_ERROR
+        return (
+          schedule.startAt ??
+          (serverStartHorizon
+            ? START_HORIZON_ERROR
+            : serverStartWindow
+              ? BACKEND_START_WINDOW_MESSAGE
+              : technical
+                ? DATE_GONE_ERROR
+                : BLOCK_ERROR)
+        )
       }
       if (item.field === 'endAt') return technical ? END_BEFORE_START_ERROR : BLOCK_ERROR
       return item.message
@@ -538,6 +568,8 @@ export function NewMatch() {
 
   function applySuggestion(slot: DaySlot): void {
     onStartChange(slot.start.toISOString())
+    // "Usar 21:30" abre también el bloque de esa hora.
+    setBlockChoice(slot.group)
   }
 
   async function confirmRetire(): Promise<void> {
@@ -673,15 +705,29 @@ export function NewMatch() {
       <section className="pzc-detail">
         {backLink}
         <div className="pzl-layout">
-          <CartelEnVivo
-            team={team}
-            rival={rival}
-            venueName={venue?.name ?? null}
-            startIso={selectedStart || null}
-            duration={duration}
-            flying={flying}
-          />
-          <form onSubmit={handleSubmit} noValidate className="pzl-panel">
+          {step === 'slot' ? (
+            <CartelMini
+              team={team}
+              rival={rival}
+              venueName={venueName}
+              dayKey={dayKey}
+              startIso={selectedStart || null}
+              duration={duration}
+            />
+          ) : null}
+          {/* En el paso de horario, bajo 1024 px el cartel grande cede su lugar al compacto (cuando.css).
+              El contenedor es `display: contents` fuera de ese caso: el cartel sigue siendo fijo y no se remonta. */}
+          <div className={step === 'slot' ? 'pzl-cartel-box pzl-cartel-desk' : 'pzl-cartel-box'}>
+            <CartelEnVivo
+              team={team}
+              rival={rival}
+              venueName={venueName}
+              startIso={selectedStart || null}
+              duration={duration}
+              flying={flying}
+            />
+          </div>
+          <form onSubmit={handleSubmit} noValidate className={step === 'slot' ? 'pzl-panel pzl-step' : 'pzl-panel'}>
             <div>
               <p className="pzc-eyebrow" aria-live="polite">
                 {step === 'review' ? 'Revisión' : `Paso ${stepIndex + 1} de ${steps.length}`}
@@ -789,7 +835,6 @@ export function NewMatch() {
 
             {step === 'slot' ? (
               <>
-                <p className="pzc-muted">{SLOT_HONEST_NOTE}</p>
                 {conflict ? (
                   <div role="alert" className="pzl-alert">
                     <p className="pzl-alert__text">{takenText(conflict.venueName, suggestion)}</p>
@@ -809,6 +854,8 @@ export function NewMatch() {
                   onDurationChange={onDurationChange}
                   selectedStart={selectedStart}
                   onStartChange={onStartChange}
+                  block={blockChoice}
+                  onBlockChange={setBlockChoice}
                   hasVenue={venue !== null}
                   occupancy={occupancy}
                   onRetryOccupancy={reloadOccupancy}

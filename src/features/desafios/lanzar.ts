@@ -26,8 +26,8 @@ export const STEP_TITLES = {
   review: 'Tu desafío está listo',
 } as const
 
-export const SLOT_HONEST_NOTE =
-  'Marcamos los horarios con partido confirmado en Fénix. Confirma con la cancha que esté disponible.'
+/** SCRUM-165: acortado y al final del paso (brief SCRUM-164 §4.8). */
+export const SLOT_HONEST_NOTE = 'Marcamos los partidos confirmados en Fénix. Confirma con la cancha.'
 export const REVIEW_NOTE = 'El otro capitán lo recibe en su bandeja y lo acepta o lo rechaza.'
 export const SENT_NOTE = 'Lo verá en su bandeja de Fénix.'
 

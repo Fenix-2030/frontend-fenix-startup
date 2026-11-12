@@ -426,23 +426,6 @@
   text-transform: uppercase;
 }
 
-.pzl-busy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pzl-busy li {
-  padding: 2px 10px;
-  border: 1.5px dashed var(--pz-tile);
-  border-radius: 999px;
-  color: var(--pz-texto-2);
-  font-size: 14px;
-}
-
 /* ---------- Revisión ---------- */
 
 .pzl-review {
