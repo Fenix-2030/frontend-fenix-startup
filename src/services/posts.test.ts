@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
-import { createPost, deletePost, isOffensiveContent, listPosts } from './posts'
+import {
+  cheerPost,
+  createComment,
+  createPost,
+  deleteComment,
+  deletePost,
+  isOffensiveContent,
+  listComments,
+  listPosts,
+  uncheerPost,
+} from './posts'
 
 const BASE = 'https://api.fenix.example'
 
@@ -92,5 +102,41 @@ describe('servicio del muro (contrato /api/posts, SCRUM-169 slice 1)', () => {
     const { url, init } = lastCall(fetchMock)
     expect(url).toBe(`${BASE}/api/posts/p%201%2F2`)
     expect(init.method).toBe('DELETE')
+  })
+
+  it('cheerPost / uncheerPost: PUT y DELETE /api/posts/:id/cheer → contadores', async () => {
+    const fetchMock = mockFetch(ok(200, { status: 'success', data: { cheersCount: 3, cheeredByMe: true } }))
+    await expect(cheerPost('at-1', 'p-1')).resolves.toEqual({ cheersCount: 3, cheeredByMe: true })
+    let call = lastCall(fetchMock)
+    expect(call.url).toBe(`${BASE}/api/posts/p-1/cheer`)
+    expect(call.init.method).toBe('PUT')
+    expect(call.init.body).toBeUndefined()
+
+    mockFetch(ok(200, { status: 'success', data: { cheersCount: 2, cheeredByMe: false } }))
+    const fetchMock2 = vi.mocked(fetch)
+    await expect(uncheerPost('at-1', 'p-1')).resolves.toEqual({ cheersCount: 2, cheeredByMe: false })
+    call = lastCall(fetchMock2 as unknown as ReturnType<typeof vi.fn>)
+    expect(call.init.method).toBe('DELETE')
+  })
+
+  it('listComments: GET /api/posts/:id/comments con limit y cursor; sin query si no hay', async () => {
+    const data = { items: [], nextCursor: null }
+    const fetchMock = mockFetch(ok(200, { status: 'success', data }))
+    await expect(listComments('at-1', 'p-1', { limit: 20, cursor: 'k' })).resolves.toEqual(data)
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/posts/p-1/comments?limit=20&cursor=k`)
+    await listComments('at-1', 'p-1', {})
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/posts/p-1/comments`)
+  })
+
+  it('createComment: POST { body } → 201 CommentView; deleteComment: DELETE → 204', async () => {
+    const fetchMock = mockFetch(ok(201, { status: 'success', data: { id: 'k-1' } }))
+    await expect(createComment('at-1', 'p-1', 'hola')).resolves.toEqual({ id: 'k-1' })
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/posts/p-1/comments`)
+    expect(JSON.parse(String(lastCall(fetchMock).init.body))).toEqual({ body: 'hola' })
+
+    const del = mockFetch(ok(204, null))
+    await expect(deleteComment('at-1', 'p-1', 'k 1')).resolves.toBeUndefined()
+    expect(lastCall(del).url).toBe(`${BASE}/api/posts/p-1/comments/k%201`)
+    expect(lastCall(del).init.method).toBe('DELETE')
   })
 })

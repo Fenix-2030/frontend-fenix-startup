@@ -1,4 +1,4 @@
-import { ApiError, apiDelete, apiGet, apiPost } from './api'
+import { ApiError, apiDelete, apiGet, apiPost, apiPut } from './api'
 import type { MatchStatus } from './matches'
 
 /**
@@ -131,4 +131,81 @@ export async function createPost(accessToken: string, payload: CreatePostPayload
 /** DELETE /api/posts/:postId → 204. */
 export async function deletePost(accessToken: string, postId: string): Promise<void> {
   await apiDelete(postPath(postId), { authToken: accessToken })
+}
+
+/* ---------- Slice 2 (SCRUM-171 BE / SCRUM-173 FE): "¡Vamos!" y comentarios ---------- */
+
+/** Largo máximo de un comentario (1..300 tras trim). */
+export const COMMENT_BODY_MAX = 300
+
+/** Página por defecto de comentarios (el contrato admite 1..50). */
+export const COMMENTS_PAGE_SIZE = 20
+
+export interface CheerState {
+  cheersCount: number
+  cheeredByMe: boolean
+}
+
+export interface CommentView {
+  id: string
+  body: string
+  /** ISO 8601 UTC. */
+  createdAt: string
+  author: PostAuthor
+  /** Autor del comentario o autor de la publicación. */
+  canDelete: boolean
+}
+
+export interface CommentPage {
+  items: CommentView[]
+  nextCursor: string | null
+}
+
+/** PUT /api/posts/:postId/cheer → 200 `{ cheersCount, cheeredByMe: true }` (idempotente). */
+export async function cheerPost(accessToken: string, postId: string): Promise<CheerState> {
+  const envelope = await apiPut<ApiEnvelope<CheerState>>(`${postPath(postId)}/cheer`, undefined, {
+    authToken: accessToken,
+  })
+  return envelope.data
+}
+
+/** DELETE /api/posts/:postId/cheer → 200 `{ cheersCount, cheeredByMe: false }` (idempotente). */
+export async function uncheerPost(accessToken: string, postId: string): Promise<CheerState> {
+  const envelope = await apiDelete<ApiEnvelope<CheerState>>(`${postPath(postId)}/cheer`, { authToken: accessToken })
+  return envelope.data
+}
+
+/** GET /api/posts/:postId/comments?limit=&cursor= — orden `createdAt asc, id asc`. */
+export async function listComments(
+  accessToken: string,
+  postId: string,
+  params: { limit?: number; cursor?: string | null },
+  signal?: AbortSignal,
+): Promise<CommentPage> {
+  const query = new URLSearchParams()
+  if (params.limit !== undefined) {
+    query.set('limit', String(params.limit))
+  }
+  if (params.cursor) {
+    query.set('cursor', params.cursor)
+  }
+  const qs = query.toString()
+  const envelope = await apiGet<ApiEnvelope<CommentPage>>(`${postPath(postId)}/comments${qs ? `?${qs}` : ''}`, {
+    authToken: accessToken,
+    signal,
+  })
+  return envelope.data
+}
+
+/** POST /api/posts/:postId/comments `{ body }` → 201 CommentView. */
+export async function createComment(accessToken: string, postId: string, body: string): Promise<CommentView> {
+  const envelope = await apiPost<ApiEnvelope<CommentView>>(`${postPath(postId)}/comments`, { body }, {
+    authToken: accessToken,
+  })
+  return envelope.data
+}
+
+/** DELETE /api/posts/:postId/comments/:commentId → 204. */
+export async function deleteComment(accessToken: string, postId: string, commentId: string): Promise<void> {
+  await apiDelete(`${postPath(postId)}/comments/${encodeURIComponent(commentId)}`, { authToken: accessToken })
 }

@@ -669,3 +669,96 @@
     text-decoration: underline;
   }
 }
+
+/* ---------- SCRUM-173 · Comentarios desplegables ---------- */
+
+.pzm-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--pz-carbon);
+}
+
+.pzm-comments__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzm-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzm-comment__meta {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzm-comment__body {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pzm-comment__delete {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pz-texto-2);
+  font: 600 14px var(--pz-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pzm-comment__delete:hover {
+  color: var(--pz-texto);
+}
+
+.pzm-comments__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.pzm-comments__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pzm-comments__input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--pzm-borde);
+  border-radius: 10px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font: 400 16px var(--pz-body);
+}
+
+.pzm-comments__input::placeholder {
+  color: var(--pz-texto-2);
+  opacity: 1;
+}
+
+.pzm-comments__error,
+.pzm-comments__form .pzm-counter {
+  flex: 1 1 100%;
+}
