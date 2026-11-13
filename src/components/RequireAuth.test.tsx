@@ -71,10 +71,10 @@ describe('RequireAuth', () => {
     ['/partidos', 'pizarra'],
     ['/partidos/nuevo', 'pizarra'],
     ['/partidos/m-1', 'pizarra'],
+    ['/profile', 'pizarra'],
     ['/teams', 'pizarra'],
     ['/teams/new', 'losa'],
     ['/teams/t-1', 'losa'],
-    ['/profile', 'losa'],
     ['/venues/new', 'losa'],
     ['/venues/v-1/edit', 'losa'],
   ])('carga de sesión en %s: fondo %s, igual al de la pantalla', (path, tone) => {

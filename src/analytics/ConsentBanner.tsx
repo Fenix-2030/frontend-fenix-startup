@@ -82,12 +82,19 @@ export function ConsentBanner() {
 }
 
 /** Enlace para volver a elegir. No aparece si la app no mide. */
-export function CookieSettingsButton({ className = '' }: { className?: string }) {
+export function CookieSettingsButton({
+  className = '',
+  variant,
+}: {
+  className?: string
+  /** SCRUM-134: `pizarra` = enlace `.pzl-link` (pantallas Pizarra); sin valor, el estilo anterior. */
+  variant?: 'pizarra'
+}) {
   if (!isAnalyticsEnabled()) return null
   return (
     <button
       type="button"
-      className={`${buttonClass('link')} ${className}`}
+      className={`${variant === 'pizarra' ? 'pzl-link' : buttonClass('link')} ${className}`}
       onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_EVENT))}
     >
       Preferencias de cookies
