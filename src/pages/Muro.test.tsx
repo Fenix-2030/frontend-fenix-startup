@@ -41,6 +41,8 @@ vi.mock('../services/users', () => ({ getMe: vi.fn() }))
 vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
 vi.mock('../services/matches', () => ({ listMatches: vi.fn() }))
 
+const ISO_WITH_SECONDS_Z = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
+
 const OFFENSIVE = 'Eso no se publica. Se comenta como en la cancha: con respeto y sin funar a nadie.'
 
 const me = {
@@ -170,7 +172,33 @@ describe('Muro (SCRUM-172)', () => {
       expect(within(next).getByText('sáb 26 oct · 18:00 · Cancha Ñuñoa')).toBeInTheDocument()
       expect(within(next).getByText('CONFIRMADO ✓')).toBeInTheDocument()
       expect(within(next).getByRole('link', { name: 'Ver partido' })).toHaveAttribute('href', '/partidos/m-next')
-      expect(listMatches).toHaveBeenCalledWith('at-1', { scope: 'all', limit: 50 }, expect.any(AbortSignal))
+      expect(listMatches).toHaveBeenCalledWith(
+        'at-1',
+        { scope: 'all', from: expect.stringMatching(ISO_WITH_SECONDS_Z), limit: 50 },
+        expect.any(AbortSignal),
+      )
+    })
+
+    it('SCRUM-180 AC1/AC2: pide from=ahora; con 60 partidos pasados el próximo confirmado igual aparece', async () => {
+      const NOW = '2026-11-13T20:00:00.000Z'
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) })
+      const past = Array.from({ length: 60 }, (_, i) =>
+        makeMatch({ id: `m-past-${i}`, status: 'confirmado', startAt: '2026-01-01T12:00:00.000Z' }),
+      )
+      const future = makeMatch({ id: 'm-next', status: 'confirmado' })
+      // El backend respeta `from` (startAt >= from) y limit: sin `from`, el tope de 50 dejaría afuera al futuro.
+      vi.mocked(listMatches).mockImplementation(async (_token: string, params: MatchListParams) => {
+        if (params.scope === 'received') return { matches: [], total: 0, limit: 1, offset: 0 }
+        const all = [...past, future].filter((m) => !params.from || m.startAt >= params.from)
+        return { matches: all.slice(0, params.limit), total: all.length, limit: params.limit ?? 20, offset: 0 }
+      })
+      renderMuro()
+
+      const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+      expect(await within(next).findByText('Halcones')).toBeInTheDocument()
+      expect(within(next).getByRole('link', { name: 'Ver partido' })).toHaveAttribute('href', '/partidos/m-next')
+      const call = vi.mocked(listMatches).mock.calls.find(([, params]) => params.scope === 'all')
+      expect(call?.[1]).toEqual({ scope: 'all', from: NOW, limit: 50 })
     })
 
     it('sin partidos agendados: texto y enlace a lanzar desafío; si falla, lo dice', async () => {

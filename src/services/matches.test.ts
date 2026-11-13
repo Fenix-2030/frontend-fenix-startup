@@ -66,6 +66,14 @@ describe('servicio de partidos (contrato /api/matches)', () => {
     expect(init.signal).toBe(controller.signal)
   })
 
+  it('listMatches: envía from (ISO) junto a scope y limit; sin from la URL no lo lleva', async () => {
+    const fetchMock = mockFetch(ok(200, { status: 'success', data: { matches: [], total: 0, limit: 50, offset: 0 } }))
+    await listMatches('at-1', { scope: 'all', from: '2030-10-26T21:00:00.000Z', limit: 50 })
+    expect(lastCall(fetchMock).url).toBe(`${BASE}/api/matches?scope=all&from=2030-10-26T21%3A00%3A00.000Z&limit=50`)
+    await listMatches('at-1', { scope: 'received', status: 'propuesto', limit: 1 })
+    expect(lastCall(fetchMock).url).not.toContain('from=')
+  })
+
   it('listMatches sin parámetros no agrega query string', async () => {
     const fetchMock = mockFetch(ok(200, { status: 'success', data: { matches: [], total: 0, limit: 20, offset: 0 } }))
     await listMatches('at-1', {})

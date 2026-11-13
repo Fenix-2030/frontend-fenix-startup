@@ -7,7 +7,7 @@ import type { TeamSummary } from '../../services/teams'
 import { getMe } from '../../services/users'
 import type { Me } from '../../services/users'
 
-/** Tope del contrato de /api/matches: la lista llega por `startAt asc`. */
+/** Tope del contrato de /api/matches: la lista llega por `startAt asc` y, con `from`, solo trae los que empiezan desde ahora. */
 const MATCHES_LIMIT = 50
 
 export type Loadable<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; value: T }
@@ -52,7 +52,9 @@ export function useMuroContext(accessToken: string): MuroContext {
         if (!signal.aborted) setTeams({ status: 'ready', value })
       })
       .catch(onError(setTeams))
-    listMatches(accessToken, { scope: 'all', limit: MATCHES_LIMIT }, signal)
+    // SCRUM-180: el filtro de futuros lo hace la base (`from`), no el cliente: con más de 50
+    // partidos pasados el límite ya no deja afuera a los próximos.
+    listMatches(accessToken, { scope: 'all', from: new Date().toISOString(), limit: MATCHES_LIMIT }, signal)
       .then((data) => {
         if (!signal.aborted) setMatches({ status: 'ready', value: data.matches })
       })
