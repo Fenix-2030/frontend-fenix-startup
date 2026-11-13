@@ -156,6 +156,34 @@ describe('SCRUM-179 AC-4 · accesibilidad de Modal sobre Base UI', () => {
     expect(trigger).toHaveFocus()
   })
 
+  it('SCRUM-136 AC3: con la variante Pizarra (Combobox de Base UI) el Escape tampoco cierra el modal', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    function PickerInModal() {
+      const [value, setValue] = useState<string[]>([])
+      return (
+        <div className="pz-app">
+          <Modal title="Editar equipo" onClose={onClose}>
+            <ComunaPicker id="comunas" label="Comunas" value={value} onChange={setValue} variant="pizarra" />
+          </Modal>
+        </div>
+      )
+    }
+    render(<PickerInModal />)
+    const input = await findReadyCombobox('Comunas')
+    input.focus()
+    await user.keyboard('{ArrowDown}')
+    // La lista vive dentro del diálogo (portal en el lugar): no queda inerte por el modal.
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByRole('listbox'))
+    await user.keyboard('{Enter}{Escape}')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
   it('el Escape de ComunaPicker (lista abierta o búsqueda) NO cierra el modal padre', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()

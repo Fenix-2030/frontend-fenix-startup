@@ -189,9 +189,11 @@ describe('Register', () => {
     expect(screen.getByLabelText('Contraseña').className).toContain('pzl-input')
     expect(screen.getByRole('button', { name: 'Crear cuenta' }).className).toContain('pzc-cta')
     expect(document.querySelector('.max-w-sm')).toBeNull()
-    // D-b: las clases internas de ComunaPicker (dentro de .pzl-paper) quedan exceptuadas.
-    const legacy = Array.from(document.querySelectorAll('.h-11')).filter((el) => !el.closest('.pzl-paper'))
-    expect(legacy).toEqual([])
+    // SCRUM-136: sin excepciones; ComunaPicker va en variante Pizarra (sin .pzl-paper ni clases Multicancha).
+    expect(document.querySelector('.pzl-paper')).toBeNull()
+    const legacy = /(^|[-:/ ])(tiza|losa|pasto|asfalto|superficie|cancha|cono-texto|shadow-pintada|rounded-cancha)(\b|$)/
+    const offenders = Array.from(root?.querySelectorAll('*') ?? []).filter((el) => legacy.test(el.getAttribute('class') ?? ''))
+    expect(offenders.map((el) => el.outerHTML.slice(0, 80))).toEqual([])
   })
 
   it('AC-D1: no se puede registrar sin comunas (error junto al campo y foco en el selector)', async () => {
@@ -291,13 +293,14 @@ describe('Register', () => {
   })
 
   describe('Pizarra (SCRUM-132)', () => {
-    it('el selector de comunas va dentro de una tarjeta .pzl-paper (D-b) con su hint asociado', async () => {
+    it('SCRUM-136 AC4: el selector de comunas es la variante Pizarra, sin tarjeta .pzl-paper, con su hint asociado', async () => {
       renderPage()
       const combobox = await findReadyCombobox('Comunas donde juegas')
-      const paper = combobox.closest('.pzl-paper')
-      expect(paper).not.toBeNull()
-      expect(paper?.closest('form')).not.toBeNull()
-      expect(within(paper as HTMLElement).getByText(/Elige hasta 5/)).toBeInTheDocument()
+      expect(combobox.closest('.pzl-paper')).toBeNull()
+      expect(combobox.closest('[data-variant="pizarra"]')).not.toBeNull()
+      expect(combobox.closest('form')).not.toBeNull()
+      expect(combobox).toHaveClass('pzl-input')
+      expect(combobox).toHaveAccessibleDescription(/Elige hasta 5/)
     })
 
     it('errores por campo: pzl-error con aria-describedby y aria-invalid; el foco va al nombre', async () => {

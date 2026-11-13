@@ -158,23 +158,22 @@ export function Register() {
           disabled={submitting}
           variant="pizarra"
         />
-        {/* D-b · ComunaPicker compartido: va en una tarjeta hueso, como en NewMatch; su CSS no cambia. */}
-        <div className="pzl-paper">
-          <ComunaPicker
-            id="comunaIds"
-            label="Comunas donde juegas"
-            value={comunaIds}
-            onChange={(ids) => {
-              setComunaIds(ids)
-              if (fieldErrors.comunaIds && ids.length > 0) {
-                setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
-              }
-            }}
-            hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
-            error={fieldErrors.comunaIds}
-            disabled={submitting}
-          />
-        </div>
+        {/* SCRUM-136 · ComunaPicker en variante Pizarra (Combobox de Base UI): sin la tarjeta hueso. */}
+        <ComunaPicker
+          id="comunaIds"
+          label="Comunas donde juegas"
+          value={comunaIds}
+          onChange={(ids) => {
+            setComunaIds(ids)
+            if (fieldErrors.comunaIds && ids.length > 0) {
+              setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
+            }
+          }}
+          hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
+          error={fieldErrors.comunaIds}
+          disabled={submitting}
+          variant="pizarra"
+        />
         <button type="submit" disabled={submitting} className="pzc-cta pza-submit">
           {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
         </button>
