@@ -1,0 +1,145 @@
+# Lighthouse CI (SCRUM-182 · épica SCRUM-181 "Lighthouse 100")
+
+Lighthouse corre en CI en cada PR a `develop`/`main`, en cada push y a mano (`workflow_dispatch`), en el
+job **`lighthouse`** de `.github/workflows/ci.yml`. Es un job **separado y en paralelo** al job `ci`
+(lint · test · build · audit), que no cambia. Mide **8 URLs × mobile/desktop × 3 corridas** (48
+corridas) y falla si una categoría de una URL queda bajo su umbral.
+
+## Línea base
+
+- **Fecha:** 2026-11-13 · **SHA de `develop`:** `60240484` (`6024048`, PR #81)
+- **Herramientas:** `@lhci/cli` 0.16.1 (Lighthouse 13.6.0) · Google Chrome for Testing 153.0.8010.12
+  (headless) · Node 22
+- **Dónde:** entorno de desarrollo del agente (Linux, sin el runner `wsl-fenix-1`). Los puntajes del
+  runner pueden diferir, sobre todo en performance (ver "Ruido").
+- **Valor:** puntaje × 100 de la corrida representativa (`median-run`, la que evalúa `lhci assert`).
+  En las 16 combinaciones URL/preset coincide con la mediana de cada categoría por separado.
+
+| # | URL | Sesión | Mobile P | Mobile A | Mobile BP | Mobile SEO | Desktop P | Desktop A | Desktop BP | Desktop SEO |
+| --- | --- | --- | --: | --: | --: | --: | --: | --: | --: | --: |
+| 1 | `/` | anónima | 92 | 100 | 96 | 82 | 100 | 100 | 96 | 82 |
+| 2 | `/login` | anónima | 100 | 100 | 96 | 82 | 100 | 100 | 96 | 82 |
+| 3 | `/registro` | anónima | 100 | 100 | 96 | 82 | 100 | 100 | 96 | 82 |
+| 4 | `/muro` | mock | 90 | 100 | 100 | 82 | 100 | 100 | 100 | 82 |
+| 5 | `/teams` | mock | 100 | 100 | 100 | 82 | 100 | 100 | 100 | 82 |
+| 6 | `/profile` | mock | 90 | 100 | 100 | 82 | 100 | 100 | 100 | 82 |
+| 7 | `/partidos/:id` (El Desafío) | mock | 92 | 100 | 100 | 82 | 100 | 100 | 100 | 82 |
+| 8 | `/partidos/nuevo` | mock | 92 | 100 | 100 | 82 | 99 | 100 | 100 | 82 |
+
+P = performance · A = accessibility · BP = best-practices · SEO = seo.
+
+Corridas de performance mobile (para dimensionar el ruido): `/` 93/92/92 · `/muro` 87/90/90 ·
+`/profile` 90/90/90 · `/partidos/:id` 92/100/92 · `/partidos/nuevo` 100/91/92; el resto 100/100/100.
+Desktop: 100 en las tres corridas, salvo `/partidos/nuevo` 99/99/99.
+
+### Qué falta para 100 (para SCRUM-183 a 186)
+
+| Categoría | Auditorías que fallan | Dónde |
+| --- | --- | --- |
+| SEO (82) | `meta-description` (no hay `<meta name="description">`) y `robots-txt` (no existe `public/robots.txt`: `serve` reescribe `/robots.txt` a `index.html`, que no es un robots válido) | las 8 URLs |
+| Best Practices (96) | `errors-in-console`: el `POST /api/auth/refresh` responde 401 a un visitante sin sesión y Chrome lo registra como error de red. Es lo mismo que pasa en producción | `/`, `/login`, `/registro` |
+| Performance mobile (90–92) | LCP/TBT del bundle principal (Vite avisa de un chunk > 500 kB) | `/`, `/muro`, `/profile`, `/partidos/*` |
+| Accessibility | — (100 en todas) | — |
+
+Lighthouse 13 trae además la categoría `agentic-browsing` (50 en la base): no se evalúa.
+
+## Umbrales aplicados
+
+Viven en **`lighthouse/thresholds.json`** (un umbral por preset × URL × categoría) y **solo pueden
+subir**: una tarjeta que baje uno se rechaza en review. Regla:
+
+- **Accessibility, Best Practices y SEO:** línea base redondeada hacia abajo al múltiplo de 0.05
+  (0.96 → 0.95, 0.82 → 0.80, 1.00 → 1.00). Estas categorías son deterministas.
+- **Performance:** la misma regla **y un escalón más abajo (−0.05)**. Motivo medido: en una segunda
+  corrida sobre el mismo build y la misma máquina, `/muro` mobile dio 0.87 contra una base de 0.90,
+  así que el umbral 0.90 habría dado un rojo falso. Las tarjetas de performance (SCRUM-183) suben estos
+  valores a medida que dejen margen real.
+
+| URL | Mobile P | Mobile A | Mobile BP | Mobile SEO | Desktop P | Desktop A | Desktop BP | Desktop SEO |
+| --- | --: | --: | --: | --: | --: | --: | --: | --: |
+| `/` | 0.85 | 1.00 | 0.95 | 0.80 | 0.95 | 1.00 | 0.95 | 0.80 |
+| `/login` | 0.95 | 1.00 | 0.95 | 0.80 | 0.95 | 1.00 | 0.95 | 0.80 |
+| `/registro` | 0.95 | 1.00 | 0.95 | 0.80 | 0.95 | 1.00 | 0.95 | 0.80 |
+| `/muro` | 0.85 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
+| `/teams` | 0.95 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
+| `/profile` | 0.85 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
+| `/partidos/:id` | 0.85 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
+| `/partidos/nuevo` | 0.85 | 1.00 | 1.00 | 0.80 | 0.90 | 1.00 | 1.00 | 0.80 |
+
+## Cómo funciona
+
+| Pieza | Qué hace |
+| --- | --- |
+| `npm run lhci:build` | `npm run build` con `VITE_API_URL=http://127.0.0.1:4010` (y `VITE_GTM_ID`/`VITE_GOOGLE_CLIENT_ID` vacíos). Este build **nunca se despliega**; el de Heroku/Netlify sigue pasando por `check-build-env.mjs` (exige https) |
+| `scripts/lhci-mock-api.mjs` | API de mentira con `node:http`, sin dependencias, en `127.0.0.1:4010`. Responde con la forma real del contrato (`src/services/*.ts`) y datos ficticios para que cada pantalla se pinte completa. CORS con origen exacto y `credentials`. **Ruta sin mock = 501**, que se registra y hace fallar el job |
+| `scripts/lhci-serve.mjs` | `startServerCommand` de LHCI: levanta el mock y sirve `dist/` con `serve --config serve.json` (mismas cabeceras y rewrites SPA que producción) en **:4173** (con sesión) y **:4174** (anónimo) |
+| `lighthouse/lhci-config.cjs` | URLs, presets y aserciones (`minScore` con `aggregationMethod: "median-run"` por URL) |
+| `lighthouserc.mobile.cjs` / `lighthouserc.desktop.cjs` | Config de cada preset (mobile = el de Lighthouse por defecto; desktop = `preset: "desktop"`) |
+| `scripts/lhci-run.mjs` (`npm run lhci`) | `lhci autorun` por preset, revisa el registro del mock y escribe `lhci-report/summary.md` (también en el resumen del job) |
+
+**Sesión.** La app pide `POST /api/auth/refresh` al montar. El mock responde 200 (token de mentira,
+sin cookie) a las peticiones que vienen de `http://127.0.0.1:4173` y **401** a las que vienen de
+`http://127.0.0.1:4174`. Las pantallas públicas (`/`, `/login`, `/registro`) se miden en :4174 porque
+**la landing sí cambia según la sesión**: con sesión `/` redirige a `/muro` (SCRUM-172). `ANON=1`
+fuerza el modo anónimo para todo (útil en local).
+
+**Una pantalla nueva que llama a la API** necesita su ruta en la tabla `routes` de
+`scripts/lhci-mock-api.mjs`; si no, el job falla con `la API de mentira respondió 501 a rutas sin mock: GET /api/…`.
+
+**Qué no mide (validable solo en prod):** HTTPS real, latencia real del backend, cabeceras del
+servidor de producción y los scripts de terceros que el build de producción sí carga (Google Tag
+Manager con consentimiento y Google Sign-In). Para eso, PageSpeed Insights sobre producción tras el deploy.
+
+## Correr en local
+
+```bash
+npm ci
+npm run lhci:build                                  # build contra el mock
+CHROME_PATH=/usr/bin/google-chrome npm run lhci     # 48 corridas, ~9 min
+LHCI_PRESETS=mobile npm run lhci                    # un solo preset, ~4–5 min
+```
+
+Reportes: `lhci-report/<preset>/*.report.html` (uno por corrida), `lhci-report/<preset>/manifest.json`,
+`lhci-report/mock-api-<preset>.json` (registro del mock) y `lhci-report/summary.md`. Para mirar una
+pantalla a mano: `node scripts/lhci-serve.mjs` y abre `http://127.0.0.1:4173/muro`.
+
+## Chrome en el runner
+
+`@lhci/cli` no trae Chrome. El paso "Resolver Chrome" del job lo busca en este orden:
+
+1. `CHROME_PATH`, si apunta a un ejecutable.
+2. `google-chrome-stable`, `google-chrome`, `chromium` o `chromium-browser` en el `PATH`.
+3. Si no hay ninguno: instala **Chrome for Testing** de la versión mayor fijada en el job
+   (`LHCI_CHROME_BUILD: '153'`) con `@puppeteer/browsers` (ya viene con `@lhci/cli`, sin descargas de npm)
+   en `$RUNNER_TOOL_CACHE/chrome-lhci`, que persiste entre runs:
+
+   ```bash
+   npx --no-install browsers install chrome@153 --path "$RUNNER_TOOL_CACHE/chrome-lhci" --format '{{path}}'
+   ```
+
+Chrome corre con `--headless=new --no-sandbox --disable-dev-shm-usage` (WSL2 y usuario sin sandbox).
+El workflow no usa `sudo`. Si en el runner faltan librerías del sistema (el error dice p. ej.
+`error while loading shared libraries: libnss3.so`), el dueño del runner las instala una vez:
+
+```bash
+sudo apt-get update && sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+  libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 \
+  libpango-1.0-0 libcairo2 fonts-liberation
+```
+
+Para que las comparaciones sean estables conviene que el runner use siempre el mismo Chrome: anota la
+versión que imprime el paso (`--version`) al subir `LHCI_CHROME_BUILD`.
+
+## Tiempo del job
+
+- **Medido en el entorno del agente:** 517 s de `lhci` (258 s por preset) + build ≈ **9 min**.
+- **Runner `wsl-fenix-1`:** se anota aquí con el primer run del job (ver el PR de SCRUM-182).
+- Meta ≤ 15 min, `timeout-minutes: 25`. Si en el runner pasa de 15 min, la propuesta (en un PR, no por
+  cuenta propia) es bajar a 1 corrida las URLs de la misma plantilla, sin quitar presets ni categorías.
+
+## Reporte del CI
+
+El job sube el artefacto **`lighthouse-report`** (`actions/upload-artifact@v4`, `if: always()`,
+14 días) con el contenido de `lhci-report/`. Sin `temporary-public-storage`, sin servidor LHCI y sin
+tokens ni secretos. Un rojo nombra en el log el preset (`=== Lighthouse CI · preset mobile ===`), la URL,
+la categoría, el umbral (`expected`) y el puntaje (`found`), y lo repite en `summary.md`.

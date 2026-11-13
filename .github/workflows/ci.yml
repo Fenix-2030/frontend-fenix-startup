@@ -44,3 +44,58 @@ jobs:
 
       - name: npm audit (altas y críticas bloquean)
         run: npm audit --audit-level=high
+
+  # SCRUM-182 · Lighthouse CI (épica SCRUM-181). Job SEPARADO y en paralelo a `ci`, que no crece.
+  # 8 URLs × mobile/desktop × 3 corridas contra un build servido con `serve.json` y una API de
+  # mentira (scripts/lhci-mock-api.mjs). Sin servicios externos ni tokens. Ver docs/LIGHTHOUSE.md.
+  lighthouse:
+    name: lighthouse (mobile · desktop)
+    runs-on: [self-hosted, linux, fenix]
+    timeout-minutes: 25
+    env:
+      # Chrome fijo para que los puntajes sean comparables entre runs (solo si el runner no trae uno).
+      LHCI_CHROME_BUILD: '153'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --no-fund
+
+      - name: Build contra la API de mentira (no se despliega)
+        run: npm run lhci:build
+
+      - name: Resolver Chrome
+        run: |
+          set -euo pipefail
+          chrome="${CHROME_PATH:-}"
+          if [ -z "$chrome" ] || [ ! -x "$chrome" ]; then
+            chrome=""
+            for candidate in google-chrome-stable google-chrome chromium chromium-browser; do
+              if command -v "$candidate" >/dev/null 2>&1; then chrome="$(command -v "$candidate")"; break; fi
+            done
+          fi
+          if [ -z "$chrome" ]; then
+            # Sin Chrome en el runner: Chrome for Testing en la caché de herramientas del runner
+            # (persiste entre runs). Sin sudo: si faltan librerías del sistema, ver docs/LIGHTHOUSE.md.
+            cache_dir="${RUNNER_TOOL_CACHE:-$HOME/.cache}/chrome-lhci"
+            chrome="$(npx --no-install browsers install "chrome@${LHCI_CHROME_BUILD}" --path "$cache_dir" --format '{{path}}' | tail -n 1)"
+          fi
+          "$chrome" --version
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+
+      - name: Lighthouse CI (umbrales en lighthouse/thresholds.json)
+        run: npm run lhci
+
+      - name: Subir reporte
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: lhci-report/
+          retention-days: 14
+          if-no-files-found: warn

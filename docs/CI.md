@@ -46,6 +46,8 @@ Más capacidad: repite el paso 2 en otra carpeta (`~/actions-runner-2`) con `--n
 - **Backend**: typecheck, lint, tests unitarios (cobertura ≥ 60 %), `npm audit` y, si existe el
   secreto `TEST_DATABASE_URL`, tests de integración contra Postgres.
 - **Frontend**: lint (0 warnings), tests (cobertura ≥ 60 %), build (`tsc` + vite) y `npm audit`.
+  En paralelo, el job `lighthouse` mide 8 URLs en mobile y desktop contra umbrales que solo suben
+  (SCRUM-182, ver [LIGHTHOUSE.md](LIGHTHOUSE.md)); necesita Chrome en el runner o lo instala solo.
 
 ## Tests de integración (backend, opcional pero recomendado)
 
