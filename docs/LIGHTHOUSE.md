@@ -111,7 +111,8 @@ pantalla a mano: `node scripts/lhci-serve.mjs` y abre `http://127.0.0.1:4173/mur
 2. `google-chrome-stable`, `google-chrome`, `chromium` o `chromium-browser` en el `PATH`.
 3. Si no hay ninguno: instala **Chrome for Testing** de la versión mayor fijada en el job
    (`LHCI_CHROME_BUILD: '153'`) con `@puppeteer/browsers` (ya viene con `@lhci/cli`, sin descargas de npm)
-   en `$RUNNER_TOOL_CACHE/chrome-lhci`, que persiste entre runs:
+   en `$RUNNER_TOOL_CACHE/chrome-lhci`, que persiste entre runs. El zip se extrae con `yauzl`
+   (devDependency), porque el runner `wsl-fenix-1` no tiene `unzip` (primer run del job, 2026-11-13):
 
    ```bash
    npx --no-install browsers install chrome@153 --path "$RUNNER_TOOL_CACHE/chrome-lhci" --format '{{path}}'
