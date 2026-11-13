@@ -84,6 +84,8 @@ export interface MatchListData {
 export interface MatchListParams {
   scope?: MatchScope
   status?: MatchStatus
+  /** SCRUM-175: solo partidos con `startAt >= from` (ISO 8601 con segundos y `Z` u offset). */
+  from?: string
   limit?: number
   offset?: number
 }
@@ -113,7 +115,7 @@ export async function createMatch(accessToken: string, payload: CreateMatchPaylo
   return envelope.data
 }
 
-/** GET /api/matches?scope=&status=&limit=&offset= — orden por startAt ascendente. */
+/** GET /api/matches?scope=&status=&from=&limit=&offset= — orden por startAt ascendente. */
 export async function listMatches(
   accessToken: string,
   params: MatchListParams,
@@ -125,6 +127,9 @@ export async function listMatches(
   }
   if (params.status) {
     query.set('status', params.status)
+  }
+  if (params.from) {
+    query.set('from', params.from)
   }
   if (params.limit !== undefined) {
     query.set('limit', String(params.limit))
