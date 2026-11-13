@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
+import { Dialog } from '@base-ui/react/dialog'
 
 export interface ModalProps {
   title: string
@@ -24,15 +25,27 @@ const FOCUSABLE_SELECTOR = [
   'select:not([disabled])',
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
-].join(',')
+]
+  // Las guardas de foco de Base UI (tabindex=0) no cuentan como destino.
+  .map((selector) => `${selector}:not([data-base-ui-focus-guard])`)
+  .join(',')
 
 /**
- * Modal accesible del design system: role=dialog + aria-modal, título
- * referenciado por aria-labelledby, foco inicial en el botón cerrar,
- * cierre con Escape o click en el overlay (bloqueable con closeDisabled),
- * focus trap (Tab/Shift+Tab ciclan dentro) y restauración del foco al
- * elemento previo al desmontar (o a returnFocusFallbackRef si ese elemento
- * ya no existe).
+ * Modal accesible del design system, sobre el Dialog de Base UI (SCRUM-179; las mismas
+ * primitivas que `ui/dialog`, con las clases Multicancha de siempre).
+ * API pública sin cambios: montado = abierto; el padre lo desmonta para cerrarlo.
+ *
+ * Base UI aporta role=dialog, aria-labelledby desde el título, Escape (respeta el
+ * stopPropagation de ComunaPicker), resto de la página aria-hidden/inert, bloqueo de scroll y
+ * guardas de foco. Aquí se conserva lo propio, con el mismo comportamiento síncrono de antes:
+ * aria-modal, foco inicial en ✕ (o en el contenedor si ✕ está deshabilitado), Tab/Shift+Tab en
+ * los bordes, restauración del foco (con el destino alternativo D2), cierre bloqueable con
+ * closeDisabled y click en el overlay.
+ *
+ * El portal se monta EN EL LUGAR del componente (no en <body>): así el modal sigue dentro del
+ * scope de su pantalla (`.pz-app`, `.pzd [role=dialog] :focus-visible`…) y se ve igual que antes.
+ * El aspecto es el Multicancha de siempre (sin regresión visual); el tema Pizarra lo usa
+ * `ui/dialog` para los diálogos nuevos (adopción incremental).
  */
 export function Modal({
   title,
@@ -41,55 +54,27 @@ export function Modal({
   returnFocusFallbackRef,
   children,
 }: ModalProps) {
-  const titleId = useId()
-  const dialogRef = useRef<HTMLDivElement>(null)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  // Última versión de la prop, leída en el cleanup del efecto de montaje.
-  const fallbackRef = useRef(returnFocusFallbackRef)
-  useEffect(() => {
-    fallbackRef.current = returnFocusFallbackRef
-  }, [returnFocusFallbackRef])
+  // Elemento con foco al abrir, leído en el primer render (antes de que nada mueva el foco).
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  )
 
-  // Foco inicial + restauración: corren UNA vez (mount/unmount). El robo de
-  // foco del input en cada re-render del padre (review S4) venía de que este
-  // efecto dependía de onClose; ahora onClose solo re-registra el listener.
-  useEffect(() => {
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    closeRef.current?.focus()
-    // Con el botón ✕ deshabilitado (busy) no hay a dónde enfocar: el foco va al
-    // contenedor del diálogo (tabIndex=-1) para no escaparse al documento.
-    if (!dialogRef.current?.contains(document.activeElement)) {
-      dialogRef.current?.focus()
-    }
-    return () => {
-      // D2: si el disparador se desmontó mientras el modal estaba abierto,
-      // focus() sobre un nodo desconectado es un no-op y el foco quedaría en
-      // <body>; en ese caso se usa el destino alternativo provisto por el padre.
-      if (previouslyFocused?.isConnected) {
-        previouslyFocused.focus()
-        return
-      }
-      fallbackRef.current?.current?.focus()
-    }
-  }, [])
-
+  // Tab/Shift+Tab en los bordes: se resuelve aquí, síncrono, antes de que el navegador mueva el
+  // foco (las guardas de Base UI redirigen un tick después y quedan de respaldo para el foco que
+  // llega desde fuera, p. ej. el cursor virtual de un lector de pantalla).
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        if (!closeDisabled) {
-          onClose()
-        }
+      const dialog = popupRef.current
+      if (event.key !== 'Tab' || !dialog) {
         return
       }
-      if (event.key !== 'Tab') {
-        return
-      }
-      const dialog = dialogRef.current
-      if (!dialog) {
-        return
-      }
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      // Base UI pone tabindex=0 también en su ✕ deshabilitado: se descarta todo lo `disabled`.
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) => !element.hasAttribute('disabled'),
+      )
       if (focusable.length === 0) {
         // Nada enfocable (p. ej. busy): Tab no debe salir del diálogo.
         event.preventDefault()
@@ -111,41 +96,102 @@ export function Modal({
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onClose, closeDisabled])
+  }, [])
+
+  function handleOpenChange(open: boolean) {
+    if (!open && !closeDisabled) {
+      onClose()
+    }
+  }
+
+  function handleOverlayClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget && !closeDisabled) {
+      onClose()
+    }
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-asfalto/70 p-4"
-      onClick={closeDisabled ? undefined : onClose}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-cancha bg-superficie p-5 shadow-pintada focus:outline-none sm:p-6"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="pt-2 text-t3 titulo text-asfalto">
-            {title}
-          </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            disabled={closeDisabled}
-            aria-label="Cerrar"
-            className="-mt-1 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-cancha text-tiza hover:bg-losa hover:text-asfalto disabled:opacity-60"
+    <>
+      <div ref={hostRef} className="contents" />
+      <Dialog.Root open modal disablePointerDismissal onOpenChange={handleOpenChange}>
+        <Dialog.Portal container={hostRef} className="contents">
+          <Dialog.Viewport
+            className="fixed inset-0 z-50 flex items-center justify-center bg-asfalto/70 p-4"
+            onClick={handleOverlayClick}
           >
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-              <path d="m5 5 10 10M15 5 5 15" />
-            </svg>
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
+            <Dialog.Popup
+              ref={popupRef}
+              tabIndex={-1}
+              aria-modal="true"
+              initialFocus={false}
+              finalFocus={false}
+              className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-cancha bg-superficie p-5 shadow-pintada focus:outline-none sm:p-6"
+            >
+              <div className="mb-4 flex items-start justify-between gap-4">
+                <Dialog.Title className="pt-2 text-t3 titulo text-asfalto">{title}</Dialog.Title>
+                <Dialog.Close
+                  ref={closeRef}
+                  disabled={closeDisabled}
+                  aria-label="Cerrar"
+                  className="-mt-1 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-cancha text-tiza hover:bg-losa hover:text-asfalto disabled:opacity-60"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+                    <path d="m5 5 10 10M15 5 5 15" />
+                  </svg>
+                </Dialog.Close>
+              </div>
+              <FocusOnMount
+                opener={opener}
+                closeRef={closeRef}
+                popupRef={popupRef}
+                returnFocusFallbackRef={returnFocusFallbackRef}
+              />
+              {children}
+            </Dialog.Popup>
+          </Dialog.Viewport>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   )
+}
+
+interface FocusOnMountProps {
+  opener: HTMLElement | null
+  closeRef: RefObject<HTMLButtonElement | null>
+  popupRef: RefObject<HTMLDivElement | null>
+  returnFocusFallbackRef?: RefObject<HTMLElement | null>
+}
+
+/**
+ * Foco inicial + restauración. Vive DENTRO del popup porque el portal monta su contenido un
+ * commit después que Modal (el contenedor es un ref): así el efecto corre cuando ✕ ya existe.
+ * Corre UNA vez (mount/unmount) y de forma síncrona, como antes (S4: un re-render del padre no
+ * roba el foco). Base UI no mueve el foco (initialFocus/finalFocus = false): un solo dueño.
+ */
+function FocusOnMount({ opener, closeRef, popupRef, returnFocusFallbackRef }: FocusOnMountProps) {
+  // Última versión de la prop, leída en el cleanup del efecto de montaje.
+  const fallbackRef = useRef(returnFocusFallbackRef)
+  useEffect(() => {
+    fallbackRef.current = returnFocusFallbackRef
+  }, [returnFocusFallbackRef])
+
+  useEffect(() => {
+    const close = closeRef.current
+    if (close && !close.disabled) {
+      close.focus()
+    } else {
+      // Con el ✕ deshabilitado (busy) el foco va al contenedor (tabIndex=-1) para no escaparse.
+      popupRef.current?.focus()
+    }
+    return () => {
+      // D2: si el disparador se desmontó mientras el modal estaba abierto, focus() sobre un nodo
+      // desconectado es un no-op y el foco quedaría en <body>; se usa el destino alternativo.
+      if (opener?.isConnected) {
+        opener.focus()
+        return
+      }
+      fallbackRef.current?.current?.focus()
+    }
+  }, [opener, closeRef, popupRef])
+  return null
 }

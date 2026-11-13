@@ -29,3 +29,42 @@
   --pz-nav-h: 64px;
   --pz-dock-h: 0px;
 }
+
+/*
+ * SCRUM-179 · Tema Pizarra para shadcn/ui (Base UI). Las variables con nombre shadcn
+ * (`--background`, `--primary`, `--ring`, `--radius`…) existen SOLO dentro de `.pz-app` y valen
+ * tokens `--pz-*`: fuera de ese scope las utilidades `bg-background`, `ring-ring`, etc. no pintan
+ * nada (no hay paleta por defecto de shadcn a la que caer). El puente a Tailwind (`@theme inline`)
+ * está en index.css. Contrastes medidos en docs/COMPONENTES-UI.md.
+ */
+.pz-app {
+  --background: var(--pz-carbon);
+  --foreground: var(--pz-texto);
+  --card: var(--pz-carbon-claro);
+  --card-foreground: var(--pz-texto);
+  --popover: var(--pz-carbon-claro);
+  --popover-foreground: var(--pz-texto);
+  --primary: var(--pz-amarillo);
+  --primary-foreground: var(--pz-tinta);
+  --secondary: var(--pz-carbon);
+  --secondary-foreground: var(--pz-texto);
+  --muted: var(--pz-carbon);
+  --muted-foreground: var(--pz-texto-2);
+  --accent: var(--pz-azul);
+  --accent-foreground: var(--pz-blanco);
+  --destructive: var(--pz-peligro);
+  --destructive-foreground: var(--pz-blanco);
+  --border: color-mix(in srgb, var(--pz-texto) 22%, transparent);
+  --input: color-mix(in srgb, var(--pz-texto) 32%, transparent);
+  /* Foco: amarillo sobre carbón claro 6,5:1 (≥ 3:1). */
+  --ring: var(--pz-amarillo);
+  --overlay: color-mix(in srgb, var(--pz-negro) 62%, transparent);
+  --radius: 12px;
+  --font-heading: var(--pz-display);
+  --font-body: var(--pz-body);
+}
+
+/* SCRUM-137 · Sobre papel hueso el amarillo da 1,33:1: el anillo pasa a tinta (12,9:1). */
+.pz-app .pzl-paper {
+  --ring: var(--pz-tinta);
+}
