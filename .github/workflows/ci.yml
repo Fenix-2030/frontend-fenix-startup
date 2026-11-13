@@ -83,7 +83,15 @@ jobs:
             # Sin Chrome en el runner: Chrome for Testing en la caché de herramientas del runner
             # (persiste entre runs). Sin sudo: si faltan librerías del sistema, ver docs/LIGHTHOUSE.md.
             cache_dir="${RUNNER_TOOL_CACHE:-$HOME/.cache}/chrome-lhci"
-            chrome="$(npx --no-install browsers install "chrome@${LHCI_CHROME_BUILD}" --path "$cache_dir" --format '{{path}}' | tail -n 1)"
+            install_chrome() {
+              npx --no-install browsers install "chrome@${LHCI_CHROME_BUILD}" --path "$cache_dir" --format '{{path}}' | tail -n 1
+            }
+            if ! chrome="$(install_chrome)"; then
+              # Una instalación cortada deja la carpeta sin ejecutable: se limpia esta caché y se reintenta una vez.
+              echo "Instalación de Chrome incompleta en $cache_dir: se limpia y se reintenta."
+              rm -rf "$cache_dir"
+              chrome="$(install_chrome)"
+            fi
           fi
           "$chrome" --version
           echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
