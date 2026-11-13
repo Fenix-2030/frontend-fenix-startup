@@ -47,7 +47,13 @@ function pendingText(count: number): string {
  * filtros, feed paginado por cursor, próximo partido, accesos y CTA "Lanzar desafío".
  */
 export function Muro() {
-  const { user, accessToken, logout } = useAuth()
+  const { accessToken } = useAuth()
+  // RequireAuth ya garantiza el token; sin él (sesión cerrándose) no se pinta nada.
+  return accessToken === null ? null : <MuroScreen accessToken={accessToken} />
+}
+
+function MuroScreen({ accessToken }: { accessToken: string }) {
+  const { user, logout } = useAuth()
   const logoutOn401 = useLogoutOn401()
   const context = useMuroContext(accessToken)
   const [filter, setFilter] = useState<PostFilter>('all')
@@ -67,7 +73,8 @@ export function Muro() {
 
   const me = context.me.status === 'ready' ? context.me.value : null
   const name = me?.nombre ?? user?.nombre ?? ''
-  const myId = me?.id ?? user?.id ?? (accessToken ? decodeJwtSubject(accessToken) : null)
+  // El `sub` del access token es el id del usuario (sesión restaurada sin /me).
+  const myId = me?.id ?? decodeJwtSubject(accessToken)
   const comunas = me?.comunas ?? user?.comunas ?? []
   const matches = context.matches.status === 'ready' ? context.matches.value : []
   const nextMatch = nextConfirmedMatch(matches, now)
@@ -76,15 +83,15 @@ export function Muro() {
     (post: PostView) => {
       setNow(Date.now())
       setFresh((current) => new Set(current).add(post.id))
-      feed.prepend(post)
-      setAnnouncement('Publicación publicada.')
+      // S2: con un filtro que no incluye su destino, la publicación no entra al feed visible.
+      const shown = feed.prepend(post)
+      setAnnouncement(shown ? 'Publicación publicada.' : 'Publicación publicada. Elige "Todo" para verla en el muro.')
     },
     [feed],
   )
 
   const handleDelete = useCallback(
     async (post: PostView) => {
-      if (accessToken === null) return
       try {
         await deletePost(accessToken, post.id)
       } catch (error) {
@@ -191,24 +198,22 @@ export function Muro() {
           </section>
 
           <div className="pzm-main">
-            {accessToken ? (
-              <Composer
-                accessToken={accessToken}
-                authorName={name || 'U'}
-                comunas={context.me.status === 'loading' ? null : (me?.comunas ?? [])}
-                teams={
-                  context.teams.status === 'loading'
-                    ? null
-                    : context.teams.status === 'ready'
-                      ? context.teams.value
-                      : []
-                }
-                attachable={attachableMatches(matches, now)}
-                contextError={context.me.status === 'error' || context.teams.status === 'error'}
-                onRetryContext={context.retry}
-                onPublished={handlePublished}
-              />
-            ) : null}
+            <Composer
+              accessToken={accessToken}
+              authorName={name || 'U'}
+              comunas={context.me.status === 'loading' ? null : (me?.comunas ?? user?.comunas ?? [])}
+              teams={
+                context.teams.status === 'loading'
+                  ? null
+                  : context.teams.status === 'ready'
+                    ? context.teams.value
+                    : []
+              }
+              attachable={attachableMatches(matches, now)}
+              contextError={context.me.status === 'error' || context.teams.status === 'error'}
+              onRetryContext={context.retry}
+              onPublished={handlePublished}
+            />
 
             <div role="group" aria-label="Filtrar el muro" className="pzm-filters">
               {POST_FILTERS.map((value) => (

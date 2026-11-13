@@ -104,7 +104,8 @@ export function Composer({
     }
   }
 
-  if (!loading && options.length === 0) {
+  // S1: si falló la carga de destinos no se dice "elige tus comunas": se ofrece reintentar.
+  if (!loading && options.length === 0 && !contextError) {
     return (
       <section className="pzm-card pzm-composer pzm-composer--empty" aria-label="Publicar en el muro">
         <p className="pzm-composer__hint">{NO_AUDIENCE_TEXT}</p>

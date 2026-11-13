@@ -88,7 +88,8 @@ export function PostCard({ post, mine, now, onDelete, fresh = false, actions }: 
     try {
       await onDelete(post)
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : String(error))
+      // onDelete rechaza siempre con un Error cuyo mensaje es apto para el usuario.
+      setDeleteError((error as Error).message)
       setBusy(false)
     }
   }

@@ -28,7 +28,7 @@ export interface MuroContext {
  * GET /users/me, GET /teams (excluye archivados) y GET /matches. Cada uno con su estado: si
  * falla uno, el resto de la pantalla sigue funcionando. Un 401 cierra la sesión.
  */
-export function useMuroContext(accessToken: string | null): MuroContext {
+export function useMuroContext(accessToken: string): MuroContext {
   const logoutOn401 = useLogoutOn401()
   const [me, setMe] = useState<Loadable<Me>>({ status: 'loading' })
   const [teams, setTeams] = useState<Loadable<TeamSummary[]>>({ status: 'loading' })
@@ -36,7 +36,6 @@ export function useMuroContext(accessToken: string | null): MuroContext {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (accessToken === null) return
     const controller = new AbortController()
     const { signal } = controller
     const onError = (set: (value: { status: 'error' }) => void) => (error: unknown) => {

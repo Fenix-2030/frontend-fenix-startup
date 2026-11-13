@@ -18,8 +18,8 @@ export interface Feed {
   moreError: string | null
   retry: () => void
   loadMore: () => void
-  /** Publicación recién creada: entra arriba del feed. */
-  prepend: (post: PostView) => void
+  /** Publicación recién creada: entra arriba del feed si el filtro activo la incluye (devuelve si entró). */
+  prepend: (post: PostView) => boolean
   /** Quita una publicación (borrada o ya no visible). */
   remove: (postId: string) => void
   /** Reemplaza una publicación (contadores de SCRUM-173). */
@@ -35,6 +35,13 @@ interface FeedResult {
   moreError: string | null
 }
 
+/** true si la publicación pertenece al filtro (Mi equipo = audiencia equipo; Mis comunas = comuna). */
+export function matchesFilter(post: PostView, filter: PostFilter): boolean {
+  if (filter === 'team') return post.audience.type === 'team'
+  if (filter === 'comunas') return post.audience.type === 'comuna'
+  return true
+}
+
 /** Junta páginas sin repetir ids (una publicación nueva puede volver en otra página). */
 function mergeUnique(current: readonly PostView[], incoming: readonly PostView[]): PostView[] {
   const seen = new Set(current.map((post) => post.id))
@@ -46,7 +53,7 @@ function mergeUnique(current: readonly PostView[], incoming: readonly PostView[]
  * página y aborta la petición anterior; una página de "Cargar más" que llega para un filtro
  * viejo se descarta (el resultado está atado a su clave).
  */
-export function useFeed(accessToken: string | null, filter: PostFilter): Feed {
+export function useFeed(accessToken: string, filter: PostFilter): Feed {
   const logoutOn401 = useLogoutOn401()
   const [attempt, setAttempt] = useState(0)
   const key = `${filter}|${attempt}`
@@ -58,7 +65,6 @@ export function useFeed(accessToken: string | null, filter: PostFilter): Feed {
   }, [key])
 
   useEffect(() => {
-    if (accessToken === null) return undefined
     const controller = new AbortController()
     listPosts(accessToken, { filter, limit: POSTS_PAGE_SIZE }, controller.signal)
       .then((page) => {
@@ -85,7 +91,7 @@ export function useFeed(accessToken: string | null, filter: PostFilter): Feed {
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
 
   const loadMore = useCallback(() => {
-    if (accessToken === null || nextCursor === null || loadingMore) return
+    if (nextCursor === null || loadingMore) return
     const requested = key
     setLoadingMoreKey(requested)
     setResult((prev) => (prev !== null && prev.key === requested ? { ...prev, moreError: null } : prev))
@@ -109,14 +115,16 @@ export function useFeed(accessToken: string | null, filter: PostFilter): Feed {
   }, [accessToken, filter, key, loadingMore, logoutOn401, nextCursor])
 
   const prepend = useCallback(
-    (post: PostView) => {
+    (post: PostView): boolean => {
+      if (!matchesFilter(post, filter)) return false
       setResult((prev) =>
         prev !== null && prev.key === key && prev.error === null
           ? { ...prev, items: [post, ...prev.items.filter((item) => item.id !== post.id)] }
           : { key, error: null, items: [post], nextCursor: null, moreError: null },
       )
+      return true
     },
-    [key],
+    [filter, key],
   )
 
   const remove = useCallback((postId: string) => {

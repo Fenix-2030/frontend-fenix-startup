@@ -679,4 +679,93 @@ describe('Muro (SCRUM-172)', () => {
       expect(within(article).getByText('hace 1 min')).toBeInTheDocument()
     })
   })
+
+  describe('correcciones de review (SCRUM-172)', () => {
+    it('sin access token (sesión cerrándose) no pinta nada', () => {
+      const value: AuthContextValue = {
+        user: null,
+        accessToken: null,
+        status: 'ready',
+        login: vi.fn(),
+        register: vi.fn(),
+        loginWithGoogle: vi.fn(),
+        logout: vi.fn(),
+        updateUser: vi.fn(),
+      }
+      const { container } = render(
+        <AuthContext.Provider value={value}>
+          <MemoryRouter>
+            <Muro />
+          </MemoryRouter>
+        </AuthContext.Provider>,
+      )
+      expect(container).toBeEmptyDOMElement()
+      expect(listPosts).not.toHaveBeenCalled()
+    })
+
+    it('badge en singular con 1 pendiente', async () => {
+      mockMatches(undefined, 1)
+      renderMuro()
+      const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
+      expect(await within(nav).findByRole('link', { name: /^Partidos.*1 pendiente de respuesta$/ })).toBeInTheDocument()
+    })
+
+    it('S1: si fallan /me y /teams no dice "elige tus comunas": ofrece reintentar', async () => {
+      vi.mocked(getMe).mockRejectedValue(new Error('caído'))
+      vi.mocked(listTeams).mockRejectedValue(new Error('caído'))
+      renderMuro()
+
+      expect(await screen.findByText(/No pudimos cargar todos tus destinos/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+      expect(screen.queryByText('Para publicar, elige tus comunas o únete a un equipo')).not.toBeInTheDocument()
+      const form = screen.getByRole('form', { name: 'Publicar en el muro' })
+      expect(within(form).getByRole('button', { name: 'Publicar' })).toBeDisabled()
+    })
+
+    it('S2: con "Mi equipo" activo, publicar en una comuna no la mete en el feed y lo avisa', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ id: 'p-t', audience: { type: 'team', team: { id: 'team-1', name: 'Los Pumas' } } })]))
+      vi.mocked(createPost).mockResolvedValue(makePost({ id: 'p-new', author: { id: 'usr-1', nombre: 'Ana' } }))
+      renderMuro()
+      const form = await composer()
+      await user.click(screen.getByRole('button', { name: 'Mi equipo' }))
+      await screen.findByRole('article')
+
+      await user.type(within(form).getByLabelText('Escribe una publicación'), 'Hola comuna')
+      await user.click(within(form).getByRole('button', { name: 'Publicar' }))
+
+      expect(await screen.findByText('Publicación publicada. Elige "Todo" para verla en el muro.')).toBeInTheDocument()
+      expect(screen.getAllByRole('article')).toHaveLength(1)
+      expect(screen.queryByRole('article', { name: 'Publicación de Ana' })).not.toBeInTheDocument()
+    })
+
+    it('fecha inválida: sin tiempo relativo; partido sin proponente muestra "?" y "Por definir"', async () => {
+      vi.mocked(listPosts).mockResolvedValue(
+        page([
+          makePost({
+            createdAt: 'no-es-fecha',
+            match: { ...makePostMatch('propuesto'), teams: { proponente: null, rival: { id: 't', name: 'Leones' } } },
+          }),
+        ]),
+      )
+      renderMuro()
+
+      const article = await screen.findByRole('article')
+      expect(article.querySelector('time')).toBeNull()
+      expect(within(article).getByText('?')).toBeInTheDocument()
+      expect(within(article).getByText('Por definir')).toBeInTheDocument()
+    })
+
+    it('clic dentro del menú abierto no lo cierra', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ canDelete: true })]))
+      renderMuro()
+
+      const article = await screen.findByRole('article')
+      await user.click(within(article).getByRole('button', { name: 'Más opciones' }))
+      const menu = article.querySelector('.pzm-menu__list') as HTMLElement
+      await user.pointer({ keys: '[MouseLeft]', target: menu })
+      expect(within(article).getByRole('button', { name: 'Borrar publicación' })).toBeInTheDocument()
+    })
+  })
 })
