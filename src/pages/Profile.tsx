@@ -172,23 +172,22 @@ export function Profile() {
             ) : null}
 
             <form ref={formRef} onSubmit={handleSubmit} noValidate className="pzl-panel">
-              {/* ComunaPicker compartido (SCRUM-136 lo reemplaza): va en tarjeta hueso, como en NewMatch/Registro. */}
-              <div className="pzl-paper">
-                <ComunaPicker
-                  id="comunaIds"
-                  label="Comunas donde juegas"
-                  value={comunaIds}
-                  onChange={(ids) => {
-                    setComunaIds(ids)
-                    setSuccess(false)
-                    setFieldError(null)
-                  }}
-                  knownComunas={state.me.comunas}
-                  hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
-                  error={fieldError ?? undefined}
-                  disabled={saving}
-                />
-              </div>
+              {/* SCRUM-136 · ComunaPicker en variante Pizarra (Combobox de Base UI): sin la tarjeta hueso. */}
+              <ComunaPicker
+                id="comunaIds"
+                label="Comunas donde juegas"
+                value={comunaIds}
+                onChange={(ids) => {
+                  setComunaIds(ids)
+                  setSuccess(false)
+                  setFieldError(null)
+                }}
+                knownComunas={state.me.comunas}
+                hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
+                error={fieldError ?? undefined}
+                disabled={saving}
+                variant="pizarra"
+              />
               <p role="status" className="pzp-success">
                 {success ? SAVE_SUCCESS : ''}
               </p>

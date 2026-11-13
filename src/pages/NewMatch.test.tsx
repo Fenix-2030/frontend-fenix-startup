@@ -12,7 +12,7 @@ import { listRivals, listTeams, updateTeam } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
 import { getVenue, getVenueOccupancy, listVenues } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
-import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
+import { COMUNAS_FIXTURE, pickComuna, findReadyCombobox } from '../test/comunas-fixtures'
 import { makeMatchDetail, makeRival, makeVenue, rivalsPage, venuesPage } from '../test/matches-fixtures'
 import { makeTeamDetail, secondTeamSummary, teamSummary } from '../test/teams-fixtures'
 import { DAY_RANGE_ERROR, DAY_REQUIRED_ERROR, SLOT_REQUIRED_ERROR, defaultTeam, validateSlot } from '../features/desafios/lanzar'
@@ -394,20 +394,21 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: TITLES.rival })).toHaveFocus())
     })
 
-    it('QA D2: con la lista de comunas abierta, un solo clic en "Guardar" guarda (el mousedown no cierra la lista)', async () => {
+    it('QA D2: con la lista de comunas abierta, un solo clic en "Guardar" guarda (la lista flota y el botón no se mueve)', async () => {
       vi.mocked(listTeams).mockResolvedValue([{ ...teamSummary, comunas: [] }])
       vi.mocked(listRivals).mockResolvedValue(rivalsPage([], 0, 0, false))
       vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ comunas: [{ id: 'nunoa', nombre: 'Ñuñoa' }] }))
       const { user } = renderNew()
       await user.click(await screen.findByRole('button', { name: 'Agregar comunas' }))
-      await pickComuna(user, 'Comunas del equipo', 'ñu', 'Ñuñoa')
+      const input = await findReadyCombobox('Comunas del equipo')
+      await user.type(input, 'ñu')
+      await user.click(screen.getByRole('option', { name: 'Ñuñoa' }))
       expect(screen.getByRole('listbox', { name: 'Opciones: Comunas del equipo' })).toBeInTheDocument()
-      const save = screen.getByRole('button', { name: 'Guardar comunas del equipo' })
+      // SCRUM-136: la lista del Combobox de Base UI flota (no empuja el botón); con ella abierta el
+      // resto queda aria-hidden, por eso el botón se busca por su texto.
+      const save = screen.getByText('Guardar comunas del equipo')
 
-      // Con la lista en el flujo, si el mousedown la cerrara el botón se movería y el clic se perdería.
       await user.pointer({ keys: '[MouseLeft>]', target: save })
-      expect(screen.getByRole('listbox', { name: 'Opciones: Comunas del equipo' })).toBeInTheDocument()
-      expect(screen.getByRole('combobox', { name: 'Comunas del equipo' })).toHaveFocus()
       await user.pointer({ keys: '[/MouseLeft]', target: save })
       expect(updateTeam).toHaveBeenCalledTimes(1)
       expect(updateTeam).toHaveBeenCalledWith('at-1', 'team-1', { comunaIds: ['nunoa'] })

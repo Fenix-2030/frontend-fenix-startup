@@ -27,9 +27,16 @@ export async function findReadyCombobox(name: string): Promise<HTMLElement> {
   return input
 }
 
-/** Escribe en el combobox y elige la opción por nombre visible. */
+/**
+ * Escribe en el combobox, elige la opción por nombre visible y cierra la lista con Escape, como
+ * haría el usuario antes de seguir con el formulario. Con la lista abierta, el Combobox de Base UI
+ * (SCRUM-136) deja `aria-hidden` el resto de la página, así que las consultas por rol no lo verían.
+ */
 export async function pickComuna(user: User, label: string, search: string, option: string): Promise<void> {
   const input = await findReadyCombobox(label)
   await user.type(input, search)
   await user.click(screen.getByRole('option', { name: option }))
+  if (input.getAttribute('aria-expanded') === 'true') {
+    await user.keyboard('{Escape}')
+  }
 }

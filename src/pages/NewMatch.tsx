@@ -770,7 +770,7 @@ export function NewMatch() {
                   </div>
                 ) : null}
                 {comunasOpen ? (
-                  <section aria-labelledby="team-comunas-title" className="pzl-paper pzl-panel">
+                  <section aria-labelledby="team-comunas-title" className="pzl-panel">
                     <h2 id="team-comunas-title" className="pzc-h2">
                       Comunas de {team.name}
                     </h2>
@@ -785,9 +785,10 @@ export function NewMatch() {
                       error={fieldErrors.comunaIds}
                       hint="Elige entre 1 y 5 comunas"
                       disabled={savingComunas}
+                      variant="pizarra"
                     />
-                    {/* Sin preventDefault en el mousedown el combobox pierde el foco, su lista (en el flujo)
-                        se cierra, el botón sube y el clic cae fuera (QA D2, 1280 px). */}
+                    {/* QA D2: el preventDefault del mousedown deja el foco en el combobox hasta el clic.
+                        Desde SCRUM-136 la lista flota (no empuja el botón), pero se conserva. */}
                     <button
                       type="button"
                       className="pzc-secondary"
