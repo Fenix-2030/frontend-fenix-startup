@@ -185,6 +185,11 @@ describe('ComunaPicker', () => {
     await user.click(screen.getByRole('option', { name: 'Providencia' }))
     expect(chips()).toHaveLength(5)
     expect(liveRegion()).toHaveTextContent('Máximo 5 comunas')
+    // Un segundo intento idéntico se vuelve a anunciar (texto distinto para aria-live).
+    const first = liveRegion().textContent
+    await user.click(screen.getByRole('option', { name: 'Santiago' }))
+    expect(liveRegion().textContent).not.toBe(first)
+    expect(liveRegion()).toHaveTextContent('Máximo 5 comunas')
   })
 
   it('AC-D2: teclado — flechas recorren, Enter elige y NO envía el form, Escape cierra', async () => {
@@ -500,5 +505,18 @@ describe('ComunaSelect (selección única)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Quitar Macul' }))
     await waitFor(() => expect(onChangeSpy).toHaveBeenLastCalledWith(''))
+  })
+
+  it('elegir otra vez la comuna actual la mantiene y cierra la lista', async () => {
+    const user = userEvent.setup()
+    const onChangeSpy = vi.fn()
+    render(<SelectHarness onChangeSpy={onChangeSpy} />)
+    const input = await findReadyCombobox('Comuna')
+    await user.type(input, 'macul{Enter}')
+    await user.click(input)
+    await user.click(screen.getByRole('option', { name: 'Macul' }))
+    expect(onChangeSpy).toHaveBeenLastCalledWith('macul')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('list', { name: 'Comuna elegida' })).toHaveTextContent('Macul')
   })
 })

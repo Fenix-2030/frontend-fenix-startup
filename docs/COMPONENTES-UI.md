@@ -14,6 +14,7 @@ como dependencia y aporta la accesibilidad (foco, teclado, ARIA).
 | `cn()` | `src/lib/utils.ts` | `clsx` + `tailwind-merge` (con la escala `text-t1`…`text-t3` registrada). |
 | Tema Pizarra | `src/styles/pizarraTokens.css` (valores, dentro de `.pz-app`) y `src/styles/index.css` (`@theme inline`, nombres de utilidades) | Mapea `--background`, `--primary`, `--ring`, `--radius`… a tokens `--pz-*`. |
 | Dialog | `src/components/ui/dialog.tsx` | Primer componente. `Modal` y `ConfirmModal` usan sus mismas primitivas de Base UI. |
+| Combobox | `src/components/ui/combobox.tsx` | SCRUM-136. Base de `ComunaPicker` (variante `pizarra`). Traído a mano desde el repo de shadcn (`apps/v4/registry/bases/base/ui/combobox.tsx` @ e62c943): el registro estaba bloqueado. |
 
 ## Agregar un componente nuevo
 
@@ -85,3 +86,18 @@ como dependencia y aporta la accesibilidad (foco, teclado, ARIA).
   cierre bloqueado con `closeDisabled`.
 - Rol: `role="dialog"` también en `ConfirmModal` (AC-4 admite `dialog`): cambiarlo a
   `alertdialog` rompería 67 consultas de tests de pantallas y no cambia el comportamiento.
+
+## ComunaPicker sobre Combobox (SCRUM-136)
+
+- Misma API + `variant?: 'default' | 'pizarra'`. Sin la prop queda el aspecto Multicancha
+  (TeamForm, VenueForm); `pizarra` va directo sobre carbón (sin `.pzl-paper`) y usa
+  `pzc-label`/`pzl-input`/`pzc-muted`/`pzl-error` como `FormField variant="pizarra"`.
+- La lista flota (Positioner de Base UI) con el portal **en el lugar** del componente: conserva
+  el scope de la pantalla y, dentro de un `Modal`, queda dentro del diálogo (no inerte).
+- Base UI aplica el patrón modal del combobox: con la lista abierta el resto de la página queda
+  `aria-hidden` (las regiones `aria-live` no), y `aria-controls` existe solo con la lista
+  desplegada. En tests, consulta lo de fuera del combobox con la lista cerrada (`pickComuna`
+  cierra con Escape) o por texto/selector.
+- `disabled` va en el input, no en `Root`: el de `Root` llega al DOM un render tarde.
+- Escape: con la lista abierta la cierra; con búsqueda la limpia; en reposo sube al `Modal`
+  padre (se cancela el "vaciar selección" de Base UI y se permite la propagación).

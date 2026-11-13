@@ -161,7 +161,8 @@ export function ComunaPicker({
     const added = next.find((item) => !value.includes(item))
     const removed = value.find((item) => !next.includes(item))
     if (single) {
-      const chosen = added ?? value[0] ?? removed
+      // Elegir de nuevo la comuna actual (Base UI la "desmarca") la mantiene, como antes.
+      const chosen = added ?? value[0]
       if (chosen) {
         onChange([chosen])
         announce(`${nameOf(chosen)} seleccionada`)
