@@ -1,0 +1,110 @@
+/*
+ * SCRUM-133 · "Mis equipos" en Pizarra (D6). Solo tokens `--pz-*` (styles/pizarraTokens.css) y las
+ * piezas de canchas.css / bandeja.css (`pzc-*`, escudo `pzb-escudo`). Prefijo `pze-` propio de esta pantalla.
+ */
+
+.pze-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.pze-lead {
+  max-width: 48ch;
+  margin: 10px 0 0;
+  color: var(--pz-texto-2);
+}
+
+.pze-status {
+  margin-top: 24px;
+}
+
+.pze-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .pze-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .pze-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pze-card {
+  display: flex;
+  height: 100%;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 16px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  text-decoration: none;
+}
+
+.pze-card:hover {
+  border-color: var(--pz-texto-2);
+}
+
+.pze-card .pzb-escudo {
+  width: 56px;
+  height: 56px;
+}
+
+.pze-card__info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pze-card__name {
+  font: 800 18px/1.15 var(--pz-display);
+  font-stretch: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pze-card__meta,
+.pze-card__comunas {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.pze-role {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 26px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 999px;
+  color: var(--pz-texto-2);
+  font: 700 13px var(--pz-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Capitán: mismo sello amarillo que "Desafío" en la bandeja (tinta sobre amarillo 9,7:1). */
+.pze-role[data-role='capitan'] {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
