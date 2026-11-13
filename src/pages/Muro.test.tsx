@@ -782,6 +782,9 @@ describe('Muro (SCRUM-172)', () => {
       const menu = article.querySelector('.pzm-menu__list') as HTMLElement
       await user.pointer({ keys: '[MouseLeft]', target: menu })
       expect(within(article).getByRole('button', { name: 'Borrar publicación' })).toBeInTheDocument()
+      // Otra tecla que no es Escape tampoco lo cierra.
+      await user.keyboard('a')
+      expect(within(article).getByRole('button', { name: 'Borrar publicación' })).toBeInTheDocument()
     })
   })
 

@@ -94,7 +94,8 @@ export function useFeed(accessToken: string, filter: PostFilter): Feed {
     if (nextCursor === null || loadingMore) return
     const requested = key
     setLoadingMoreKey(requested)
-    setResult((prev) => (prev !== null && prev.key === requested ? { ...prev, moreError: null } : prev))
+    // Con cursor hay resultado vigente para esta clave (`current`): solo se limpia su error.
+    setResult((prev) => ({ ...(prev as FeedResult), moreError: null }))
     listPosts(accessToken, { filter, limit: POSTS_PAGE_SIZE, cursor: nextCursor })
       .then((page) => {
         setResult((prev) =>
@@ -105,9 +106,8 @@ export function useFeed(accessToken: string, filter: PostFilter): Feed {
       })
       .catch((error: unknown) => {
         if (keyRef.current !== requested || logoutOn401(error)) return
-        setResult((prev) =>
-          prev !== null && prev.key === requested ? { ...prev, moreError: errorMessage(error, MORE_ERROR) } : prev,
-        )
+        // keyRef === requested: el resultado guardado es el de esta clave.
+        setResult((prev) => ({ ...(prev as FeedResult), moreError: errorMessage(error, MORE_ERROR) }))
       })
       .finally(() => {
         setLoadingMoreKey((value) => (value === requested ? null : value))
