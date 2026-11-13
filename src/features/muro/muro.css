@@ -50,6 +50,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 8px;
   color: var(--pz-texto-2);
@@ -168,6 +169,8 @@
 .pzm-link {
   display: inline-flex;
   align-items: center;
+  /* Objetivo táctil ≥ 44 px en ambos ejes (también "Ver más" y "Reintentar" con --button). */
+  min-width: 44px;
   min-height: 44px;
   color: var(--pz-amarillo);
   font-weight: 700;
@@ -287,6 +290,7 @@
 }
 
 .pzm-publish {
+  min-width: 44px;
   min-height: 44px;
   padding: 0 20px;
   border: 2px solid var(--pz-texto);
@@ -461,6 +465,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--pzm-borde);
@@ -713,6 +718,8 @@
 
 .pzm-comment__delete {
   align-self: flex-start;
+  /* SCRUM-173 (QA): "Borrar" medía 41×44 con padding 0; ≥ 44 px en ambos ejes. */
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   border: 0;
