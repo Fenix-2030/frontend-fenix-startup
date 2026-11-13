@@ -93,7 +93,16 @@ jobs:
               chrome="$(install_chrome)"
             fi
           fi
-          "$chrome" --version
+          if ! "$chrome" --version; then
+            # Sin sudo en el workflow: se listan las librerías que faltan y el comando para el dueño del runner.
+            echo "::error::Chrome ($chrome) no arranca en el runner: faltan librerías del sistema (ver docs/LIGHTHOUSE.md)."
+            ldd "$chrome" | grep 'not found' || true
+            deps="$(dirname "$chrome")/deb.deps"
+            if [ -f "$deps" ]; then
+              echo "Instalar una vez en el runner: sudo apt-get update && sudo apt-get satisfy -y --no-install-recommends \"\$(paste -sd, $deps)\""
+            fi
+            exit 1
+          fi
           echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
 
       - name: Lighthouse CI (umbrales en lighthouse/thresholds.json)
