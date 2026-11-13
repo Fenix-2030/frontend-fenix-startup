@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
+import { teamInitials } from '../features/desafios/bandeja'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { logout, refresh } from '../services/auth'
@@ -92,7 +93,12 @@ describe('TeamsList (Mis equipos)', () => {
     expect(screen.getByText('Básquetbol · 5 miembros')).toBeInTheDocument()
     expect(screen.getByText('Capitán')).toBeInTheDocument()
     expect(screen.getByText('Jugador')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Logo de Rápidos' })).toBeInTheDocument()
+
+    // Lista semántica: un li por equipo, con el escudo (iniciales sin logo, imagen con logo).
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(within(items[0]).getByText('LP')).toBeInTheDocument()
+    expect(items[1].querySelector('img')).toHaveAttribute('src', 'https://cdn.example/rapidos.png')
 
     await user.click(screen.getByRole('link', { name: /Los Pumas/ }))
 
@@ -115,5 +121,44 @@ describe('TeamsList (Mis equipos)', () => {
     ])
     renderTeamsList()
     expect(await screen.findByText('Macul · Ñuñoa')).toBeInTheDocument()
+  })
+
+  it('singular "1 miembro" y escudo con iniciales cuando el logo falla (AC-5)', async () => {
+    vi.mocked(listTeams).mockResolvedValue([{ ...secondTeamSummary, memberCount: 1 }])
+    renderTeamsList()
+
+    expect(await screen.findByText('Básquetbol · 1 miembro')).toBeInTheDocument()
+    const img = screen.getByRole('list').querySelector('img')
+    expect(img).not.toBeNull()
+    fireEvent.error(img as HTMLImageElement)
+    expect(screen.getByText(teamInitials('Rápidos'))).toBeInTheDocument()
+    expect(screen.getByRole('list').querySelector('img')).toBeNull()
+  })
+
+  it('con equipos el botón "Crear equipo" va arriba y apunta a /teams/new; sin equipos solo el CTA del vacío (AC-3)', async () => {
+    vi.mocked(listTeams).mockResolvedValue([teamSummary])
+    const { unmount } = renderTeamsList()
+    const top = await screen.findByRole('link', { name: 'Crear equipo' })
+    expect(top).toHaveAttribute('href', '/teams/new')
+    expect(screen.getAllByRole('link', { name: 'Crear equipo' })).toHaveLength(1)
+    unmount()
+
+    vi.mocked(listTeams).mockResolvedValue([])
+    renderTeamsList()
+    await screen.findByText('Todavía no formas parte de ningún equipo')
+    expect(screen.getAllByRole('link', { name: 'Crear equipo' })).toHaveLength(1)
+  })
+
+  it('usa solo el marcado Pizarra: sin clases del sistema anterior (AC-1)', async () => {
+    vi.mocked(listTeams).mockResolvedValue([teamSummary, secondTeamSummary])
+    renderTeamsList()
+    await screen.findByText('Los Pumas')
+
+    const main = screen.getByRole('main')
+    expect(main).toHaveClass('pz-app')
+    const legacy = /(^|\s)(text-tiza|bg-superficie|rounded-cancha|shadow-pintada|text-asfalto|bg-cancha)(\s|$)/
+    for (const el of [main, ...Array.from(main.querySelectorAll('[class]'))]) {
+      expect(el.getAttribute('class')).not.toMatch(legacy)
+    }
   })
 })

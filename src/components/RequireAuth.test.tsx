@@ -71,7 +71,7 @@ describe('RequireAuth', () => {
     ['/partidos', 'pizarra'],
     ['/partidos/nuevo', 'pizarra'],
     ['/partidos/m-1', 'pizarra'],
-    ['/teams', 'losa'],
+    ['/teams', 'pizarra'],
     ['/teams/new', 'losa'],
     ['/teams/t-1', 'losa'],
     ['/profile', 'losa'],

@@ -35,7 +35,7 @@ export interface ProtectedRouteDef {
 export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.muro, page: <Muro />, tone: 'pizarra' },
   { path: ROUTES.profile, page: <Profile />, tone: 'losa' },
-  { path: ROUTES.teams, page: <TeamsList />, tone: 'losa' },
+  { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
   { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
