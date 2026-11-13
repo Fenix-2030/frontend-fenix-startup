@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import type { PostView } from '../../services/posts'
 import { MatchVersus } from './MatchVersus'
-import { audienceLabel, commentsLabel, personInitials, relativeTime } from './muroText'
+import { audienceLabel, personInitials, relativeTime } from './muroText'
 
 export interface PostCardProps {
   post: PostView
@@ -14,8 +14,8 @@ export interface PostCardProps {
   onDelete: (post: PostView) => Promise<void>
   /** Animación de entrada (publicación recién creada). */
   fresh?: boolean
-  /** Acciones "¡Vamos!" y comentarios; si no se pasan, se muestran los contadores (slice 1). */
-  actions?: ReactNode
+  /** Acciones "¡Vamos!" y comentarios (SCRUM-173). */
+  actions: ReactNode
 }
 
 export function StarIcon({ filled }: { filled: boolean }) {
@@ -29,21 +29,6 @@ export function StarIcon({ filled }: { filled: boolean }) {
         strokeLinejoin="round"
       />
     </svg>
-  )
-}
-
-/** Contadores de la publicación sin interacción (la interacción llega con SCRUM-173). */
-export function StaticPostActions({ post }: { post: PostView }) {
-  return (
-    <div className="pzm-actions">
-      <button type="button" className="pzm-action" aria-pressed={post.cheeredByMe} disabled>
-        <StarIcon filled={post.cheeredByMe} />
-        <span>¡Vamos! · {post.cheersCount}</span>
-      </button>
-      <button type="button" className="pzm-action" aria-expanded={false} disabled>
-        <span>{commentsLabel(post.commentsCount)}</span>
-      </button>
-    </div>
   )
 }
 
@@ -158,7 +143,7 @@ export function PostCard({ post, mine, now, onDelete, fresh = false, actions }: 
 
       {post.match ? <MatchVersus match={post.match} /> : null}
 
-      {actions ?? <StaticPostActions post={post} />}
+      {actions}
 
       {confirming ? (
         <ConfirmModal

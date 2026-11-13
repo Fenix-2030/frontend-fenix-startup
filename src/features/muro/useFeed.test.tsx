@@ -177,4 +177,14 @@ describe('useFeed (SCRUM-172)', () => {
     await waitFor(() => expect(logout).toHaveBeenCalled())
     expect(result.current.moreError).toBeNull()
   })
+
+  it('una primera página que llega después de cambiar de filtro se ignora', async () => {
+    const stale = deferred<PostPage>()
+    vi.mocked(listPosts).mockReturnValueOnce(stale.promise).mockResolvedValueOnce({ items: [teamPost], nextCursor: null })
+    const { result, rerender } = renderFeed()
+    rerender({ filter: 'team' })
+    await waitFor(() => expect(result.current.state).toEqual({ status: 'ready', items: [teamPost], nextCursor: null }))
+    await act(async () => stale.resolve({ items: [comunaPost], nextCursor: null }))
+    expect(result.current.state).toEqual({ status: 'ready', items: [teamPost], nextCursor: null })
+  })
 })

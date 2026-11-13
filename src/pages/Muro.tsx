@@ -7,6 +7,7 @@ import { ROUTES, matchDetailPath, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { Composer } from '../features/muro/Composer'
 import { MatchVersus } from '../features/muro/MatchVersus'
+import { PostActions } from '../features/muro/PostActions'
 import { PostCard } from '../features/muro/PostCard'
 import { CalendarIcon, CourtIcon, TeamsIcon } from '../features/muro/icons'
 import {
@@ -267,6 +268,14 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
                       now={now}
                       fresh={fresh.has(post.id)}
                       onDelete={handleDelete}
+                      actions={
+                        <PostActions
+                          post={post}
+                          accessToken={accessToken}
+                          now={now}
+                          onChange={(change) => feed.update(post.id, change)}
+                        />
+                      }
                     />
                   ))}
                   {feed.moreError ? (

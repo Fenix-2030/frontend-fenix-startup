@@ -8,8 +8,17 @@ import { ToastProvider } from '../context/ToastProvider'
 import { ApiError } from '../services/api'
 import { listMatches } from '../services/matches'
 import type { MatchListParams } from '../services/matches'
-import { createPost, deletePost, listPosts } from '../services/posts'
-import type { PostPage, PostView } from '../services/posts'
+import {
+  cheerPost,
+  createComment,
+  createPost,
+  deleteComment,
+  deletePost,
+  listComments,
+  listPosts,
+  uncheerPost,
+} from '../services/posts'
+import type { CommentPage, CommentView, PostPage, PostView } from '../services/posts'
 import { listTeams } from '../services/teams'
 import { getMe } from '../services/users'
 import { makeMatch } from '../test/matches-fixtures'
@@ -22,6 +31,11 @@ vi.mock('../services/posts', async (importOriginal) => ({
   listPosts: vi.fn(),
   createPost: vi.fn(),
   deletePost: vi.fn(),
+  cheerPost: vi.fn(),
+  uncheerPost: vi.fn(),
+  listComments: vi.fn(),
+  createComment: vi.fn(),
+  deleteComment: vi.fn(),
 }))
 vi.mock('../services/users', () => ({ getMe: vi.fn() }))
 vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
@@ -100,7 +114,9 @@ async function composer() {
 
 describe('Muro (SCRUM-172)', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    // reset (no solo clear): ninguna respuesta "Once" pendiente pasa de un test a otro.
+    vi.resetAllMocks()
+    vi.mocked(listComments).mockResolvedValue({ items: [], nextCursor: null })
     vi.mocked(getMe).mockResolvedValue(me)
     vi.mocked(listTeams).mockResolvedValue([teamSummary])
     mockMatches()
@@ -766,6 +782,250 @@ describe('Muro (SCRUM-172)', () => {
       const menu = article.querySelector('.pzm-menu__list') as HTMLElement
       await user.pointer({ keys: '[MouseLeft]', target: menu })
       expect(within(article).getByRole('button', { name: 'Borrar publicación' })).toBeInTheDocument()
+      // Otra tecla que no es Escape tampoco lo cierra.
+      await user.keyboard('a')
+      expect(within(article).getByRole('button', { name: 'Borrar publicación' })).toBeInTheDocument()
+    })
+  })
+
+  describe('¡Vamos! y comentarios (SCRUM-173)', () => {
+    function makeComment(overrides: Partial<CommentView> = {}): CommentView {
+      return {
+        id: 'k-1',
+        body: overrides.id && overrides.id !== 'k-1' ? `Comentario ${overrides.id}` : 'Vamos con todo',
+        createdAt: '2026-11-12T22:00:00.000Z',
+        author: { id: 'usr-3', nombre: 'Carla' },
+        canDelete: false,
+        ...overrides,
+      }
+    }
+
+    function commentsPage(items: CommentView[], nextCursor: string | null = null): CommentPage {
+      return { items, nextCursor }
+    }
+
+    async function openComments(user: ReturnType<typeof userEvent.setup>, name: RegExp | string = /comentario|Comentar/) {
+      const article = await screen.findByRole('article')
+      const toggle = within(article).getByRole('button', { name })
+      await user.click(toggle)
+      return { article, toggle, panel: within(article).getByRole('region', { name: 'Comentarios' }) }
+    }
+
+    it('AC1/AC2: "¡Vamos!" optimista con PUT y lo quita con DELETE', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ cheersCount: 2 })]))
+      const put = deferred<{ cheersCount: number; cheeredByMe: boolean }>()
+      vi.mocked(cheerPost).mockReturnValue(put.promise)
+      vi.mocked(uncheerPost).mockResolvedValue({ cheersCount: 4, cheeredByMe: false })
+      renderMuro()
+
+      const article = await screen.findByRole('article')
+      await user.click(within(article).getByRole('button', { name: '¡Vamos! · 2' }))
+      // Optimista: antes de que responda el backend.
+      const pressed = within(article).getByRole('button', { name: '¡Vamos! · 3' })
+      expect(pressed).toHaveAttribute('aria-pressed', 'true')
+      expect(cheerPost).toHaveBeenCalledWith('at-1', 'p-1')
+      // Un segundo toque en vuelo se ignora.
+      await user.click(pressed)
+      expect(uncheerPost).not.toHaveBeenCalled()
+      await act(async () => put.resolve({ cheersCount: 5, cheeredByMe: true }))
+      expect(within(article).getByRole('button', { name: '¡Vamos! · 5' })).toHaveAttribute('aria-pressed', 'true')
+
+      await user.click(within(article).getByRole('button', { name: '¡Vamos! · 5' }))
+      expect(uncheerPost).toHaveBeenCalledWith('at-1', 'p-1')
+      expect(await within(article).findByRole('button', { name: '¡Vamos! · 4' })).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('AC1: si el backend falla vuelve al estado anterior y avisa; 401 cierra sesión', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ cheersCount: 1, cheeredByMe: true })]))
+      vi.mocked(uncheerPost)
+        .mockRejectedValueOnce(new ApiError('Sin conexión', 0, [], 'network'))
+        .mockRejectedValueOnce(new ApiError('Sesión expirada', 401))
+      renderMuro()
+
+      const article = await screen.findByRole('article')
+      await user.click(within(article).getByRole('button', { name: '¡Vamos! · 1' }))
+      expect(await within(article).findByRole('alert')).toHaveTextContent('No pudimos registrar tu ¡Vamos!. Intenta de nuevo.')
+      const button = within(article).getByRole('button', { name: '¡Vamos! · 1' })
+      expect(button).toHaveAttribute('aria-pressed', 'true')
+
+      await user.click(button)
+      await waitFor(() => expect(logout).toHaveBeenCalled())
+      expect(within(article).getByRole('button', { name: '¡Vamos! · 1' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('AC3: "N comentarios" despliega (aria-expanded) y pagina con "Ver más"', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ commentsCount: 3 })]))
+      vi.mocked(listComments)
+        .mockResolvedValueOnce(commentsPage([makeComment(), makeComment({ id: 'k-2', author: { id: 'u', nombre: 'Diego' } })], 'kc-2'))
+        .mockResolvedValueOnce(commentsPage([makeComment({ id: 'k-2', author: { id: 'u', nombre: 'Diego' } }), makeComment({ id: 'k-3', body: '<b>ojo</b>', author: { id: 'u2', nombre: 'Eva' } })]))
+      renderMuro()
+
+      const article = await screen.findByRole('article')
+      const toggle = within(article).getByRole('button', { name: '3 comentarios' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      const panel = within(article).getByRole('region', { name: 'Comentarios' })
+      expect(toggle).toHaveAttribute('aria-controls', panel.id)
+      expect(await within(panel).findByText('Vamos con todo')).toBeInTheDocument()
+      expect(listComments).toHaveBeenCalledWith('at-1', 'p-1', { limit: 20 }, expect.any(AbortSignal))
+
+      await user.click(within(panel).getByRole('button', { name: 'Ver más' }))
+      expect(listComments).toHaveBeenLastCalledWith('at-1', 'p-1', { limit: 20, cursor: 'kc-2' })
+      expect(await within(panel).findByText('<b>ojo</b>')).toBeInTheDocument()
+      expect(panel.querySelector('b')).toBeNull()
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(3)
+      expect(within(panel).queryByRole('button', { name: 'Ver más' })).not.toBeInTheDocument()
+
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(within(article).queryByRole('region', { name: 'Comentarios' })).not.toBeInTheDocument()
+    })
+
+    it('comentarios: error al cargar con Reintentar y error en "Ver más"', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listComments)
+        .mockRejectedValueOnce(new ApiError('Caído', 500))
+        .mockResolvedValueOnce(commentsPage([], 'kc-2'))
+        .mockRejectedValueOnce(new ApiError('Sin conexión', 0, [], 'network'))
+      renderMuro()
+
+      const { panel } = await openComments(user, 'Comentar')
+      expect(await within(panel).findByRole('alert')).toHaveTextContent('Caído')
+      await user.click(within(panel).getByRole('button', { name: 'Reintentar' }))
+      expect(await within(panel).findByText('Todavía no hay comentarios.')).toBeInTheDocument()
+      await user.click(within(panel).getByRole('button', { name: 'Ver más' }))
+      expect(await within(panel).findByRole('alert')).toHaveTextContent('Sin conexión')
+    })
+
+    it('AC4: enviar un comentario lo agrega al final, limpia y sube el contador', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listComments).mockResolvedValue(commentsPage([makeComment()]))
+      vi.mocked(createComment).mockResolvedValue(
+        makeComment({ id: 'k-new', body: 'Ahí estaremos', author: { id: 'usr-1', nombre: 'Ana' }, canDelete: true, createdAt: new Date().toISOString() }),
+      )
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ commentsCount: 1 })]))
+      renderMuro()
+
+      const { article, panel } = await openComments(user, '1 comentario')
+      await within(panel).findByText('Vamos con todo')
+      const input = within(panel).getByLabelText('Escribe un comentario…')
+      const send = within(panel).getByRole('button', { name: 'Enviar' })
+      expect(send).toBeDisabled()
+      await user.type(input, '  Ahí estaremos ')
+      await user.click(send)
+
+      expect(createComment).toHaveBeenCalledWith('at-1', 'p-1', 'Ahí estaremos')
+      const items = await within(panel).findAllByRole('listitem')
+      expect(items).toHaveLength(2)
+      expect(items[1]).toHaveTextContent('Ahí estaremos')
+      expect(input).toHaveValue('')
+      expect(within(article).getByRole('button', { name: '2 comentarios' })).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('AC5: 422 OFFENSIVE_CONTENT en comentario → alerta inline y el texto se conserva', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listComments).mockResolvedValue(commentsPage([]))
+      vi.mocked(createComment).mockRejectedValue(
+        new ApiError(OFFENSIVE, 422, [{ field: 'body', code: 'OFFENSIVE_CONTENT', message: OFFENSIVE }]),
+      )
+      renderMuro()
+
+      const { panel } = await openComments(user, 'Comentar')
+      await within(panel).findByText('Todavía no hay comentarios.')
+      const input = within(panel).getByLabelText('Escribe un comentario…')
+      await user.type(input, 'algo feo')
+      await user.click(within(panel).getByRole('button', { name: 'Enviar' }))
+
+      expect(await within(panel).findByRole('alert')).toHaveTextContent(OFFENSIVE)
+      expect(input).toHaveValue('algo feo')
+      expect(input).toHaveFocus()
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+    })
+
+    it('comentario: más de 300 deshabilita Enviar; otros errores muestran el mensaje; 401 cierra sesión', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listComments).mockResolvedValue(commentsPage([]))
+      vi.mocked(createComment)
+        .mockRejectedValueOnce(new ApiError('Demasiados comentarios. Espera un minuto.', 429))
+        .mockRejectedValueOnce(new ApiError('Sesión expirada', 401))
+      renderMuro()
+
+      const { panel } = await openComments(user, 'Comentar')
+      const input = within(panel).getByLabelText('Escribe un comentario…')
+      await user.click(input)
+      await user.paste('a'.repeat(301))
+      expect(within(panel).getByText('301/300')).toBeInTheDocument()
+      expect(within(panel).getByRole('button', { name: 'Enviar' })).toBeDisabled()
+      await user.type(input, '{Backspace}')
+      await user.click(within(panel).getByRole('button', { name: 'Enviar' }))
+      expect(await within(panel).findByRole('alert')).toHaveTextContent('Demasiados comentarios. Espera un minuto.')
+      await user.click(within(panel).getByRole('button', { name: 'Enviar' }))
+      await waitFor(() => expect(logout).toHaveBeenCalled())
+    })
+
+    it('AC6: con canDelete aparece "Borrar" y lo quita tras confirmar; sin canDelete no', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ commentsCount: 2 })]))
+      vi.mocked(listComments).mockResolvedValue(
+        commentsPage([makeComment({ canDelete: true }), makeComment({ id: 'k-2', author: { id: 'u', nombre: 'Diego' } })]),
+      )
+      vi.mocked(deleteComment).mockResolvedValue(undefined)
+      renderMuro()
+
+      const { article, panel } = await openComments(user, '2 comentarios')
+      await within(panel).findByText('Vamos con todo')
+      expect(within(panel).queryByRole('button', { name: 'Borrar comentario de Diego' })).not.toBeInTheDocument()
+      await user.click(within(panel).getByRole('button', { name: 'Borrar comentario de Carla' }))
+      const dialog = screen.getByRole('dialog', { name: '¿Borrar este comentario?' })
+      expect(deleteComment).not.toHaveBeenCalled()
+      await user.click(within(dialog).getByRole('button', { name: 'Borrar' }))
+
+      expect(deleteComment).toHaveBeenCalledWith('at-1', 'p-1', 'k-1')
+      await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(1))
+      expect(within(article).getByRole('button', { name: '1 comentario' })).toBeInTheDocument()
+      await waitFor(() => expect(within(panel).getByRole('heading', { name: 'Comentarios' })).toHaveFocus())
+    })
+
+    it('borrar comentario: error en el modal, 404 lo quita igual, "Volver" cancela y 401 cierra sesión', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listPosts).mockResolvedValue(page([makePost({ commentsCount: 2 })]))
+      vi.mocked(listComments).mockResolvedValue(
+        commentsPage([makeComment({ canDelete: true }), makeComment({ id: 'k-2', canDelete: true, author: { id: 'u', nombre: 'Diego' } })]),
+      )
+      vi.mocked(deleteComment)
+        .mockRejectedValueOnce(new ApiError('Caído', 500))
+        .mockRejectedValueOnce(new ApiError('No encontrado', 404))
+        .mockRejectedValueOnce(new ApiError('Sesión expirada', 401))
+      renderMuro()
+
+      const { panel } = await openComments(user, '2 comentarios')
+      await user.click(await within(panel).findByRole('button', { name: 'Borrar comentario de Carla' }))
+      await user.click(screen.getByRole('button', { name: 'Volver' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      await user.click(within(panel).getByRole('button', { name: 'Borrar comentario de Carla' }))
+      let dialog = screen.getByRole('dialog')
+      await user.click(within(dialog).getByRole('button', { name: 'Borrar' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Caído')
+      await user.click(within(dialog).getByRole('button', { name: 'Borrar' }))
+      await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(1))
+
+      await user.click(within(panel).getByRole('button', { name: 'Borrar comentario de Diego' }))
+      dialog = screen.getByRole('dialog')
+      await user.click(within(dialog).getByRole('button', { name: 'Borrar' }))
+      await waitFor(() => expect(logout).toHaveBeenCalled())
+    })
+
+    it('401 al cargar comentarios cierra sesión', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listComments).mockRejectedValue(new ApiError('Sesión expirada', 401))
+      renderMuro()
+      await openComments(user, 'Comentar')
+      await waitFor(() => expect(logout).toHaveBeenCalled())
     })
   })
 })
