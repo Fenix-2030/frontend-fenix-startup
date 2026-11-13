@@ -119,14 +119,22 @@ pantalla a mano: `node scripts/lhci-serve.mjs` y abre `http://127.0.0.1:4173/mur
    ```
 
 Chrome corre con `--headless=new --no-sandbox --disable-dev-shm-usage` (WSL2 y usuario sin sandbox).
-El workflow no usa `sudo`. Si en el runner faltan librerías del sistema (el error dice p. ej.
-`error while loading shared libraries: libnss3.so`), el dueño del runner las instala una vez:
+El workflow no usa `sudo`. Si Chrome no arranca porque faltan librerías del sistema, el paso falla,
+lista las que faltan (`ldd … | grep 'not found'`) e imprime el comando para el dueño del runner.
+
+**Estado de `wsl-fenix-1` (2026-11-13):** no trae Chrome, `unzip` ni las librerías de Chrome. El job
+ya instala Chrome for Testing 153.0.8010.52 en la caché del runner, pero no arranca
+(`libnspr4.so: cannot open shared object file`). El dueño del runner lo resuelve **una vez**, en WSL,
+con la lista exacta de dependencias que trae ese mismo build de Chrome (`deb.deps`; es lo que hace
+`@puppeteer/browsers --install-deps`):
 
 ```bash
-sudo apt-get update && sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
-  libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 \
-  libpango-1.0-0 libcairo2 fonts-liberation
+sudo apt-get update && sudo apt-get satisfy -y --no-install-recommends \
+  "$(paste -sd, /home/pc/actions-runner-fenix-1/_work/_tool/chrome-lhci/chrome/linux-153.0.8010.52/chrome-linux64/deb.deps)"
 ```
+
+Alternativa equivalente: instalar Google Chrome estable del sistema (`google-chrome-stable`, que
+arrastra sus dependencias con apt). El job lo detecta solo y deja de usar Chrome for Testing.
 
 Para que las comparaciones sean estables conviene que el runner use siempre el mismo Chrome: anota la
 versión que imprime el paso (`--version`) al subir `LHCI_CHROME_BUILD`.
@@ -134,7 +142,7 @@ versión que imprime el paso (`--version`) al subir `LHCI_CHROME_BUILD`.
 ## Tiempo del job
 
 - **Medido en el entorno del agente:** 517 s de `lhci` (258 s por preset) + build ≈ **9 min**.
-- **Runner `wsl-fenix-1`:** se anota aquí con el primer run del job (ver el PR de SCRUM-182).
+- **Runner `wsl-fenix-1`:** pendiente. Los primeros runs (PR #82) cortaron en "Resolver Chrome" (~50 s: `npm ci` 8 s, build 7 s) por falta de librerías del sistema (ver arriba). Se anota con el primer run verde.
 - Meta ≤ 15 min, `timeout-minutes: 25`. Si en el runner pasa de 15 min, la propuesta (en un PR, no por
   cuenta propia) es bajar a 1 corrida las URLs de la misma plantilla, sin quitar presets ni categorías.
 
