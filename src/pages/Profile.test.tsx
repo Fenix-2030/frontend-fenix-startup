@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
@@ -52,6 +52,10 @@ describe('Profile (/profile)', () => {
     vi.mocked(refresh).mockResolvedValue({ accessToken: makeAccessToken() })
     vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
     vi.mocked(getMe).mockResolvedValue(me)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('carga nombre, email y comunas (GET /users/me)', async () => {
@@ -198,5 +202,74 @@ describe('Profile (/profile)', () => {
     renderAt('/')
     await user.click(await screen.findByRole('link', { name: 'Mi perfil' }))
     expect(await screen.findByRole('heading', { name: 'Mi perfil' })).toBeInTheDocument()
+  })
+
+  it('SCRUM-134 AC1: usa el scope Pizarra y no deja clases del sistema anterior fuera de .pzl-paper', async () => {
+    vi.stubEnv('VITE_GTM_ID', 'GTM-ABC1234') // hace visible "Preferencias de cookies"
+    renderAt()
+    await findReadyCombobox(LABEL)
+    const main = screen.getByRole('main')
+    expect(main).toHaveClass('pz-app')
+    expect(screen.getByRole('button', { name: 'Preferencias de cookies' })).toBeInTheDocument()
+
+    const legacy = /(^|[-:/ ])(tiza|losa|pasto|asfalto)(\b|$)/
+    const own = [main, ...Array.from(main.querySelectorAll('*'))].filter((el) => !el.closest('.pzl-paper'))
+    const offenders = own.filter((el) => legacy.test(el.getAttribute('class') ?? '')).map((el) => el.outerHTML.slice(0, 80))
+    expect(offenders).toEqual([])
+    // Sin `Page`/`CourtHeader`/`Card` del sistema anterior (que traen fondo y sombra pintada).
+    const painted = Array.from(main.querySelectorAll('[class*="shadow-pintada"], [class*="rounded-cancha"]'))
+    expect(painted.filter((el) => !el.closest('.pzl-paper'))).toEqual([])
+  })
+
+  it('SCRUM-134 AC2: sin comunas el aviso es visible y no es una alerta', async () => {
+    vi.mocked(getMe).mockResolvedValue({ ...me, comunas: [] })
+    renderAt()
+    const notice = await screen.findByText('Agrega tus comunas para recibir sugerencias de rivales')
+    expect(notice).not.toHaveAttribute('role', 'alert')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('SCRUM-134 AC3: el éxito se anuncia en un role=status y "Guardar" se deshabilita', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateMyComunas).mockResolvedValue({ ...me, comunas: [NUNOA, PROVIDENCIA] })
+    renderAt()
+    await findReadyCombobox(LABEL)
+    expect(screen.getByRole('status')).toHaveTextContent('')
+
+    await pickComuna(user, LABEL, 'provi', 'Providencia')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Guardamos tus comunas'))
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  })
+
+  it('SCRUM-134 AC4: error de cantidad asociado al selector por aria-describedby y con foco', async () => {
+    const user = userEvent.setup()
+    renderAt()
+    await findReadyCombobox(LABEL)
+    await user.click(screen.getByRole('button', { name: 'Quitar Ñuñoa' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    const error = screen.getByText('Elige entre 1 y 5 comunas')
+    const combobox = screen.getByRole('combobox', { name: LABEL })
+    expect(combobox.getAttribute('aria-describedby')).toContain(error.id)
+    await waitFor(() => expect(combobox).toHaveFocus())
+    expect(updateMyComunas).not.toHaveBeenCalled()
+  })
+
+  it('SCRUM-134 AC5: el error de guardado se anuncia como alerta con el mensaje', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateMyComunas).mockRejectedValue(new ApiError('Error interno del servidor', 500))
+    renderAt()
+    await findReadyCombobox(LABEL)
+    await pickComuna(user, LABEL, 'provi', 'Providencia')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Error interno del servidor')
+  })
+
+  it('SCRUM-134 AC5: mientras carga muestra el Spinner con su label', async () => {
+    vi.mocked(getMe).mockResolvedValueOnce(me).mockImplementationOnce(() => new Promise<Me>(() => {}))
+    renderAt()
+    expect(await screen.findByRole('status', { name: 'Cargando tu perfil' })).toBeInTheDocument()
   })
 })
