@@ -59,7 +59,7 @@ export function Login() {
     try {
       await login(normalizeEmail(email), password)
       trackAuth('email', false)
-      navigate(ROUTES.home, { replace: true })
+      navigate(ROUTES.muro, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401 || error.status === 429) {

@@ -83,7 +83,7 @@ export function Register() {
     try {
       await register({ email: normalizeEmail(email), password, nombre: nombre.trim(), comunaIds })
       trackAuth('email', true)
-      navigate(ROUTES.home, { replace: true })
+      navigate(ROUTES.muro, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 409) {

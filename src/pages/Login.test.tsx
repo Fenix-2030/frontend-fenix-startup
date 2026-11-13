@@ -76,9 +76,9 @@ describe('Login', () => {
       resolveLogin({ user: anaUser, accessToken: 'at-1' })
     })
 
-    expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
   })
 
   it('401 muestra "Credenciales inválidas" y permanece en /login (FE-03)', async () => {
@@ -119,7 +119,7 @@ describe('Login', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    await screen.findByText('Hola, Ana')
+    await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })
     expect(login).toHaveBeenCalledWith({ email: 'ana@example.com', password: 'password123' })
   })
 
@@ -206,7 +206,7 @@ describe('Login', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Demasiados intentos. Espera un minuto.')
     })
 
-    it('mientras envía deshabilita campos y botón, y al entrar reemplaza /login por la Home', async () => {
+    it('mientras envía deshabilita campos y botón, y al entrar reemplaza /login por el muro (SCRUM-172)', async () => {
       const user = userEvent.setup()
       let resolveLogin: (value: AuthData) => void = () => undefined
       vi.mocked(login).mockImplementation(
@@ -232,7 +232,7 @@ describe('Login', () => {
       await act(async () => {
         resolveLogin({ accessToken: 'token', user: anaUser })
       })
-      await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/muro'))
       expect(router.state.historyAction).toBe('REPLACE')
     })
 

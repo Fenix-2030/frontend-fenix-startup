@@ -110,9 +110,9 @@ describe('Register', () => {
       resolveRegister({ user: anaUser, accessToken: 'at-1' })
     })
 
-    expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
   })
 
   it('409 muestra "El email ya está registrado" en el campo email y permanece en /registro (FE-02)', async () => {
@@ -156,7 +156,7 @@ describe('Register', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    await screen.findByText('Hola, Ana')
+    await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })
     expect(register).toHaveBeenCalledWith({
       email: 'ana@example.com',
       password: 'password123',
@@ -225,7 +225,7 @@ describe('Register', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    await screen.findByText('Hola, Ana')
+    await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ comunaIds: ['nunoa', 'maipu'] }))
   })
 
