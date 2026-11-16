@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from './api'
+import { ApiError, INVALID_RESPONSE_MESSAGE } from './api'
 import { getUnreadCount, listNotifications, markNotificationsRead } from './notifications'
 import { getPost } from './posts'
 
@@ -88,6 +88,66 @@ describe('servicio de notificaciones (contrato SCRUM-192 §2)', () => {
 
     await markNotificationsRead('at-1')
     expect(JSON.parse(lastCall(fetchMock).init.body as string)).toEqual({})
+  })
+
+  it('markNotificationsRead con ids vacío NO llama (el backend no marcaría nada y sin ids marcaría todas)', async () => {
+    const fetchMock = mockFetch(ok(204, undefined))
+
+    await expect(markNotificationsRead('at-1', [])).resolves.toBeUndefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('markNotificationsRead reparte de a 100 ids por llamada (tope del backend)', async () => {
+    const fetchMock = mockFetch(ok(204, undefined))
+    const ids = Array.from({ length: 230 }, (_, index) => `n-${index}`)
+
+    await markNotificationsRead('at-1', ids)
+    const sizes = fetchMock.mock.calls.map(([, init]) => (JSON.parse((init as RequestInit).body as string) as { ids: string[] }).ids.length)
+    expect(sizes).toEqual([100, 100, 30])
+  })
+
+  it.each([
+    ['sin envoltorio (cuerpo pelado)', { total: 3, byCategory: { partidos: 2, muro: 1, equipo: 0 } }],
+    ['data nulo', { status: 'success', data: null }],
+    ['total que no es número', { status: 'success', data: { total: '3' } }],
+    ['cuerpo vacío', undefined],
+  ])('getUnreadCount: un 200 con forma inesperada (%s) rechaza con ApiError, no revienta', async (_name, body) => {
+    mockFetch(body === undefined ? { ok: true, status: 200, text: async () => '' } : ok(200, body))
+
+    await expect(getUnreadCount('at-1')).rejects.toMatchObject({ kind: 'parse', message: INVALID_RESPONSE_MESSAGE })
+  })
+
+  it('getUnreadCount normaliza categorías faltantes o inválidas a 0', async () => {
+    mockFetch(ok(200, { status: 'success', data: { total: 2.9, byCategory: { partidos: 2, muro: -1, equipo: 'x' } } }))
+    await expect(getUnreadCount('at-1')).resolves.toEqual({ total: 2, byCategory: { partidos: 2, muro: 0, equipo: 0 } })
+
+    mockFetch(ok(200, { status: 'success', data: { total: 1 } }))
+    await expect(getUnreadCount('at-1')).resolves.toEqual({ total: 1, byCategory: { partidos: 0, muro: 0, equipo: 0 } })
+  })
+
+  it.each([
+    ['sin envoltorio', { items: [], nextCursor: null }],
+    ['items que no es arreglo', { status: 'success', data: { items: null } }],
+    ['cuerpo vacío', undefined],
+  ])('listNotifications: un 200 con forma inesperada (%s) rechaza con ApiError', async (_name, body) => {
+    mockFetch(body === undefined ? { ok: true, status: 200, text: async () => '' } : ok(200, body))
+
+    await expect(listNotifications('at-1', {})).rejects.toMatchObject({ kind: 'parse' })
+  })
+
+  it('listNotifications descarta ítems sin id y normaliza un cursor vacío o ausente a null', async () => {
+    mockFetch(ok(200, { status: 'success', data: { items: [{ id: 'n-1' }, null, { type: 'X' }], nextCursor: '' } }))
+    await expect(listNotifications('at-1', {})).resolves.toEqual({ items: [{ id: 'n-1' }], nextCursor: null })
+
+    mockFetch(ok(200, { status: 'success', data: { items: [] } }))
+    await expect(listNotifications('at-1', {})).resolves.toEqual({ items: [], nextCursor: null })
+  })
+
+  it('getPost: un 200 sin data rechaza con ApiError', async () => {
+    mockFetch(ok(200, { status: 'success' }))
+    await expect(getPost('at-1', 'p-1')).rejects.toMatchObject({ kind: 'parse' })
+    mockFetch({ ok: true, status: 200, text: async () => '' })
+    await expect(getPost('at-1', 'p-1')).rejects.toBeInstanceOf(ApiError)
   })
 
   it('getPost: GET /api/posts/:postId (id codificado) → data; 404 rechaza', async () => {

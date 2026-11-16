@@ -40,6 +40,14 @@ describe('notifText · texto por tipo (SPEC SCRUM-192)', () => {
     expect(text.detail).toBeNull()
   })
 
+  it('desafío sin partido pero con `team` (equipo del actor): nombra al equipo', () => {
+    const team = { id: 't-9', name: 'Los Cóndores' }
+    expect(notificationSentence(notificationText(makeNotification({ match: null, team })))).toBe('Los Cóndores te desafió')
+    expect(notificationText(makeNotification({ type: 'CHALLENGE_ACCEPTED', match: null, team })).lead).toBe('Los Cóndores')
+    expect(notificationText(makeNotification({ type: 'CHALLENGE_DECLINED', match: null, team })).lead).toBe('Los Cóndores')
+    expect(toastText(makeNotification({ match: null, team })).detail).toBe('Los Cóndores')
+  })
+
   it('desafío aceptado y rechazado: responde el rival (away)', () => {
     const accepted = notificationText(makeNotification({ type: 'CHALLENGE_ACCEPTED' }))
     expect(notificationSentence(accepted)).toBe('Halcones del Barrio aceptó tu desafío')
@@ -198,6 +206,7 @@ describe('notifText · aviso emergente, campana y filtros', () => {
     expect(filterCount('muro', unread)).toBe(1)
     expect(filterCount('equipo', unread)).toBe(0)
     expect(filterCount('partidos', null)).toBe(0)
+    expect(filterCount('partidos', undefined as never)).toBe(0)
     expect(filterCount('muro', { total: 0, byCategory: {} } as never)).toBe(0)
   })
 })

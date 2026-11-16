@@ -15,6 +15,7 @@ import { listTeams } from '../services/teams'
 import { getMe } from '../services/users'
 import { makeNotification, makeUnread } from '../test/notifications-fixtures'
 import { makePost } from '../test/posts-fixtures'
+import { makeAccessToken } from '../test/teams-fixtures'
 import { Muro } from './Muro'
 
 vi.mock('../services/posts', async (importOriginal) => ({
@@ -185,6 +186,29 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       expect(getUnreadCount).toHaveBeenCalledTimes(3)
     })
 
+    it('un fallo transitorio del sondeo conserva el último número de la campana', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      renderMuro()
+      await screen.findByRole('link', { name: 'Notificaciones, 3 sin leer' })
+
+      vi.mocked(getUnreadCount).mockRejectedValue(new ApiError('sin red', 0, [], 'network'))
+      await act(async () => {
+        vi.advanceTimersByTime(UNREAD_POLL_MS)
+      })
+      await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(2))
+      await act(async () => {
+        await Promise.resolve()
+      })
+      const bell = screen.getByRole('link', { name: 'Notificaciones, 3 sin leer' })
+      expect(bell.querySelector('.pzn-bell__count')).toHaveTextContent(/^3$/)
+
+      vi.mocked(getUnreadCount).mockResolvedValue(makeUnread(0, 1, 0))
+      await act(async () => {
+        vi.advanceTimersByTime(UNREAD_POLL_MS)
+      })
+      expect(await screen.findByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeInTheDocument()
+    })
+
     it('una respuesta del contador que llega tras desmontar se ignora', async () => {
       const late = deferred<UnreadCount>()
       const failing = deferred<UnreadCount>()
@@ -283,6 +307,57 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2))
       await screen.findByRole('article')
       expect(toast()).toBeNull()
+    })
+
+    it('B2: descartar con teclado mueve el foco a la campana (no queda en <body>)', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listNotifications).mockResolvedValue(page([makeNotification({ id: 'n-new' })]))
+      renderMuro()
+      await screen.findByText('¡Te desafiaron!')
+
+      const close = screen.getByRole('button', { name: 'Descartar aviso' })
+      close.focus()
+      await user.keyboard('{Enter}')
+
+      expect(toast()).toBeNull()
+      expect(document.activeElement).not.toBe(document.body)
+      expect(screen.getByRole('link', { name: 'Notificaciones, 3 sin leer' })).toHaveFocus()
+    })
+
+    it('los avisos descartados son por usuario: otra cuenta en el mismo navegador sí ve el aviso', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listNotifications).mockResolvedValue(page([makeNotification({ id: 'n-new' })]))
+      const first = renderMuro()
+      await user.click(await screen.findByRole('button', { name: 'Descartar aviso' }))
+      expect(window.localStorage.getItem('fenix:avisos-descartados:anon')).toBe('["n-new"]')
+      first.unmount()
+
+      const other = makeAccessToken('usr-2')
+      render(
+        <ToastProvider>
+          <AuthContext.Provider
+            value={{
+              user: null,
+              accessToken: other,
+              status: 'ready',
+              login: vi.fn(),
+              register: vi.fn(),
+              loginWithGoogle: vi.fn(),
+              logout: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+              updateUser: vi.fn(),
+            }}
+          >
+            <MemoryRouter initialEntries={['/muro']}>
+              <Routes>
+                <Route path="/muro" element={<Muro />} />
+              </Routes>
+            </MemoryRouter>
+          </AuthContext.Provider>
+        </ToastProvider>,
+      )
+      expect(await screen.findByText('¡Te desafiaron!')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Descartar aviso' }))
+      expect(window.localStorage.getItem('fenix:avisos-descartados:usr-2')).toBe('["n-new"]')
     })
 
     it('si la lista falla no hay aviso ni error; si "Ver" no logra marcar leído, navega igual', async () => {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { listNotifications, markNotificationsRead } from '../../services/notifications'
 import type { NotificationView, UnreadCount } from '../../services/notifications'
+import { decodeJwtSubject } from '../../utils/jwt'
 import { NotificationIcon } from './icons'
 import { isToastType, notificationPath, notificationText, toastText } from './notifText'
 import { markToastDismissed, wasToastDismissed } from './toastMemory'
@@ -16,18 +18,22 @@ export interface ChallengeToastProps {
   unread: UnreadCount | null
   /** Tras "Ver" (la notificación quedó leída) para refrescar la campana. */
   onRead: () => void
+  /** Al descartar con teclado el aviso se desmonta: el foco va a este elemento (la campana). */
+  returnFocusRef?: RefObject<HTMLElement>
 }
 
 /**
  * SCRUM-196 AC-2 · Aviso emergente (`role="status"`) sobre el muro, SOLO para un desafío
  * recibido o la respuesta a un desafío: el más nuevo sin leer y sin descartar. Va en el flujo
  * de la página (no flota), así que no tapa acciones. "Ver" lleva al destino y lo marca leído;
- * la X lo descarta en este dispositivo.
+ * la X lo descarta para este usuario en este dispositivo y devuelve el foco a la campana.
  */
-export function ChallengeToast({ accessToken, unread, onRead }: ChallengeToastProps) {
+export function ChallengeToast({ accessToken, unread, onRead, returnFocusRef }: ChallengeToastProps) {
+  // Clave por usuario de los avisos descartados (el `sub` del access token).
+  const userId = decodeJwtSubject(accessToken) ?? 'anon'
   const [found, setFound] = useState<{ token: string; item: NotificationView } | null>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set())
-  const pending = unread !== null && unread.byCategory.partidos > 0
+  const pending = unread != null && unread.byCategory.partidos > 0
 
   useEffect(() => {
     if (!pending) return undefined
@@ -36,7 +42,7 @@ export function ChallengeToast({ accessToken, unread, onRead }: ChallengeToastPr
       .then((page) => {
         if (controller.signal.aborted) return
         const item = page.items.find(
-          (candidate) => !candidate.read && isToastType(candidate.type) && !wasToastDismissed(candidate.id),
+          (candidate) => !candidate.read && isToastType(candidate.type) && !wasToastDismissed(userId, candidate.id),
         )
         setFound(item ? { token: accessToken, item } : null)
       })
@@ -44,14 +50,20 @@ export function ChallengeToast({ accessToken, unread, onRead }: ChallengeToastPr
         // Sin aviso ante cualquier fallo: la campana sigue mostrando el contador.
       })
     return () => controller.abort()
-  }, [accessToken, pending, unread])
+  }, [accessToken, pending, unread, userId])
 
   const item =
     pending && found !== null && found.token === accessToken && !closed.has(found.item.id) ? found.item : null
 
   function close(id: string) {
-    markToastDismissed(id)
+    markToastDismissed(userId, id)
     setClosed((current) => new Set(current).add(id))
+  }
+
+  function dismiss(id: string) {
+    close(id)
+    // El botón desaparece con el aviso: sin esto el foco caería en <body>.
+    returnFocusRef?.current?.focus()
   }
 
   function see(id: string) {
@@ -79,7 +91,7 @@ export function ChallengeToast({ accessToken, unread, onRead }: ChallengeToastPr
           <Link to={notificationPath(item)} className="pzn-toast__see" onClick={() => see(item.id)}>
             Ver
           </Link>
-          <button type="button" className="pzn-toast__close" aria-label="Descartar aviso" onClick={() => close(item.id)}>
+          <button type="button" className="pzn-toast__close" aria-label="Descartar aviso" onClick={() => dismiss(item.id)}>
             <NotificationIcon kind="cross" size={20} />
           </button>
         </div>

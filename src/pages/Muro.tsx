@@ -68,6 +68,7 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set())
   const [announcement, setAnnouncement] = useState('')
   const feedHeadingRef = useRef<HTMLHeadingElement>(null)
+  const bellRef = useRef<HTMLAnchorElement>(null)
   const nextHeadingId = useId()
   const feedHeadingId = useId()
 
@@ -154,12 +155,17 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
               </li>
             </ul>
           </nav>
-          <NotificationBell count={unread.count?.total ?? null} />
+          <NotificationBell ref={bellRef} count={unread.count?.total ?? null} />
           <Link to={ROUTES.profile} aria-label="Mi perfil" className="pzi-avatar pzm-top__avatar">
             <span aria-hidden="true">{(Array.from(name.trim())[0] ?? 'U').toUpperCase()}</span>
           </Link>
         </header>
-        <ChallengeToast accessToken={accessToken} unread={unread.count} onRead={unread.refresh} />
+        <ChallengeToast
+          accessToken={accessToken}
+          unread={unread.count}
+          onRead={unread.refresh}
+          returnFocusRef={bellRef}
+        />
 
         <div className="pzm-grid">
           <header className="pzm-greet">

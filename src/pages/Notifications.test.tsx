@@ -4,10 +4,16 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../context/auth-context'
 import type { AuthContextValue } from '../context/auth-context'
-import { LIST_ERROR, MARK_ERROR, MORE_ERROR } from '../features/notificaciones/useNotifications'
-import { ApiError, NETWORK_ERROR_MESSAGE } from '../services/api'
+import { LIST_ERROR, MARK_ERROR, MORE_ERROR, mergeUnique, visitUnread } from '../features/notificaciones/useNotifications'
+import { UNREAD_POLL_MS } from '../features/notificaciones/useUnreadCount'
+import { ApiError, INVALID_RESPONSE_MESSAGE, NETWORK_ERROR_MESSAGE } from '../services/api'
 import { getUnreadCount, listNotifications, markNotificationsRead } from '../services/notifications'
-import type { NotificationPage, NotificationView, UnreadCount } from '../services/notifications'
+import type {
+  ListNotificationsParams,
+  NotificationPage,
+  NotificationView,
+  UnreadCount,
+} from '../services/notifications'
 import {
   cheerNotification,
   commentNotification,
@@ -356,7 +362,11 @@ describe('Notifications (SCRUM-196)', () => {
     vi.mocked(listNotifications).mockReturnValueOnce(request.promise)
     await user.click(screen.getByRole('button', { name: 'Cargar más' }))
 
-    expect(listNotifications).toHaveBeenLastCalledWith('at-1', { category: undefined, limit: 20, cursor: 'cur-1' })
+    expect(listNotifications).toHaveBeenLastCalledWith(
+      'at-1',
+      { category: undefined, limit: 20, cursor: 'cur-1' },
+      expect.any(AbortSignal),
+    )
     const loading = screen.getByRole('button', { name: 'Cargando…' })
     expect(loading).toBeDisabled()
     await user.click(loading)
@@ -435,6 +445,236 @@ describe('Notifications (SCRUM-196)', () => {
     const row = await screen.findByRole('listitem')
     expect(row).toHaveTextContent('Tienes una notificación nueva')
     expect(row.querySelector('strong')).toBeNull()
+  })
+
+  /**
+   * Servidor con estado, fiel al contrato: `POST /read` marca de verdad, así que cualquier
+   * recarga (otro filtro, reintentar) ya devuelve `read: true` y `unread-count` baja.
+   */
+  function statefulServer(initial: NotificationView[]) {
+    const server = { items: initial.map((item) => ({ ...item })), failNextList: false }
+    vi.mocked(listNotifications).mockImplementation(async (_token: string, params: ListNotificationsParams) => {
+      if (server.failNextList) {
+        server.failNextList = false
+        throw new ApiError(NETWORK_ERROR_MESSAGE, 0, [], 'network')
+      }
+      const visible = server.items.filter((item) => !params.category || item.category === params.category)
+      return page(visible.map((item) => ({ ...item })))
+    })
+    vi.mocked(getUnreadCount).mockImplementation(async () => {
+      const unread = server.items.filter((item) => !item.read)
+      const by = (category: string) => unread.filter((item) => item.category === category).length
+      return makeUnread(by('partidos'), by('muro'), by('equipo'))
+    })
+    vi.mocked(markNotificationsRead).mockImplementation(async (_token: string, ids?: readonly string[]) => {
+      server.items = server.items.map((item) => (ids === undefined || ids.includes(item.id) ? { ...item, read: true } : item))
+    })
+    return server
+  }
+
+  function expectCoherent(newCount: number, partidos: number, muro: number) {
+    const group = screen.getByRole('group', { name: 'Filtrar notificaciones' })
+    expect(screen.getByRole('list', { name: `Nuevas · ${newCount}` })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'Sin leer' })).toHaveLength(newCount)
+    expect(within(group).getByRole('button', { name: new RegExp(`^Partidos, ${partidos} sin leer$`) })).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: new RegExp(`^Muro, ${muro} sin leer$`) })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Marcar leídas' })).toBeInTheDocument()
+  }
+
+  it('B1: lo que estaba sin leer al entrar sigue como "Nuevas" al cambiar de filtro, volver y reintentar', async () => {
+    const user = userEvent.setup()
+    const server = statefulServer(ALL)
+    renderScreen()
+
+    await screen.findByRole('list', { name: 'Nuevas · 2' })
+    await waitFor(() => expect(server.items.every((item) => item.read)).toBe(true))
+    expectCoherent(2, 1, 1)
+
+    // Otro filtro: el servidor ya devuelve la notificación como leída; en pantalla sigue nueva.
+    await user.click(screen.getByRole('button', { name: /^Partidos/ }))
+    const partidos = await screen.findByRole('list', { name: 'Nuevas · 1' })
+    expect(within(partidos).getByRole('listitem')).toHaveTextContent('Deportivo Ñuñoa desafió a Halcones del Barrio')
+    expect(within(partidos).getByRole('img', { name: 'Sin leer' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Anteriores' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Partidos, 1 sin leer' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Marcar leídas' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Muro/ }))
+    expect(within(await screen.findByRole('list', { name: 'Nuevas · 1' })).getByRole('listitem')).toHaveTextContent(
+      'Javier Pérez comentó tu publicación',
+    )
+
+    // De vuelta en "Todas": las dos siguen nuevas y los contadores no cambiaron.
+    await user.click(screen.getByRole('button', { name: 'Todas' }))
+    await screen.findByRole('list', { name: 'Nuevas · 2' })
+    expectCoherent(2, 1, 1)
+
+    // Reintentar tras un error: igual.
+    server.failNextList = true
+    await user.click(screen.getByRole('button', { name: 'Equipo' }))
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }))
+    await screen.findByText(/Tomás Fuentes/)
+    await user.click(screen.getByRole('button', { name: 'Todas' }))
+    await screen.findByRole('list', { name: 'Nuevas · 2' })
+    expectCoherent(2, 1, 1)
+
+    // Solo se marcó una vez (al abrir): las recargas no traen nada sin leer que marcar.
+    expect(markNotificationsRead).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(markNotificationsRead).mock.calls.every(([, ids]) => ids === undefined || ids.length > 0)).toBe(true)
+
+    // "Marcar leídas" cierra la visita: sin nuevas, sin puntos, sin contadores y sin botón, a la vez.
+    await user.click(screen.getByRole('button', { name: 'Marcar leídas' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Marcar leídas' })).toBeNull())
+    expect(markNotificationsRead).toHaveBeenLastCalledWith('at-1')
+    expect(screen.queryByRole('list', { name: /Nuevas/ })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Sin leer' })).toBeNull()
+    expect(document.querySelector('.pzn-filter__count')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Partidos' }))
+    await screen.findByRole('list', { name: 'Anteriores' })
+    expect(screen.queryByRole('list', { name: /Nuevas/ })).toBeNull()
+  })
+
+  it('"Cargar más" se aborta al salir: una página que llega después no se marca como leída', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listNotifications).mockResolvedValueOnce(page([cheerNotification], 'cur-1'))
+    const { unmount } = renderScreen()
+    await screen.findByRole('list', { name: 'Anteriores' })
+
+    const late = deferred<NotificationPage>()
+    vi.mocked(listNotifications).mockReturnValueOnce(late.promise)
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    const signal = vi.mocked(listNotifications).mock.calls[1][2] as AbortSignal
+    expect(signal.aborted).toBe(false)
+
+    unmount()
+    expect(signal.aborted).toBe(true)
+    await act(async () => late.resolve(page([received])))
+    expect(markNotificationsRead).not.toHaveBeenCalled()
+
+    // Lo mismo si la petición abortada rechaza: sin efectos.
+    vi.mocked(listNotifications).mockResolvedValueOnce(page([cheerNotification], 'cur-1'))
+    const second = renderScreen()
+    await screen.findByRole('list', { name: 'Anteriores' })
+    const failing = deferred<NotificationPage>()
+    vi.mocked(listNotifications).mockReturnValueOnce(failing.promise)
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    second.unmount()
+    await act(async () => failing.reject(new ApiError('Sesión vencida', 401)))
+    expect(logout).not.toHaveBeenCalled()
+  })
+
+  it('un 200 sin `data` no revienta: la lista muestra su error y los filtros quedan sin contador', async () => {
+    vi.mocked(listNotifications).mockRejectedValue(new ApiError(INVALID_RESPONSE_MESSAGE, 200, [], 'parse'))
+    vi.mocked(getUnreadCount).mockRejectedValue(new ApiError(INVALID_RESPONSE_MESSAGE, 200, [], 'parse'))
+    renderScreen()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(INVALID_RESPONSE_MESSAGE)
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(document.querySelector('.pzn-filter__count')).toBeNull()
+  })
+
+  it('deduplica por id: la agrupada de "¡Vamos!" repetida en otra página (o dentro de una) sale una sola vez', async () => {
+    const user = userEvent.setup()
+    const bumped = { ...cheerNotification, createdAt: '2026-11-12T21:59:00.000Z', actorCount: 9 }
+    vi.mocked(listNotifications).mockResolvedValueOnce(page([cheerNotification, cheerNotification, joinedNotification], 'cur-1'))
+    renderScreen()
+    expect(within(await screen.findByRole('list', { name: 'Anteriores' })).getAllByRole('listitem')).toHaveLength(2)
+
+    vi.mocked(listNotifications).mockResolvedValueOnce(page([bumped, pending]))
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+
+    await screen.findByText(/Falta el resultado/)
+    expect(within(screen.getByRole('list', { name: 'Anteriores' })).getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getAllByText(/dijeron ¡Vamos!/)).toHaveLength(1)
+    expect(mergeUnique([cheerNotification], [bumped, bumped]).map((item) => item.actorCount)).toEqual([7])
+  })
+
+  it('lista abierta: si `unread-count` cambia, vuelve a pedir la primera página y la fusiona arriba por id', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    const server = statefulServer([received, cheerNotification, joinedNotification])
+    renderScreen()
+    await act(async () => {
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+    })
+    expect(screen.getByRole('list', { name: 'Nuevas · 1' })).toBeInTheDocument()
+    await waitFor(() => expect(markNotificationsRead).toHaveBeenCalledWith('at-1', ['n-1']))
+    const before = vi.mocked(listNotifications).mock.calls.length
+
+    // Un sondeo sin cambios (todo leído en el servidor) no vuelve a pedir la lista.
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+    await waitFor(() => expect(getUnreadCount).toHaveBeenCalledTimes(2))
+    expect(listNotifications).toHaveBeenCalledTimes(before)
+
+    // Llega un "¡Vamos!" nuevo: la agrupada sube al principio con otro createdAt, sin leer, y
+    // además entra un comentario. Una paginación por cursor se la habría saltado.
+    const bumped = { ...cheerNotification, read: false, actorCount: 8, createdAt: '2026-11-12T22:05:30.000Z' }
+    server.items = [bumped, commentNotification, ...server.items.filter((item) => item.id !== cheerNotification.id)]
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+
+    const fresh = await screen.findByRole('list', { name: 'Nuevas · 3' })
+    const rows = within(fresh).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Camila Rojas y 7 más dijeron ¡Vamos!')
+    expect(rows[1]).toHaveTextContent('Javier Pérez comentó tu publicación')
+    // B1: la que estaba sin leer al entrar sigue nueva aunque el servidor ya la devuelva leída.
+    expect(rows[2]).toHaveTextContent('Deportivo Ñuñoa desafió a Halcones del Barrio')
+    expect(screen.getAllByText(/¡Vamos!/)).toHaveLength(1)
+    expect(within(screen.getByRole('list', { name: 'Anteriores' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(listNotifications).toHaveBeenLastCalledWith('at-1', { category: undefined, limit: 20 }, expect.any(AbortSignal))
+    // Contadores coherentes con lo que se ve, y lo recién llegado también se marca como leído.
+    expect(screen.getByRole('button', { name: 'Partidos, 1 sin leer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Muro, 2 sin leer' })).toBeInTheDocument()
+    await waitFor(() => expect(markNotificationsRead).toHaveBeenLastCalledWith('at-1', ['n-v', 'n-c']))
+  })
+
+  it('el refresco en segundo plano que falla, o que llega tras cambiar de filtro, no altera la lista', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    vi.mocked(listNotifications).mockResolvedValue(page([cheerNotification]))
+    vi.mocked(getUnreadCount).mockResolvedValue(makeUnread())
+    renderScreen()
+    await act(async () => {
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+    })
+    expect(screen.getByRole('list', { name: 'Anteriores' })).toBeInTheDocument()
+
+    // Falla: queda como estaba, sin mensaje.
+    vi.mocked(getUnreadCount).mockResolvedValue(makeUnread(1))
+    vi.mocked(listNotifications).mockRejectedValueOnce(new ApiError('caído', 500))
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+    await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+
+    // Llega tarde, después de cambiar de filtro: se descarta.
+    const late = deferred<NotificationPage>()
+    vi.mocked(getUnreadCount).mockResolvedValue(makeUnread(2))
+    vi.mocked(listNotifications).mockReturnValueOnce(late.promise)
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+    await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(3))
+    vi.mocked(listNotifications).mockResolvedValue(page([joinedNotification]))
+    await user.click(screen.getByRole('button', { name: 'Equipo' }))
+    await screen.findByText(/Tomás Fuentes/)
+    await act(async () => late.resolve(page([received])))
+    expect(screen.queryByText(/Deportivo Ñuñoa/)).toBeNull()
+    expect(markNotificationsRead).not.toHaveBeenCalled()
+  })
+
+  it('visitUnread: sin foto no hay contadores; con foto nunca dice menos que las nuevas recordadas', () => {
+    expect(visitUnread(null, new Map([['n-1', 'partidos']]))).toBeNull()
+    expect(visitUnread(makeUnread(30, 0, 0), new Map([['n-1', 'partidos']]))).toEqual(makeUnread(30, 0, 0))
+    expect(
+      visitUnread(makeUnread(1, 0, 0), new Map([['a', 'partidos'], ['b', 'partidos'], ['c', 'equipo'], ['d', 'otra' as never]])),
+    ).toEqual(makeUnread(2, 0, 1))
   })
 
   it('la hora relativa se refresca cada minuto', async () => {

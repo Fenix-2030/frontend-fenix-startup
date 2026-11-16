@@ -69,10 +69,12 @@ function quote(text: string): string {
 export function notificationText(item: NotificationView): NotificationText {
   const { match } = item
   const actor = item.actor?.name ?? ''
+  // En las notificaciones de desafío `team` es el equipo del actor (backend SCRUM-195).
+  const actorTeam = item.team?.name ?? actor
   switch (item.type) {
     case 'CHALLENGE_RECEIVED':
       return {
-        lead: match?.homeTeamName ?? actor,
+        lead: match?.homeTeamName ?? actorTeam,
         rest: match ? `desafió a ${match.awayTeamName}` : 'te desafió',
         detail: match ? matchWhen(match) : null,
         action: 'Responder',
@@ -81,7 +83,7 @@ export function notificationText(item: NotificationView): NotificationText {
       }
     case 'CHALLENGE_ACCEPTED':
       return {
-        lead: match?.awayTeamName ?? actor,
+        lead: match?.awayTeamName ?? actorTeam,
         rest: 'aceptó tu desafío',
         detail: match ? `${matchWhen(match)} · se juega` : null,
         action: null,
@@ -90,7 +92,7 @@ export function notificationText(item: NotificationView): NotificationText {
       }
     case 'CHALLENGE_DECLINED':
       return {
-        lead: match?.awayTeamName ?? actor,
+        lead: match?.awayTeamName ?? actorTeam,
         rest: 'rechazó tu desafío',
         detail: match ? matchWhen(match) : null,
         action: null,
@@ -196,7 +198,7 @@ export function toastText(item: NotificationView): ToastText {
       : item.type === 'CHALLENGE_ACCEPTED'
         ? '¡Aceptaron tu desafío!'
         : 'Rechazaron tu desafío'
-  return { title, detail: [rival ?? item.actor?.name ?? '', when].filter(Boolean).join(' · ') }
+  return { title, detail: [rival ?? item.team?.name ?? item.actor?.name ?? '', when].filter(Boolean).join(' · ') }
 }
 
 /** "1 sin leer" · "N sin leer". */
@@ -211,7 +213,7 @@ export function bellLabel(count: number | null): string {
 
 /** Sin leer de un filtro ("Todas" no lleva contador: lo dice la campana y "Nuevas · N"). */
 export function filterCount(filter: NotificationFilter, unread: UnreadCount | null): number {
-  if (filter === 'all' || unread === null) return 0
+  if (filter === 'all' || unread == null) return 0
   return unread.byCategory[filter] ?? 0
 }
 
