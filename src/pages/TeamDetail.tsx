@@ -13,7 +13,7 @@ import { CourtHeader, Page } from '../components/ui/CourtHeader'
 import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
 import type { ChipTone } from '../components/ui/styles'
 import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
-import { ROUTES, newMatchPath } from '../constants/routes'
+import { ROUTES, newMatchPath, teamInvitePath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
@@ -257,6 +257,9 @@ export function TeamDetail() {
             <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
               <Link to={newMatchPath(state.detail.id)} className={buttonClass('primary')}>
                 Proponer partido
+              </Link>
+              <Link to={teamInvitePath(state.detail.id)} className={buttonClass('secondary')}>
+                Invitar por enlace
               </Link>
               <Button variant="secondary" onClick={() => setAddOpen(true)}>
                 Agregar jugador

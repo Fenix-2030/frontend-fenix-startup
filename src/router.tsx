@@ -5,6 +5,7 @@ import { RequireAuth, type RequireAuthTone } from './components/RequireAuth'
 import { ROUTES } from './constants/routes'
 import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
+import { Invite } from './pages/Invite'
 import { Login } from './pages/Login'
 import { MatchDetail } from './pages/MatchDetail'
 import { Matches } from './pages/Matches'
@@ -14,6 +15,7 @@ import { NewVenue } from './pages/NewVenue'
 import { Profile } from './pages/Profile'
 import { Register } from './pages/Register'
 import { TeamDetail } from './pages/TeamDetail'
+import { TeamInvite } from './pages/TeamInvite'
 import { TeamsList } from './pages/TeamsList'
 import { TeamsNew } from './pages/TeamsNew'
 import { VenueDetail } from './pages/VenueDetail'
@@ -38,6 +40,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
   { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
+  { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
   { path: ROUTES.venueDetail, page: <VenueDetail />, tone: 'pizarra' },
@@ -55,6 +58,8 @@ const pages = [
   { path: ROUTES.home, element: <Home /> },
   { path: ROUTES.login, element: <Login /> },
   { path: ROUTES.register, element: <Register /> },
+  /** SCRUM-194: invitación por enlace, pública (sin RequireAuth). */
+  { path: ROUTES.invite, element: <Invite /> },
   ...PROTECTED_ROUTES.map(protectedRoute),
   { path: '*', element: <Navigate to={ROUTES.home} replace /> },
 ]

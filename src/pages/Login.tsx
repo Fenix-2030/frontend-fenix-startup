@@ -7,6 +7,7 @@ import { GoogleSignIn } from '../components/GoogleSignIn'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { AuthGeneralError, AuthLayout } from '../features/auth/AuthLayout'
+import { postAuthPath } from '../features/invitacion/pendingInvite'
 import { ApiError } from '../services/api'
 import { normalizeEmail, toFieldErrors, validateEmail, validatePassword } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
@@ -59,7 +60,8 @@ export function Login() {
     try {
       await login(normalizeEmail(email), password)
       trackAuth('email', false)
-      navigate(ROUTES.muro, { replace: true })
+      // SCRUM-194: con una invitación pendiente se vuelve a `/i/:token`; si no, al muro.
+      navigate(postAuthPath(), { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401 || error.status === 429) {
