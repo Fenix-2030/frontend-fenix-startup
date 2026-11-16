@@ -1,5 +1,6 @@
 import { MATCH_STATUS_LABELS } from '../../constants/matches'
 import type { MatchListParams, MatchSummary } from '../../services/matches'
+import { CLOSURE_LABELS, closureNeedsAction, matchClosure, scoreSentence, closureTeams } from '../cierre/cierre'
 
 /**
  * SCRUM-125 · Bandeja de El Desafío (SPEC SCRUM-78 §1 "Bandeja", §2, §4): lógica pura de
@@ -80,6 +81,13 @@ export const COPY = {
 
 /** Etiqueta de una fila según la pestaña, el estado, la fecha y `viewer` (SPEC §2). */
 export function rowLabel(match: MatchSummary, tab: BandejaTab, now: number): RowLabel {
+  // SCRUM-198: si la API envía el cierre, la fila muestra su estado (AC-5).
+  const closure = matchClosure(match)
+  if (closure !== null) {
+    const teams = closureTeams(match)
+    const note = closure.status === 'PLAYED' && closure.result !== null && teams !== null ? scoreSentence(teams, closure.result) : null
+    return { tone: closureNeedsAction(closure.status) ? 'desafio' : 'normal', tag: CLOSURE_LABELS[closure.status], note }
+  }
   if (isExpired(match, now)) {
     return { tone: 'normal', tag: MATCH_STATUS_LABELS.propuesto, note: COPY.expired }
   }

@@ -78,4 +78,39 @@ describe('bandeja (SCRUM-125)', () => {
     expect(durationMinutes(future('a'))).toBe(90)
     expect(durationMinutes(makeMatch({ startAt: 'x', endAt: 'y' }))).toBeNull()
   })
+
+  describe('estado del cierre en la fila (SCRUM-198, AC-5)', () => {
+    const closed = (closure: unknown) => past('c', { status: 'confirmado', closure: closure as never })
+    const base = { myReport: null, rivalReport: null, result: null }
+
+    it('con `closure` la etiqueta es el estado del cierre; los que piden acción se destacan', () => {
+      expect(rowLabel(closed({ ...base, status: 'PENDING' }), 'confirmados', NOW)).toEqual({ tone: 'desafio', tag: 'Falta el resultado', note: null })
+      expect(rowLabel(closed({ ...base, status: 'WAITING_ME' }), 'confirmados', NOW).tag).toBe('Falta el resultado')
+      expect(
+        rowLabel(closed({ ...base, status: 'WAITING_RIVAL', myReport: { home: 1, away: 0, notPlayed: false } }), 'confirmados', NOW),
+      ).toEqual({ tone: 'normal', tag: 'Esperando al rival', note: null })
+      expect(
+        rowLabel(
+          closed({ status: 'DISPUTED', myReport: { home: 1, away: 0, notPlayed: false }, rivalReport: { notPlayed: true }, result: null }),
+          'confirmados',
+          NOW,
+        ),
+      ).toEqual({ tone: 'desafio', tag: 'En disputa', note: null })
+      expect(rowLabel(closed({ ...base, status: 'NOT_PLAYED' }), 'confirmados', NOW)).toEqual({ tone: 'normal', tag: 'No jugado', note: null })
+    })
+
+    it('Jugado: la nota trae el marcador con el nombre de cada equipo', () => {
+      expect(rowLabel(closed({ ...base, status: 'PLAYED', result: { home: 3, away: 2 } }), 'confirmados', NOW)).toEqual({
+        tone: 'normal',
+        tag: 'Jugado',
+        note: 'Halcones 3, Leones 2',
+      })
+    })
+
+    it('`closure` ausente, null o ilegible: la fila queda como antes', () => {
+      expect(rowLabel(past('c', { status: 'confirmado' }), 'confirmados', NOW).tag).toBe('Confirmado')
+      expect(rowLabel(closed(null), 'confirmados', NOW).tag).toBe('Confirmado')
+      expect(rowLabel(closed({ status: 'PLAYED' }), 'confirmados', NOW).tag).toBe('Confirmado')
+    })
+  })
 })

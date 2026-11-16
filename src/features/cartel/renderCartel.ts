@@ -1,5 +1,5 @@
 import { teamInitials } from '../desafios/versusText'
-import { CARTEL_SIZES } from './cartelData'
+import { CARTEL_SIZES, cartelResultHeadline } from './cartelData'
 import type { CartelData, CartelFormat, CartelTeam } from './cartelData'
 
 /**
@@ -240,20 +240,33 @@ export function drawCartel(ctx: CanvasRenderingContext2D, data: CartelData, form
   // Titular.
   ctx.textAlign = 'center'
   ctx.fillStyle = C.texto
-  ctx.font = font(900, 112, DISPLAY)
-  ctx.fillText('¡SE JUEGA!', WIDTH / 2, oy + 236)
+  const resultHeadline = cartelResultHeadline(data)
+  if (resultHeadline === null) {
+    ctx.font = font(900, 112, DISPLAY)
+    ctx.fillText('¡SE JUEGA!', WIDTH / 2, oy + 236)
+  } else {
+    // SCRUM-198: cartel de resultado; el nombre del ganador se achica hasta caber.
+    ctx.fillText(fitText(ctx, resultHeadline.toUpperCase(), WIDTH - 192, 112, 56, 900, DISPLAY), WIDTH / 2, oy + 236)
+  }
 
   // Escudos y disco "vs".
   const escudoTop = oy + 310
   drawEscudo(ctx, data.proponente, logos.proponente, 270, escudoTop, C.blanco)
   drawEscudo(ctx, data.rival, logos.rival, 810, escudoTop, C.hueso)
-  ctx.beginPath()
-  ctx.arc(WIDTH / 2, escudoTop + ESCUDO_H * 0.44, 70, 0, Math.PI * 2)
-  ctx.fillStyle = C.amarillo
-  ctx.fill()
-  ctx.fillStyle = C.tinta
-  ctx.font = font(900, 64, DISPLAY)
-  ctx.fillText('vs', WIDTH / 2, escudoTop + ESCUDO_H * 0.44)
+  if (data.result === undefined) {
+    ctx.beginPath()
+    ctx.arc(WIDTH / 2, escudoTop + ESCUDO_H * 0.44, 70, 0, Math.PI * 2)
+    ctx.fillStyle = C.amarillo
+    ctx.fill()
+    ctx.fillStyle = C.tinta
+    ctx.font = font(900, 64, DISPLAY)
+    ctx.fillText('vs', WIDTH / 2, escudoTop + ESCUDO_H * 0.44)
+  } else {
+    // Marcador entre los escudos (220 px libres), en el orden de los equipos.
+    ctx.fillStyle = C.amarillo
+    const score = `${data.result.proponente} – ${data.result.rival}`
+    ctx.fillText(fitText(ctx, score, 220, 104, 48, 900, DISPLAY), WIDTH / 2, escudoTop + ESCUDO_H * 0.44)
+  }
 
   // Sello.
   const stampY = oy + 814

@@ -12,6 +12,8 @@ import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
 import { CartelPanel } from '../features/cartel/CartelPanel'
 import { cartelData } from '../features/cartel/cartelData'
+import { EstadoCierre } from '../features/cierre/EstadoCierre'
+import { CLOSURE_LABELS, closureTeams, matchClosure } from '../features/cierre/cierre'
 import { VersusScene } from '../features/desafios/VersusScene'
 import type { VersusOutcome } from '../features/desafios/VersusScene'
 import { markRevealSeen, wasRevealSeen } from '../features/desafios/revealMemory'
@@ -100,6 +102,13 @@ function headlineFor(
   const proponenteName = proponente?.name ?? 'El equipo que propuso'
   const { viewer } = match
   if (match.status === 'confirmado') {
+    // SCRUM-198: con cierre (partido terminado) el título dice en qué quedó, no "¡Se juega!".
+    const closure = matchClosure(match)
+    if (closure !== null && !conflict) {
+      if (closure.status === 'PLAYED') return { title: 'Partido jugado' }
+      if (closure.status === 'NOT_PLAYED') return { title: 'El partido no se jugó' }
+      return { title: 'El partido ya terminó' }
+    }
     return { title: conflict ? 'Este desafío ya fue aceptado' : '¡Se juega!' }
   }
   if (match.status === 'rechazado') {
@@ -411,8 +420,12 @@ export function MatchDetail() {
   const canCancelConfirmed = shown.status === 'confirmado' && viewer.canCancel
   const headline = headlineFor(shown, proponente, rival, notice?.conflict === true)
   const outcome = sceneOutcome(shown, rival !== undefined)
-  // SCRUM-81: cartel compartible para los miembros de ambos equipos de un confirmado.
-  const cartel = cartelData(shown)
+  // SCRUM-198: estado del cierre, solo si la API lo envía (ausente o null → nada cambia).
+  const closure = matchClosure(shown)
+  const sides = closure === null ? null : closureTeams(shown)
+  // SCRUM-81: cartel compartible para los miembros de ambos equipos de un confirmado. Terminado el
+  // partido (hay cierre), el cartel "¡Se juega!" cede su lugar al estado del cierre.
+  const cartel = closure === null ? cartelData(shown) : null
 
   return (
     <main className="pz-app pzc pzd" data-motion={fullMotion ? 'full' : 'static'}>
@@ -439,7 +452,7 @@ export function MatchDetail() {
 
             <div className="pzd-decision">
               <p className="pzd-eyebrow">
-                {SPORT_LABELS[shown.sport] ?? shown.sport} · {MATCH_STATUS_LABELS[shown.status]}
+                {SPORT_LABELS[shown.sport] ?? shown.sport} · {closure ? CLOSURE_LABELS[closure.status] : MATCH_STATUS_LABELS[shown.status]}
               </p>
               <h1 id="match-title" ref={titleRef} tabIndex={-1} className="pzc-h2 pzd-title">
                 {headline.title}
@@ -452,6 +465,8 @@ export function MatchDetail() {
                   {notice.conflict ? <Link to={ROUTES.matches}>{INBOX_LABEL}</Link> : null}
                 </div>
               ) : null}
+
+              {closure !== null && sides !== null ? <EstadoCierre matchId={shown.id} closure={closure} teams={sides} /> : null}
 
               {cancellation ? (
                 <div className="pzd-notice pzd-notice--info">
