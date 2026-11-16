@@ -1,9 +1,19 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeAll } from 'vitest'
 
 afterEach(() => {
   cleanup()
+})
+
+/*
+ * SCRUM-190: las páginas del router son chunks diferidos (lazyPage). Se bajan antes de los tests
+ * para que una ruta pinte en el primer render, como antes del code-splitting. Va en `beforeAll` (no
+ * en el tope del archivo) para importar el router DESPUÉS de los `vi.mock` de cada test.
+ */
+beforeAll(async () => {
+  const { preloadAllRoutes } = await import('../router')
+  await preloadAllRoutes()
 })
 
 /*

@@ -2,27 +2,36 @@ import { Navigate, createBrowserRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { AppShell } from './analytics/AppShell'
 import { RequireAuth, type RequireAuthTone } from './components/RequireAuth'
+import { PreloadPage } from './components/PreloadPage'
+import { RouteBoundary } from './components/RouteBoundary'
 import { ROUTES } from './constants/routes'
-import { EditVenue } from './pages/EditVenue'
+import { lazyPage } from './lib/lazyPage'
 import { Home } from './pages/Home'
-import { Invite } from './pages/Invite'
-import { Login } from './pages/Login'
-import { MatchClosure } from './pages/MatchClosure'
-import { MatchDetail } from './pages/MatchDetail'
-import { Matches } from './pages/Matches'
-import { Muro } from './pages/Muro'
-import { NewMatch } from './pages/NewMatch'
-import { NewVenue } from './pages/NewVenue'
-import { Notifications } from './pages/Notifications'
-import { PostDetail } from './pages/PostDetail'
-import { Profile } from './pages/Profile'
-import { Register } from './pages/Register'
-import { TeamDetail } from './pages/TeamDetail'
-import { TeamInvite } from './pages/TeamInvite'
-import { TeamsList } from './pages/TeamsList'
-import { TeamsNew } from './pages/TeamsNew'
-import { VenueDetail } from './pages/VenueDetail'
-import { Venues } from './pages/Venues'
+
+/*
+ * SCRUM-190 · Code-splitting por ruta: cada página (salvo la raíz) es un chunk aparte que baja al
+ * visitarla. `Home` queda en la entrada: ya difiere la landing (SCRUM-53) y diferirla también
+ * sumaría un viaje de red antes del LCP de `/`. Las páginas exportan por nombre.
+ */
+const Login = lazyPage(() => import('./pages/Login').then((m) => m.Login))
+const Register = lazyPage(() => import('./pages/Register').then((m) => m.Register))
+const Muro = lazyPage(() => import('./pages/Muro').then((m) => m.Muro))
+const Profile = lazyPage(() => import('./pages/Profile').then((m) => m.Profile))
+const TeamsList = lazyPage(() => import('./pages/TeamsList').then((m) => m.TeamsList))
+const TeamsNew = lazyPage(() => import('./pages/TeamsNew').then((m) => m.TeamsNew))
+const TeamDetail = lazyPage(() => import('./pages/TeamDetail').then((m) => m.TeamDetail))
+const Venues = lazyPage(() => import('./pages/Venues').then((m) => m.Venues))
+const NewVenue = lazyPage(() => import('./pages/NewVenue').then((m) => m.NewVenue))
+const VenueDetail = lazyPage(() => import('./pages/VenueDetail').then((m) => m.VenueDetail))
+const EditVenue = lazyPage(() => import('./pages/EditVenue').then((m) => m.EditVenue))
+const Matches = lazyPage(() => import('./pages/Matches').then((m) => m.Matches))
+const NewMatch = lazyPage(() => import('./pages/NewMatch').then((m) => m.NewMatch))
+const MatchDetail = lazyPage(() => import('./pages/MatchDetail').then((m) => m.MatchDetail))
+const MatchClosure = lazyPage(() => import('./pages/MatchClosure').then((m) => m.MatchClosure))
+const PostDetail = lazyPage(() => import('./pages/PostDetail').then((m) => m.PostDetail))
+const Notifications = lazyPage(() => import('./pages/Notifications').then((m) => m.Notifications))
+const TeamInvite = lazyPage(() => import('./pages/TeamInvite').then((m) => m.TeamInvite))
+const Invite = lazyPage(() => import('./pages/Invite').then((m) => m.Invite))
 
 /** Ruta privada: pantalla detrás de `RequireAuth` y tono de su carga de sesión. */
 export interface ProtectedRouteDef {
@@ -56,16 +65,79 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.matchResult, page: <MatchClosure />, tone: 'pizarra' },
 ]
 
+/**
+ * SCRUM-190: baja los chunks de todas las páginas. Lo usa el setup de Vitest (src/test/setup.ts)
+ * para que los tests pinten cada página en el primer render, como antes del code-splitting; el
+ * camino diferido (fallback, error y reintento) lo prueba RouteBoundary.test.tsx.
+ */
+export function preloadAllRoutes(): Promise<void[]> {
+  const lazyPages = [
+    Login,
+    Register,
+    Muro,
+    Profile,
+    TeamsList,
+    TeamsNew,
+    TeamDetail,
+    Venues,
+    NewVenue,
+    VenueDetail,
+    EditVenue,
+    Matches,
+    NewMatch,
+    MatchDetail,
+    MatchClosure,
+    PostDetail,
+    Notifications,
+    TeamInvite,
+    Invite,
+  ]
+  return Promise.all(lazyPages.map((page) => page.preload()))
+}
+
 function protectedRoute({ path, page, tone }: ProtectedRouteDef) {
-  return { path, element: <RequireAuth tone={tone}>{page}</RequireAuth> }
+  return {
+    path,
+    element: (
+      <>
+        {/* Pide el chunk al entrar, en paralelo con la carga de sesión (no al terminar el refresh). */}
+        <PreloadPage page={page} />
+        <RequireAuth tone={tone}>
+          <RouteBoundary tone={tone}>{page}</RouteBoundary>
+        </RequireAuth>
+      </>
+    ),
+  }
 }
 
 const pages = [
   { path: ROUTES.home, element: <Home /> },
-  { path: ROUTES.login, element: <Login /> },
-  { path: ROUTES.register, element: <Register /> },
-  /** SCRUM-194: invitación por enlace, pública (sin RequireAuth). */
-  { path: ROUTES.invite, element: <Invite /> },
+  // Login y registro: Pizarra (AuthLayout pinta `.pz-app` sobre carbón).
+  {
+    path: ROUTES.login,
+    element: (
+      <RouteBoundary tone="pizarra">
+        <Login />
+      </RouteBoundary>
+    ),
+  },
+  {
+    path: ROUTES.register,
+    element: (
+      <RouteBoundary tone="pizarra">
+        <Register />
+      </RouteBoundary>
+    ),
+  },
+  /** SCRUM-194: invitación por enlace, pública (sin RequireAuth). Pizarra. */
+  {
+    path: ROUTES.invite,
+    element: (
+      <RouteBoundary tone="pizarra">
+        <Invite />
+      </RouteBoundary>
+    ),
+  },
   ...PROTECTED_ROUTES.map(protectedRoute),
   { path: '*', element: <Navigate to={ROUTES.home} replace /> },
 ]
