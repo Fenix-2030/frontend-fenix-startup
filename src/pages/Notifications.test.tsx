@@ -669,6 +669,164 @@ describe('Notifications (SCRUM-196)', () => {
     expect(markNotificationsRead).not.toHaveBeenCalled()
   })
 
+  it('B3: con la lista en error, un sondeo con una nueva NO marca como leído lo que no se ve', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    const server = statefulServer([received, commentNotification, cheerNotification])
+    server.failNextList = true
+    renderScreen()
+    await act(async () => {
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE)
+
+    // Llega un desafío nuevo y el sondeo ve el contador distinto: pide la primera página…
+    const newcomer = makeNotification({ id: 'n-new2', createdAt: '2026-11-12T22:04:00.000Z' })
+    server.items = [newcomer, ...server.items]
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+    await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+    })
+
+    // …pero la pantalla sigue en error: no se aplica ni se marca nada.
+    expect(screen.getByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE)
+    expect(screen.queryByRole('listitem')).toBeNull()
+    expect(markNotificationsRead).not.toHaveBeenCalled()
+    expect(server.items.filter((item) => !item.read).map((item) => item.id)).toEqual(['n-new2', 'n-1', 'n-c'])
+  })
+
+  it('B3: un refresco que llega mientras carga otro filtro se descarta y no marca', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const server = statefulServer([cheerNotification, joinedNotification])
+    renderScreen()
+    await act(async () => {
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+    })
+    expect(screen.getByRole('list', { name: 'Anteriores' })).toBeInTheDocument()
+
+    // Sondeo con una nueva: el refresco queda en vuelo.
+    server.items = [received, ...server.items]
+    const refresh = deferred<NotificationPage>()
+    vi.mocked(listNotifications).mockReturnValueOnce(refresh.promise)
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+    await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2))
+
+    // Cambio a "Equipo" y la carga queda pendiente; llega el refresco (de "Todas").
+    const equipo = deferred<NotificationPage>()
+    vi.mocked(listNotifications).mockReturnValueOnce(equipo.promise)
+    await user.click(screen.getByRole('button', { name: 'Equipo' }))
+    await act(async () => refresh.resolve(page([received, cheerNotification])))
+    expect(markNotificationsRead).not.toHaveBeenCalled()
+
+    await act(async () => equipo.resolve(page([joinedNotification])))
+    expect(screen.getByText(/Tomás Fuentes/)).toBeInTheDocument()
+    expect(screen.queryByText(/Deportivo Ñuñoa/)).toBeNull()
+    expect(markNotificationsRead).not.toHaveBeenCalled()
+  })
+
+  it('un refresco pedido antes de "Marcar leídas" que llega después no revive nuevas ni vuelve a marcar', async () => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(NOW) })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const server = statefulServer([received, cheerNotification])
+    renderScreen()
+    await act(async () => {
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+    })
+    await waitFor(() => expect(markNotificationsRead).toHaveBeenCalledWith(expect.any(String), ['n-1']))
+    expect(screen.getByRole('list', { name: 'Nuevas · 1' })).toBeInTheDocument()
+
+    // Llega una nueva; el sondeo pide la primera página y esa respuesta queda en vuelo.
+    const late = makeNotification({ id: 'n-late', createdAt: '2026-11-12T22:04:00.000Z' })
+    server.items = [late, ...server.items]
+    const refresh = deferred<NotificationPage>()
+    vi.mocked(listNotifications).mockReturnValueOnce(refresh.promise)
+    await act(async () => {
+      vi.advanceTimersByTime(UNREAD_POLL_MS)
+    })
+    await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2))
+    const refreshSignal = vi.mocked(listNotifications).mock.calls[1][2] as AbortSignal
+
+    // "Marcar leídas" (todas, en el servidor también n-late) y después llega el refresco viejo.
+    await user.click(screen.getByRole('button', { name: 'Marcar leídas' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Marcar leídas' })).toBeNull())
+    expect(refreshSignal.aborted).toBe(true)
+    await act(async () => refresh.resolve(page([{ ...late, read: false }, { ...received, read: false }, cheerNotification])))
+
+    expect(screen.queryByRole('list', { name: /Nuevas/ })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Sin leer' })).toBeNull()
+    expect(document.querySelector('.pzn-filter__count')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marcar leídas' })).toBeNull()
+    expect(screen.queryByText(/n-late/)).toBeNull()
+    // Solo la marca al abrir y la de "todas": ningún POST /read sobrante.
+    expect(vi.mocked(markNotificationsRead).mock.calls.map(([, ids]) => ids ?? 'ALL')).toEqual([['n-1'], 'ALL'])
+  })
+
+  it('una carga de filtro pedida antes de "Marcar leídas" que llega después se muestra leída y no marca', async () => {
+    const user = userEvent.setup()
+    statefulServer([received, cheerNotification])
+    renderScreen()
+    await screen.findByRole('list', { name: 'Nuevas · 1' })
+    await waitFor(() => expect(markNotificationsRead).toHaveBeenCalledTimes(1))
+
+    const slow = deferred<NotificationPage>()
+    vi.mocked(listNotifications).mockReturnValueOnce(slow.promise)
+    await user.click(screen.getByRole('button', { name: /^Partidos/ }))
+    await user.click(screen.getByRole('button', { name: 'Marcar leídas' }))
+    await waitFor(() => expect(markNotificationsRead).toHaveBeenLastCalledWith(expect.any(String)))
+
+    await act(async () => slow.resolve(page([makeNotification({ id: 'n-x' })])))
+    expect(await screen.findByRole('list', { name: 'Anteriores' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: /Nuevas/ })).toBeNull()
+    expect(markNotificationsRead).toHaveBeenCalledTimes(2)
+  })
+
+  it('si cambia la sesión sin salir de la pantalla, no quedan nuevas ni contadores de la anterior', async () => {
+    statefulServer([received, cheerNotification])
+    const { rerender } = renderScreen()
+    await screen.findByRole('list', { name: 'Nuevas · 1' })
+    await screen.findByRole('button', { name: 'Partidos, 1 sin leer' })
+
+    // Otra cuenta: su servidor no tiene nada sin leer.
+    vi.mocked(listNotifications).mockResolvedValue(page([{ ...received, read: true }, cheerNotification]))
+    vi.mocked(getUnreadCount).mockResolvedValue(makeUnread())
+    rerender(
+      <AuthContext.Provider
+        value={{
+          user: { id: 'usr-2', email: 'b@example.com', nombre: 'Bea', createdAt: '2026-10-20T00:00:00.000Z' },
+          accessToken: 'at-2',
+          status: 'ready',
+          login: vi.fn(),
+          register: vi.fn(),
+          loginWithGoogle: vi.fn(),
+          logout,
+          updateUser: vi.fn(),
+        }}
+      >
+        <MemoryRouter initialEntries={['/notificaciones']}>
+          <Routes>
+            <Route path="/notificaciones" element={<Notifications />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    await waitFor(() => expect(listNotifications).toHaveBeenLastCalledWith('at-2', { category: undefined, limit: 20 }, expect.any(AbortSignal)))
+    expect(await screen.findByRole('list', { name: 'Anteriores' })).toBeInTheDocument()
+    await waitFor(() => expect(getUnreadCount).toHaveBeenLastCalledWith('at-2', expect.any(AbortSignal)))
+    expect(screen.queryByRole('list', { name: /Nuevas/ })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Sin leer' })).toBeNull()
+    expect(document.querySelector('.pzn-filter__count')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Marcar leídas' })).toBeNull()
+  })
+
   it('visitUnread: sin foto no hay contadores; con foto nunca dice menos que las nuevas recordadas', () => {
     expect(visitUnread(null, new Map([['n-1', 'partidos']]))).toBeNull()
     expect(visitUnread(makeUnread(30, 0, 0), new Map([['n-1', 'partidos']]))).toEqual(makeUnread(30, 0, 0))

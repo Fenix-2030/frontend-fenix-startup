@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { listNotifications, markNotificationsRead } from '../../services/notifications'
@@ -29,10 +29,14 @@ export interface ChallengeToastProps {
  * la X lo descarta para este usuario en este dispositivo y devuelve el foco a la campana.
  */
 export function ChallengeToast({ accessToken, unread, onRead, returnFocusRef }: ChallengeToastProps) {
-  // Clave por usuario de los avisos descartados (el `sub` del access token).
-  const userId = decodeJwtSubject(accessToken) ?? 'anon'
+  // Clave por usuario de los avisos descartados (el `sub` del access token). Si el token no se
+  // puede decodificar no se persiste nada: los descartes quedan solo en memoria de la pantalla,
+  // nunca en una lista compartida.
+  const userId = decodeJwtSubject(accessToken)
   const [found, setFound] = useState<{ token: string; item: NotificationView } | null>(null)
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set())
+  /** Mismo conjunto que `closed`, legible desde la búsqueda sin volver a pedir la lista. */
+  const closedRef = useRef<Set<string>>(new Set())
   const pending = unread != null && unread.byCategory.partidos > 0
 
   useEffect(() => {
@@ -42,7 +46,11 @@ export function ChallengeToast({ accessToken, unread, onRead, returnFocusRef }: 
       .then((page) => {
         if (controller.signal.aborted) return
         const item = page.items.find(
-          (candidate) => !candidate.read && isToastType(candidate.type) && !wasToastDismissed(userId, candidate.id),
+          (candidate) =>
+            !candidate.read &&
+            isToastType(candidate.type) &&
+            !closedRef.current.has(candidate.id) &&
+            !(userId !== null && wasToastDismissed(userId, candidate.id)),
         )
         setFound(item ? { token: accessToken, item } : null)
       })
@@ -56,7 +64,8 @@ export function ChallengeToast({ accessToken, unread, onRead, returnFocusRef }: 
     pending && found !== null && found.token === accessToken && !closed.has(found.item.id) ? found.item : null
 
   function close(id: string) {
-    markToastDismissed(userId, id)
+    if (userId !== null) markToastDismissed(userId, id)
+    closedRef.current.add(id)
     setClosed((current) => new Set(current).add(id))
   }
 

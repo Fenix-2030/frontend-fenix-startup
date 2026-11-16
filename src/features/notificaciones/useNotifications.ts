@@ -64,6 +64,7 @@ export function mergeUnique(
 }
 
 const NO_UNREAD: UnreadCount = { total: 0, byCategory: { partidos: 0, muro: 0, equipo: 0 } }
+const NO_FRESH: ReadonlyMap<string, NotificationCategory> = new Map()
 
 function sameCount(a: UnreadCount, b: UnreadCount): boolean {
   return (
@@ -113,11 +114,17 @@ export function visitUnread(
 export function useNotifications(accessToken: string, filter: NotificationFilter): Notifications {
   const logoutOn401 = useLogoutOn401()
   const [attempt, setAttempt] = useState(0)
-  const key = `${filter}|${attempt}`
+  // El token va en la clave: si cambia la sesión sin salir de la pantalla, nada de la anterior
+  // (lista, foto del contador ni nuevas recordadas) se sigue mostrando.
+  const key = `${accessToken}|${filter}|${attempt}`
   const [result, setResult] = useState<Result | null>(null)
-  const [unread, setUnread] = useState<UnreadCount | null>(null)
+  const [snapshot, setSnapshot] = useState<{ token: string; value: UnreadCount } | null>(null)
   /** Ids que llegaron sin leer en esta visita (siguen siendo "Nuevas" hasta salir o marcar todas). */
-  const [fresh, setFresh] = useState<ReadonlyMap<string, NotificationCategory>>(() => new Map())
+  const [freshState, setFreshState] = useState<{ token: string; ids: ReadonlyMap<string, NotificationCategory> }>(
+    () => ({ token: accessToken, ids: new Map() }),
+  )
+  const fresh = freshState.token === accessToken ? freshState.ids : NO_FRESH
+  const unread = snapshot !== null && snapshot.token === accessToken ? snapshot.value : null
   const [pollTick, setPollTick] = useState(0)
   const [refreshTick, setRefreshTick] = useState(0)
   const [loadingMoreKey, setLoadingMoreKey] = useState<string | null>(null)
@@ -131,25 +138,49 @@ export function useNotifications(accessToken: string, filter: NotificationFilter
   const polledRef = useRef<UnreadCount | null>(null)
   /** La foto del contador: las marcas de leído esperan a que termine. */
   const snapshotRef = useRef<Promise<void>>(Promise.resolve())
+  /** Token para el que ya se pidió la foto del contador (la primera consulta de cada sesión). */
+  const snapshotForRef = useRef<string | null>(null)
+  /** Resultado vigente, para decidir fuera de `setResult` si una respuesta se mostró. */
+  const resultRef = useRef<Result | null>(null)
+  /**
+   * Generación de "Marcar leídas": sube al marcar todas. Una respuesta pedida en una generación
+   * anterior trae `read` viejo: no puede revivir nuevas ni volver a marcar.
+   */
+  const generationRef = useRef(0)
+  /** Refresco en segundo plano en vuelo: se aborta al marcar todas y al salir. */
+  const refreshRef = useRef<AbortController | null>(null)
   useEffect(() => {
     keyRef.current = key
     filterRef.current = filter
   }, [filter, key])
-  useEffect(() => () => moreRef.current?.abort(), [])
+  useEffect(() => {
+    resultRef.current = result
+  }, [result])
+  useEffect(
+    () => () => {
+      moreRef.current?.abort()
+      refreshRef.current?.abort()
+    },
+    [],
+  )
 
   const poll = useCallback(() => setPollTick((value) => value + 1), [])
   useVisiblePolling(poll)
 
   useEffect(() => {
     const controller = new AbortController()
-    const first = pollTick === 0
+    const first = snapshotForRef.current !== accessToken
+    if (first) {
+      snapshotForRef.current = accessToken
+      polledRef.current = null
+    }
     const request = getUnreadCount(accessToken, controller.signal)
       .then((value) => {
         if (controller.signal.aborted) return
         const previous = polledRef.current
         polledRef.current = value
         if (first) {
-          setUnread(value)
+          setSnapshot({ token: accessToken, value })
         } else if (value.total > 0 && (previous === null || !sameCount(previous, value))) {
           setRefreshTick((tick) => tick + 1)
         }
@@ -161,15 +192,20 @@ export function useNotifications(accessToken: string, filter: NotificationFilter
     return () => controller.abort()
   }, [accessToken, pollTick])
 
+  /**
+   * Marca como leídas las sin leer de una página QUE SE ESTÁ MOSTRANDO: quien llama solo la usa
+   * después de aplicar la página a la lista vigente (lista lista, filtro vigente, petición no
+   * superada). Nunca para una respuesta descartada.
+   */
   const markVisible = useCallback(
     (items: readonly NotificationView[]) => {
       const ids = [...new Set(items.filter((item) => !item.read).map((item) => item.id))]
       // Sin nuevas no se llama: `ids: []` no marca nada en el backend y sin `ids` marcaría todas.
       if (ids.length === 0) return
-      setFresh((prev) => {
-        const next = new Map(prev)
+      setFreshState((prev) => {
+        const next = new Map(prev.token === accessToken ? prev.ids : NO_FRESH)
         for (const item of items) if (!item.read) next.set(item.id, item.category)
-        return next
+        return { token: accessToken, ids: next }
       })
       void snapshotRef.current
         .then(() => markNotificationsRead(accessToken, ids))
@@ -187,11 +223,15 @@ export function useNotifications(accessToken: string, filter: NotificationFilter
   useEffect(() => {
     const controller = new AbortController()
     const category = filter === 'all' ? undefined : filter
+    const generation = generationRef.current
     listNotifications(accessToken, { category, limit: NOTIFICATIONS_PAGE_SIZE }, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return
-        setResult({ key, error: null, items: mergeUnique([], page.items), nextCursor: page.nextCursor, moreError: null })
-        markVisible(page.items)
+        // Pedida antes de "Marcar leídas": lo que trae como sin leer ya está leído en el servidor.
+        const stale = generationRef.current !== generation
+        const items = stale ? page.items.map((item) => ({ ...item, read: true })) : page.items
+        setResult({ key, error: null, items: mergeUnique([], items), nextCursor: page.nextCursor, moreError: null })
+        markVisible(items)
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || logoutOn401(error)) return
@@ -206,18 +246,24 @@ export function useNotifications(accessToken: string, filter: NotificationFilter
   useEffect(() => {
     if (refreshTick === 0) return undefined
     const controller = new AbortController()
+    refreshRef.current?.abort()
+    refreshRef.current = controller
     const requested = keyRef.current
+    const generation = generationRef.current
     const category = filterRef.current === 'all' ? undefined : filterRef.current
     listNotifications(accessToken, { category, limit: NOTIFICATIONS_PAGE_SIZE }, controller.signal)
       .then((page) => {
-        if (controller.signal.aborted || keyRef.current !== requested) return
+        if (controller.signal.aborted || generationRef.current !== generation) return
+        // Solo se aplica (y solo entonces se marca) sobre la lista que se está mostrando: lista
+        // lista, del filtro vigente y de la misma petición. Con la lista en error, cargando otro
+        // filtro o ya reemplazada, la respuesta se descarta entera: nada se marca sin verse.
+        const shown = resultRef.current
+        if (keyRef.current !== requested || shown === null || shown.key !== requested || shown.error !== null) return
         // Arriba lo recién pedido (gana su versión); debajo, lo ya cargado que no vino. El cursor
         // de "Cargar más" no cambia.
-        setResult((prev) =>
-          prev !== null && prev.key === requested && prev.error === null
-            ? { ...prev, items: mergeUnique(page.items, prev.items) }
-            : prev,
-        )
+        const merged: Result = { ...shown, items: mergeUnique(page.items, shown.items) }
+        resultRef.current = merged
+        setResult(merged)
         markVisible(page.items)
       })
       .catch(() => {
@@ -250,18 +296,19 @@ export function useNotifications(accessToken: string, filter: NotificationFilter
     const controller = new AbortController()
     moreRef.current?.abort()
     moreRef.current = controller
+    const generation = generationRef.current
     setLoadingMoreKey(requested)
     setResult((prev) => (prev === null ? prev : { ...prev, moreError: null }))
     listNotifications(accessToken, { category, limit: NOTIFICATIONS_PAGE_SIZE, cursor: nextCursor }, controller.signal)
       .then((page) => {
         // Página que llega tras salir de la pantalla o cambiar de filtro: ni se muestra ni se marca.
-        if (controller.signal.aborted || keyRef.current !== requested) return
-        setResult((prev) =>
-          prev !== null && prev.key === requested
-            ? { ...prev, items: mergeUnique(prev.items, page.items), nextCursor: page.nextCursor }
-            : prev,
-        )
-        markVisible(page.items)
+        const shown = resultRef.current
+        if (controller.signal.aborted || keyRef.current !== requested || shown === null || shown.key !== requested) return
+        const items = generationRef.current !== generation ? page.items.map((item) => ({ ...item, read: true })) : page.items
+        const merged: Result = { ...shown, items: mergeUnique(shown.items, items), nextCursor: page.nextCursor }
+        resultRef.current = merged
+        setResult(merged)
+        markVisible(items)
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || keyRef.current !== requested || logoutOn401(error)) return
@@ -277,9 +324,14 @@ export function useNotifications(accessToken: string, filter: NotificationFilter
     setMarkError(null)
     try {
       await markNotificationsRead(accessToken)
+      // Cualquier respuesta pedida antes de este punto trae la versión vieja (sin leer): el
+      // refresco en vuelo se aborta y lo que llegue de una generación anterior no revive nuevas
+      // ni vuelve a marcar. Si marcar falla, nada cambia.
+      generationRef.current += 1
+      refreshRef.current?.abort()
       setResult((prev) => (prev === null ? prev : { ...prev, items: prev.items.map((item) => ({ ...item, read: true })) }))
-      setFresh(new Map())
-      setUnread((prev) => (prev === null ? prev : NO_UNREAD))
+      setFreshState({ token: accessToken, ids: new Map() })
+      setSnapshot((prev) => (prev === null ? prev : { ...prev, value: NO_UNREAD }))
       polledRef.current = null
       return true
     } catch (error) {

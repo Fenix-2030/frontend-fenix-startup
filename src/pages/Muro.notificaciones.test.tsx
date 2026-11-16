@@ -46,10 +46,13 @@ function page(items: NotificationPage['items']): NotificationPage {
   return { items, nextCursor: null }
 }
 
-function renderMuro() {
+/** JWT de prueba con `sub` usr-1: la clave de los avisos descartados sale de ahí. */
+const TOKEN = makeAccessToken('usr-1')
+
+function renderMuro(accessToken: string = TOKEN) {
   const value: AuthContextValue = {
     user: { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana', createdAt: '2026-10-20T00:00:00.000Z' },
-    accessToken: 'at-1',
+    accessToken,
     status: 'ready',
     login: vi.fn(),
     register: vi.fn(),
@@ -112,7 +115,7 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       expect(bell.closest('header')).toHaveClass('pzm-top')
       expect(bell).toHaveAttribute('href', '/notificaciones')
       expect(bell.querySelector('.pzn-bell__count')).toHaveTextContent(/^3$/)
-      expect(getUnreadCount).toHaveBeenCalledWith('at-1', expect.any(AbortSignal))
+      expect(getUnreadCount).toHaveBeenCalledWith(TOKEN, expect.any(AbortSignal))
 
       await user.click(bell)
       expect(await screen.findByText('Pantalla Notificaciones')).toBeInTheDocument()
@@ -238,7 +241,7 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       const region = (toast() as HTMLElement).parentElement as HTMLElement
       expect(region).toHaveAttribute('role', 'status')
       expect(region).toHaveTextContent('Deportivo Ñuñoa · sáb 26 oct, 20:00')
-      expect(listNotifications).toHaveBeenCalledWith('at-1', { category: 'partidos', limit: 10 }, expect.any(AbortSignal))
+      expect(listNotifications).toHaveBeenCalledWith(TOKEN, { category: 'partidos', limit: 10 }, expect.any(AbortSignal))
       // En el flujo: después del encabezado y antes del saludo y del composer.
       const greet = screen.getByRole('heading', { level: 1 })
       expect(region.compareDocumentPosition(greet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -249,7 +252,7 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       await user.click(see)
 
       expect(await screen.findByText('Pantalla Partido')).toBeInTheDocument()
-      expect(markNotificationsRead).toHaveBeenCalledWith('at-1', ['n-new'])
+      expect(markNotificationsRead).toHaveBeenCalledWith(TOKEN, ['n-new'])
     })
 
     it.each([
@@ -329,7 +332,7 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       vi.mocked(listNotifications).mockResolvedValue(page([makeNotification({ id: 'n-new' })]))
       const first = renderMuro()
       await user.click(await screen.findByRole('button', { name: 'Descartar aviso' }))
-      expect(window.localStorage.getItem('fenix:avisos-descartados:anon')).toBe('["n-new"]')
+      expect(window.localStorage.getItem('fenix:avisos-descartados:usr-1')).toBe('["n-new"]')
       first.unmount()
 
       const other = makeAccessToken('usr-2')
@@ -358,6 +361,39 @@ describe('Muro · campana y aviso emergente (SCRUM-196)', () => {
       expect(await screen.findByText('¡Te desafiaron!')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Descartar aviso' }))
       expect(window.localStorage.getItem('fenix:avisos-descartados:usr-2')).toBe('["n-new"]')
+    })
+
+    it('con un token que no se puede decodificar no persiste: el descarte vive solo en memoria', async () => {
+      const user = userEvent.setup()
+      vi.mocked(listNotifications).mockResolvedValue(page([makeNotification({ id: 'n-new' })]))
+      const first = renderMuro('token-opaco')
+      await user.click(await screen.findByRole('button', { name: 'Descartar aviso' }))
+
+      expect(toast()).toBeNull()
+      expect(Object.keys(window.localStorage).filter((key) => key.startsWith('fenix:avisos-descartados'))).toEqual([])
+      first.unmount()
+
+      // En otra visita (sin lista compartida en una clave genérica) el aviso puede volver a salir.
+      renderMuro('token-opaco')
+      expect(await screen.findByText('¡Te desafiaron!')).toBeInTheDocument()
+    })
+
+    it('el aviso descartado en memoria no reaparece con el siguiente sondeo', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      vi.mocked(listNotifications).mockResolvedValue(
+        page([makeNotification({ id: 'n-new' }), makeNotification({ id: 'n-old', type: 'CHALLENGE_ACCEPTED' })]),
+      )
+      renderMuro('token-opaco')
+      await user.click(await screen.findByRole('button', { name: 'Descartar aviso' }))
+
+      vi.mocked(getUnreadCount).mockResolvedValue(makeUnread(2, 1, 0))
+      await act(async () => {
+        vi.advanceTimersByTime(UNREAD_POLL_MS)
+      })
+      // Sale el siguiente aviso pendiente, no el descartado.
+      expect(await screen.findByText('¡Aceptaron tu desafío!')).toBeInTheDocument()
+      expect(screen.queryByText('¡Te desafiaron!')).toBeNull()
     })
 
     it('si la lista falla no hay aviso ni error; si "Ver" no logra marcar leído, navega igual', async () => {
