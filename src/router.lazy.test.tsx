@@ -1,5 +1,7 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { Fragment, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
+import { RequireAuth } from './components/RequireAuth'
+import { RouteBoundary } from './components/RouteBoundary'
 import { ROUTES } from './constants/routes'
 import { lazyPageOf } from './lib/lazyPage'
 import { PROTECTED_ROUTES, routes } from './router'
@@ -40,12 +42,31 @@ describe('router · code-splitting por ruta (SCRUM-190)', () => {
     expect(findLazy(elementOf(ROUTES.home))).toBeNull()
   })
 
-  it('cada ruta privada envuelve su página en RequireAuth + RouteBoundary con el mismo tone', () => {
-    for (const { path, page, tone } of PROTECTED_ROUTES) {
+  it.each(PROTECTED_ROUTES.map((r) => [r.path, r.tone, r.page] as const))(
+    '%s: RequireAuth(tone %s) > RouteBoundary(mismo tone) > página diferida',
+    (path, tone, page) => {
       const element = elementOf(path)
-      expect(findLazy(element), path).toBe(page)
-      const html = JSON.stringify(element, (key, value: unknown) => (key === '_owner' || key === '_store' ? undefined : value))
-      expect(html, path).toContain(`"tone":"${tone}"`)
-    }
+      if (!isValidElement<{ children?: ReactNode }>(element)) throw new Error(`${path}: sin element`)
+      expect(element.type).toBe(Fragment)
+      const guard = ([] as ReactNode[])
+        .concat(element.props.children)
+        .find((child): child is ReactElement<{ tone: string; children: ReactNode }> => isValidElement(child) && child.type === RequireAuth)
+      expect(guard, `${path}: falta RequireAuth`).toBeDefined()
+      expect(guard?.props.tone).toBe(tone)
+
+      const boundary = guard?.props.children
+      if (!isValidElement<{ tone: string; children: ReactNode }>(boundary)) throw new Error(`${path}: RequireAuth sin hijo`)
+      expect(boundary.type, `${path}: la página no está dentro de RouteBoundary`).toBe(RouteBoundary)
+      expect(boundary.props.tone).toBe(tone)
+      expect(boundary.props.children).toBe(page)
+    },
+  )
+
+  it.each([ROUTES.login, ROUTES.register])('%s: RouteBoundary(tone pizarra) > página diferida', (path) => {
+    const element = elementOf(path)
+    if (!isValidElement<{ tone: string; children: ReactNode }>(element)) throw new Error(`${path}: sin element`)
+    expect(element.type, `${path}: la página no está dentro de RouteBoundary`).toBe(RouteBoundary)
+    expect(element.props.tone).toBe('pizarra')
+    expect(lazyPageOf(element.props.children as ReactElement)).not.toBeNull()
   })
 })
