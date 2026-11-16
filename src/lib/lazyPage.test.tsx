@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { PreloadPage } from '../components/PreloadPage'
 import { describe, expect, it, vi } from 'vitest'
-import { lazyPage, retryFailedPages } from './lazyPage'
+import { lazyPage } from './lazyPage'
 
 function Pagina() {
   return <h1>Página</h1>
@@ -20,22 +20,14 @@ describe('lazyPage (SCRUM-190)', () => {
     expect(screen.getByRole('heading', { name: 'Página' })).toBeInTheDocument()
   })
 
-  it('preload no rechaza si el chunk falla; el fallo queda guardado hasta retryFailedPages', async () => {
-    const load = vi
-      .fn<() => Promise<typeof Pagina>>()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
-      .mockResolvedValueOnce(Pagina)
+  it('preload no rechaza si el chunk falla; el fallo queda guardado y el render lo lanza al error boundary', async () => {
+    const load = vi.fn(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')))
     const Page = lazyPage(load)
 
     await expect(Page.preload()).resolves.toBeUndefined()
     await Page.preload()
     expect(load).toHaveBeenCalledTimes(1)
-
-    retryFailedPages()
-    await Page.preload()
-    expect(load).toHaveBeenCalledTimes(2)
-    render(<Page />)
-    expect(screen.getByRole('heading', { name: 'Página' })).toBeInTheDocument()
+    expect(() => Page()).toThrow('Failed to fetch dynamically imported module')
   })
 })
 

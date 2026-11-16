@@ -96,13 +96,14 @@ describe('RouteBoundary · chunk de la ruta (SCRUM-190)', () => {
   })
 
   it.each(['pizarra', 'losa'] as const)(
-    'AC-5 · tone %s: si el chunk no baja muestra error con "Reintentar" (no pantalla en blanco) y reintentar vuelve a pedirlo',
+    'AC-5 · tone %s: si el chunk no baja muestra error con "Reintentar" (no pantalla en blanco) y reintentar recarga la página',
     async (tone) => {
       const user = userEvent.setup()
+      const reload = vi.fn()
       const { load, calls } = controlledImport()
       const Page = lazyPage(load)
       render(
-        <RouteBoundary tone={tone}>
+        <RouteBoundary tone={tone} reload={reload}>
           <Page />
         </RouteBoundary>,
       )
@@ -116,41 +117,29 @@ describe('RouteBoundary · chunk de la ruta (SCRUM-190)', () => {
       expect(main).toHaveClass(tone === 'pizarra' ? 'bg-pizarra' : 'bg-losa')
       expect(screen.getByRole('heading', { name: 'No pudimos cargar esta pantalla' })).toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveTextContent('Revisa tu conexión')
+      expect(screen.queryByRole('status', { name: 'Cargando pantalla' })).not.toBeInTheDocument()
 
+      // Chrome cachea el import() fallido (no lo vuelve a pedir): reintentar = recargar la página,
+      // que además trae los chunks nuevos si el error vino de un deploy.
       await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-
-      // El reintento vuelve a pedir el chunk (un React.lazy dejaría el fallo cacheado) y muestra la carga.
-      expect(load).toHaveBeenCalledTimes(2)
-      expect(screen.getByRole('status', { name: 'Cargando pantalla' })).toBeInTheDocument()
-
-      await act(async () => {
-        calls[1].resolve(Pantalla)
-      })
-      expect(screen.getByRole('heading', { name: 'Pantalla cargada' })).toBeInTheDocument()
+      expect(reload).toHaveBeenCalledTimes(1)
+      expect(load).toHaveBeenCalledTimes(1)
     },
   )
 
-  it('AC-5 · si el reintento también falla, ofrece recargar la página (chunks de un deploy nuevo)', async () => {
+  it('sin `reload` inyectado, Reintentar llama a window.location.reload', async () => {
     const user = userEvent.setup()
     const reload = vi.fn()
-    const { load, calls } = controlledImport()
-    const Page = lazyPage(load)
+    vi.stubGlobal('location', { ...window.location, reload })
+    const Page = lazyPage(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')))
     render(
-      <RouteBoundary tone="pizarra" reload={reload}>
+      <RouteBoundary tone="pizarra">
         <Page />
       </RouteBoundary>,
     )
 
-    await act(async () => {
-      calls[0].reject(new TypeError('Failed to fetch dynamically imported module'))
-    })
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-    await act(async () => {
-      calls[1].reject(new TypeError('Failed to fetch dynamically imported module'))
-    })
-
-    await user.click(screen.getByRole('button', { name: 'Recargar la página' }))
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }))
     expect(reload).toHaveBeenCalledTimes(1)
-    expect(load).toHaveBeenCalledTimes(2)
+    vi.unstubAllGlobals()
   })
 })
