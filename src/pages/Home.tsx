@@ -5,6 +5,8 @@ import { Navigate } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { SEO_HOME } from '../constants/seo'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { useMotionMode } from '../features/canchas/useMotionMode'
 import '../styles/pizarraTokens.css'
 import '../features/canchas/canchas.css'
@@ -20,6 +22,7 @@ const Landing = lazy(() => import('../landing/Landing').then((m) => ({ default: 
 export function Home() {
   const { accessToken, status } = useAuth()
   const mode = useMotionMode()
+  usePageMeta({ ...SEO_HOME, social: true })
 
   // SCRUM-172: con sesión, el inicio es el muro.
   if (status === 'ready' && accessToken !== null) {

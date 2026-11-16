@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-186 · Solo rutas públicas. Plantilla: scripts/seo-files.mjs pone el origen de VITE_SITE_URL en dist/. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>__SITE_URL__/</loc></url>
+  <url><loc>__SITE_URL__/login</loc></url>
+  <url><loc>__SITE_URL__/registro</loc></url>
+</urlset>

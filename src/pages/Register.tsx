@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
 import { FormField } from '../components/FormField'
 import { GoogleSignIn } from '../components/GoogleSignIn'
+import { SEO_REGISTER } from '../constants/seo'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { AuthGeneralError, AuthLayout } from '../features/auth/AuthLayout'
@@ -24,6 +26,7 @@ function firstFieldError(errors: FieldErrors): (typeof REGISTER_FIELDS)[number] 
 }
 
 export function Register() {
+  usePageMeta({ ...SEO_REGISTER })
   const { register } = useAuth()
   const navigate = useNavigate()
   const [nombre, setNombre] = useState('')

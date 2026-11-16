@@ -17,6 +17,7 @@ Heroku (`docs/DEPLOY.md`).
    | `VITE_API_URL` | URL de Render, p. ej. `https://fenix-backend-pruebas.onrender.com` (sin `/` final, sin `/api`) |
    | `VITE_GOOGLE_CLIENT_ID` | El client ID web de Google (el mismo del backend) |
    | `VITE_GTM_ID` | Opcional. Déjala vacía hasta tener GTM; sin ella no aparece el banner de cookies. |
+   | `VITE_SITE_URL` | Opcional (SCRUM-186). Origen público del sitio, `https://…` sin slash final: activa `canonical`, `og:url`, `og:image`, la línea `Sitemap:` de `robots.txt` y `sitemap.xml`. Vacía = se omiten. |
 
    Si `VITE_API_URL` falta o está mal, el build falla a propósito y el sitio anterior sigue en línea.
 4. **Deploy**. Después, en **Site configuration → Change site name**, ponle un nombre fijo

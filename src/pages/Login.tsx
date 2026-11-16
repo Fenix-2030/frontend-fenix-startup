@@ -4,6 +4,8 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FormField } from '../components/FormField'
 import { GoogleSignIn } from '../components/GoogleSignIn'
+import { SEO_LOGIN } from '../constants/seo'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { AuthGeneralError, AuthLayout } from '../features/auth/AuthLayout'
@@ -25,6 +27,7 @@ function focusFirstFieldError(errors: FieldErrors): void {
 }
 
 export function Login() {
+  usePageMeta({ ...SEO_LOGIN })
   const { login } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')

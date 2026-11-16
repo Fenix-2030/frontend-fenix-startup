@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { usePageMeta } from '../hooks/usePageMeta'
 import { Spinner } from './Spinner'
 
 /**
@@ -25,6 +26,8 @@ const LOADING_BG: Record<RequireAuthTone, string> = {
  */
 export function RequireAuth({ children, tone = 'losa' }: { children: ReactNode; tone?: RequireAuthTone }) {
   const { accessToken, status } = useAuth()
+  // SCRUM-186: toda ruta con sesión lleva noindex (también durante la carga y el redirect).
+  usePageMeta({ noindex: true })
 
   if (status === 'loading') {
     return (
