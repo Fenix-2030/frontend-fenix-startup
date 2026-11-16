@@ -122,11 +122,12 @@ Chrome corre con `--headless=new --no-sandbox --disable-dev-shm-usage` (WSL2 y u
 El workflow no usa `sudo`. Si Chrome no arranca porque faltan librerías del sistema, el paso falla,
 lista las que faltan (`ldd … | grep 'not found'`) e imprime el comando para el dueño del runner.
 
-**Estado de `wsl-fenix-1` (2026-11-13):** no trae Chrome, `unzip` ni las librerías de Chrome. El job
-ya instala Chrome for Testing 153.0.8010.52 en la caché del runner, pero no arranca
-(`libnspr4.so: cannot open shared object file`). El dueño del runner lo resuelve **una vez**, en WSL,
-con la lista exacta de dependencias que trae ese mismo build de Chrome (`deb.deps`; es lo que hace
-`@puppeteer/browsers --install-deps`):
+**Estado de `wsl-fenix-1`:** no trae Chrome del sistema ni `unzip`. El job instala Chrome for Testing
+**153.0.8010.52** en la caché del runner (`$RUNNER_TOOL_CACHE/chrome-lhci`). Las librerías del sistema
+que Chrome necesita (`libnspr4`, `libnss3`, `libasound2t64`) las instaló el dueño el 2026-11-16 con
+`sudo apt-get install -y libnspr4 libnss3 libasound2t64`. Si se reinstala WSL o se cambia de runner,
+hay que repetirlo. Alternativa con la lista exacta que trae ese build de Chrome (`deb.deps`; es lo que
+hace `@puppeteer/browsers --install-deps`):
 
 ```bash
 sudo apt-get update && sudo apt-get satisfy -y --no-install-recommends \
@@ -141,8 +142,15 @@ versión que imprime el paso (`--version`) al subir `LHCI_CHROME_BUILD`.
 
 ## Tiempo del job
 
-- **Medido en el entorno del agente:** 517 s de `lhci` (258 s por preset) + build ≈ **9 min**.
-- **Runner `wsl-fenix-1`:** pendiente. Los primeros runs (PR #82) cortaron en "Resolver Chrome" (~50 s: `npm ci` 8 s, build 7 s) por falta de librerías del sistema (ver arriba). Se anota con el primer run verde.
+- **Runner `wsl-fenix-1` (2026-11-16, PR #82 @ `fbb8ef33`, verde):** job completo **10 min 5 s**.
+  Checkout + setup-node 23 s · `npm ci` 38 s · `lhci:build` 7 s · Resolver Chrome 1 s (desde la caché) ·
+  `npm run lhci` **8 min 40 s** (mobile 261 s, desktop 259 s) · artefacto 6 s (11 MB). El PR de prueba
+  #83 (rojo por accessibility) tardó 9 min 53 s. El job `ci` sigue en ~2 min y corre en el mismo
+  runner, así que el PR espera los dos en serie: ~12 min en total.
+- **Entorno del agente:** 517 s de `lhci` + build ≈ 9 min, casi igual que el runner.
+- **Puntajes en el runner:** la corrida representativa coincide con la línea base o queda por encima
+  (mobile `/muro` 0.92, `/profile` 0.90–1.00, `/partidos/nuevo` 1.00). Ninguna URL quedó a menos de
+  0.05 de su umbral en dos runs (#82 y #83).
 - Meta ≤ 15 min, `timeout-minutes: 25`. Si en el runner pasa de 15 min, la propuesta (en un PR, no por
   cuenta propia) es bajar a 1 corrida las URLs de la misma plantilla, sin quitar presets ni categorías.
 
