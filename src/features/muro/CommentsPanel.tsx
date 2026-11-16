@@ -27,7 +27,12 @@ export interface CommentsPanelProps {
   now: number
   /** +1 al comentar, −1 al borrar: el contador vive en la publicación. */
   onCountChange: (delta: number) => void
+  /** SCRUM-196: comentario a resaltar (el que originó la notificación). */
+  highlightId?: string
 }
+
+/** SCRUM-196: tope de comentarios que se cargan solos buscando el resaltado (orden asc). */
+export const HIGHLIGHT_SEEK_MAX = 100
 
 interface Loaded {
   attempt: number
@@ -46,12 +51,13 @@ function mergeUnique(current: readonly CommentView[], incoming: readonly Comment
  * lista paginada con "Ver más", formulario con el mismo manejo del 422 que el composer y
  * "Borrar" en los comentarios con `canDelete`. Todo el texto es plano.
  */
-export function CommentsPanel({ id, postId, accessToken, now, onCountChange }: CommentsPanelProps) {
+export function CommentsPanel({ id, postId, accessToken, now, onCountChange, highlightId }: CommentsPanelProps) {
   const inputId = useId()
   const errorId = useId()
   const logoutOn401 = useLogoutOn401()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLHeadingElement>(null)
+  const highlightRef = useRef<HTMLLIElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -78,6 +84,39 @@ export function CommentsPanel({ id, postId, accessToken, now, onCountChange }: C
   }, [accessToken, attempt, logoutOn401, postId])
 
   const current = loaded !== null && loaded.attempt === attempt ? loaded : null
+  // SCRUM-196: los comentarios van del más antiguo al más nuevo, así que el resaltado puede
+  // estar en una página posterior: se sigue cargando hasta encontrarlo (con tope).
+  const highlightFound = highlightId !== undefined && (current?.items.some((item) => item.id === highlightId) ?? false)
+  const seekCursor =
+    highlightId !== undefined &&
+    current !== null &&
+    current.error === null &&
+    !highlightFound &&
+    current.items.length < HIGHLIGHT_SEEK_MAX
+      ? current.nextCursor
+      : null
+
+  useEffect(() => {
+    if (seekCursor === null) return undefined
+    const controller = new AbortController()
+    listComments(accessToken, postId, { limit: COMMENTS_PAGE_SIZE, cursor: seekCursor }, controller.signal)
+      .then((page) => {
+        if (controller.signal.aborted) return
+        setLoaded((prev) =>
+          prev === null ? prev : { ...prev, items: mergeUnique(prev.items, page.items), nextCursor: page.nextCursor },
+        )
+      })
+      .catch(() => {
+        // Sin resaltado: quedan los comentarios ya cargados y "Ver más" sigue disponible.
+      })
+    return () => controller.abort()
+  }, [accessToken, postId, seekCursor])
+
+  useEffect(() => {
+    // jsdom no implementa scrollIntoView; en navegadores lleva el comentario a la vista.
+    if (highlightFound) highlightRef.current?.scrollIntoView?.({ block: 'center' })
+  }, [highlightFound])
+
   const length = body.trim().length
   const canSend = length > 0 && length <= COMMENT_BODY_MAX && !sending
 
@@ -161,7 +200,13 @@ export function CommentsPanel({ id, postId, accessToken, now, onCountChange }: C
           {current.items.length > 0 ? (
             <ul className="pzm-comments__list">
               {current.items.map((comment) => (
-                <li key={comment.id} className="pzm-comment">
+                <li
+                  key={comment.id}
+                  ref={comment.id === highlightId ? highlightRef : undefined}
+                  className="pzm-comment"
+                  data-highlight={comment.id === highlightId || undefined}
+                >
+                  {comment.id === highlightId ? <span className="pzc-sr">Comentario de la notificación</span> : null}
                   <p className="pzm-comment__meta">
                     <strong className="pzm-post__author">{comment.author.nombre}</strong>
                     <span aria-hidden="true"> · </span>

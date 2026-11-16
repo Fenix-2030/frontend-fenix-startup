@@ -2,6 +2,10 @@ export const ROUTES = {
   home: '/',
   /** SCRUM-172: inicio con sesión. */
   muro: '/muro',
+  /** SCRUM-196: publicación abierta desde una notificación. */
+  muroPost: '/muro/p/:postId',
+  /** SCRUM-196: lista de notificaciones (sin pestaña propia: se entra por la campana del muro). */
+  notifications: '/notificaciones',
   login: '/login',
   register: '/registro',
   profile: '/profile',
@@ -47,4 +51,13 @@ export function newMatchPath(teamId?: string, venueId?: string): string {
   if (venueId) query.set('venueId', venueId)
   const qs = query.toString()
   return qs ? `/partidos/nuevo?${qs}` : '/partidos/nuevo'
+}
+
+/**
+ * SCRUM-196 · Path de una publicación abierta; `commentId` resalta ese comentario
+ * (`?comentario=`).
+ */
+export function muroPostPath(postId: string, commentId?: string): string {
+  const base = `/muro/p/${encodeURIComponent(postId)}`
+  return commentId ? `${base}?comentario=${encodeURIComponent(commentId)}` : base
 }

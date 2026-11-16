@@ -1,0 +1,495 @@
+/*
+ * SCRUM-196 · Notificaciones (SPEC SCRUM-192, fila 2 y `Muro-Publicacion`; Pizarra D6). Solo
+ * tokens `--pz-*`; la piel base (fondo, foco, `.pzc-sr`) viene de canchas.css y las tarjetas
+ * del muro de muro.css.
+ */
+
+/* ---------- Campana en el encabezado del muro ---------- */
+
+.pzn-bell {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  text-decoration: none;
+}
+
+.pzn-bell:hover {
+  color: var(--pz-amarillo);
+}
+
+/* En móvil la campana empuja a la derecha y el avatar queda pegado a ella. */
+.pzn-bell + .pzm-top__avatar {
+  margin-left: 0;
+}
+
+@media (min-width: 720px) {
+  .pzn-bell {
+    margin-left: 0;
+  }
+}
+
+.pzn-bell__count {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid var(--pz-carbon);
+  border-radius: 999px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 800 12px var(--pz-body);
+}
+
+/* ---------- Aviso emergente sobre el muro (en el flujo: no tapa acciones) ---------- */
+
+.pzn-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pzn-toast :focus-visible {
+  outline-color: var(--pz-tinta);
+}
+
+.pzn-toast__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--pz-tinta);
+  color: var(--pz-amarillo);
+}
+
+.pzn-toast__text {
+  display: flex;
+  margin: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pzn-toast__title {
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.pzn-toast__detail {
+  font-size: 14px;
+}
+
+.pzn-toast__see {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--pz-tinta);
+  color: var(--pz-texto);
+  font: 700 14px var(--pz-body);
+  text-decoration: none;
+}
+
+.pzn-toast__close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 -8px 0 -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pz-tinta);
+  cursor: pointer;
+}
+
+/* ---------- Pantallas: lista y publicación abierta ---------- */
+
+.pzn-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 12px 20px 48px;
+}
+
+.pzn-back {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--pz-amarillo);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.pzn-back:hover {
+  color: var(--pz-blanco);
+}
+
+.pzn-head {
+  display: flex;
+  /* En pantallas muy angostas "Marcar leídas" baja de línea antes que partir el título. */
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+.pzn-h1 {
+  margin: 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 108%;
+  font-size: clamp(22px, 5.9vw, 40px);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.pzn-h1--post {
+  font-size: clamp(24px, 6vw, 32px);
+}
+
+.pzn-markall {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pz-amarillo);
+  font: 700 14px var(--pz-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pzn-markall:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/*
+ * Filtros (decisión del dueño): una sola fila que se desliza en horizontal; los filtros no se
+ * parten y el contador va en su propio círculo, separado del texto.
+ */
+.pzn-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 8px -20px 0;
+  padding: 4px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pzn-filter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--pz-texto-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: 700 14px var(--pz-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pzn-filter[aria-pressed='true'] {
+  border-color: var(--pz-texto);
+  background: var(--pz-texto);
+  color: var(--pz-tinta);
+}
+
+.pzn-filter__count {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 800 12.5px var(--pz-body);
+}
+
+.pzn-filter[aria-pressed='true'] .pzn-filter__count {
+  background: var(--pz-tinta);
+  color: var(--pz-amarillo);
+}
+
+.pzn-h2 {
+  margin: 0;
+  padding: 14px 0 8px;
+  color: var(--pz-amarillo);
+  font: 800 13px var(--pz-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pzn-list {
+  margin: 0 -20px;
+  padding: 0;
+  list-style: none;
+}
+
+.pzn-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--pz-gris);
+}
+
+.pzn-row[data-unread] {
+  background: var(--pz-carbon-claro);
+}
+
+.pzn-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--pz-tile);
+  color: var(--pz-tinta);
+}
+
+.pzn-icon[data-tone='amarillo'] {
+  background: var(--pz-amarillo);
+}
+
+.pzn-icon[data-tone='azul'] {
+  background: var(--pz-azul);
+  color: var(--pz-blanco);
+}
+
+.pzn-row__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pzn-row__link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: stretch;
+  min-height: 44px;
+  color: var(--pz-texto);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.pzn-row__link:hover .pzn-row__text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pzn-row__text {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.pzn-row__detail {
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.pzn-row__time {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+}
+
+.pzn-row__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 700 14px var(--pz-body);
+  text-decoration: none;
+}
+
+.pzn-row__action:focus-visible {
+  outline-color: var(--pz-texto);
+}
+
+.pzn-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--pz-amarillo);
+}
+
+.pzn-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.pzn-state p {
+  margin: 0;
+}
+
+.pzn-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--pz-gris);
+}
+
+.pzn-skeleton span {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzn-skeleton span + span {
+  width: 60%;
+}
+
+.pzn-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.pzn-error {
+  margin: 8px 0 0;
+  color: var(--pz-amarillo);
+  font-weight: 600;
+}
+
+/* ---------- Estado vacío "Estás al día" ---------- */
+
+.pzn-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin: clamp(32px, 10vh, 88px) 12px 0;
+  text-align: center;
+}
+
+.pzn-empty__art {
+  display: inline-grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border: 3px dashed var(--pz-texto-2);
+  border-radius: 999px;
+  color: var(--pz-amarillo);
+}
+
+.pzn-empty__title {
+  margin: 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 108%;
+  font-size: 26px;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.pzn-empty__text {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--pz-texto-2);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.pzn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 54px;
+  margin-top: 8px;
+  padding: 0 24px;
+  border-radius: 10px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 800 16px var(--pz-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.pzn-primary:focus-visible {
+  outline-color: var(--pz-texto);
+}
+
+/* ---------- Publicación abierta: comentario de la notificación resaltado ---------- */
+
+.pzn-post {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.pzm-comment[data-highlight] {
+  box-shadow: inset 3px 0 0 var(--pz-amarillo);
+  scroll-margin: 96px;
+}
+
+@media (forced-colors: active) {
+  .pzn-row,
+  .pzn-filter,
+  .pzn-toast {
+    border: 1px solid CanvasText;
+  }
+
+  .pzm-comment[data-highlight] {
+    border-left: 3px solid Highlight;
+  }
+}

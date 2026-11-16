@@ -122,6 +122,15 @@ export async function listPosts(
   return envelope.data
 }
 
+/**
+ * GET /api/posts/:postId → una publicación con la forma de un ítem del feed (SCRUM-192 §2);
+ * 404 si no existe o no es visible para el usuario.
+ */
+export async function getPost(accessToken: string, postId: string, signal?: AbortSignal): Promise<PostView> {
+  const envelope = await apiGet<ApiEnvelope<PostView>>(postPath(postId), { authToken: accessToken, signal })
+  return envelope.data
+}
+
 /** POST /api/posts → 201 PostView. */
 export async function createPost(accessToken: string, payload: CreatePostPayload): Promise<PostView> {
   const envelope = await apiPost<ApiEnvelope<PostView>>('/api/posts', payload, { authToken: accessToken })
