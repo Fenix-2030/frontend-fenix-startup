@@ -1,4 +1,4 @@
-import { ApiError, apiDelete, apiGet, apiPost, apiPut } from './api'
+import { ApiError, INVALID_RESPONSE_MESSAGE, apiDelete, apiGet, apiPost, apiPut } from './api'
 import type { MatchStatus } from './matches'
 
 /**
@@ -119,6 +119,20 @@ export async function listPosts(
     authToken: accessToken,
     signal,
   })
+  return envelope.data
+}
+
+/**
+ * GET /api/posts/:postId → una publicación con la forma de un ítem del feed (SCRUM-192 §2);
+ * 404 si no existe o no es visible para el usuario.
+ */
+export async function getPost(accessToken: string, postId: string, signal?: AbortSignal): Promise<PostView> {
+  const envelope = await apiGet<Partial<ApiEnvelope<PostView>> | undefined>(postPath(postId), {
+    authToken: accessToken,
+    signal,
+  })
+  // Un 200 sin `data` no debe reventar la pantalla: se trata como respuesta inválida.
+  if (typeof envelope?.data?.id !== 'string') throw new ApiError(INVALID_RESPONSE_MESSAGE, 200, [], 'parse')
   return envelope.data
 }
 

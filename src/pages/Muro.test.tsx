@@ -7,6 +7,7 @@ import type { AuthContextValue } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { ApiError } from '../services/api'
 import { listMatches } from '../services/matches'
+import { getUnreadCount } from '../services/notifications'
 import type { MatchListParams } from '../services/matches'
 import {
   cheerPost,
@@ -40,6 +41,13 @@ vi.mock('../services/posts', async (importOriginal) => ({
 vi.mock('../services/users', () => ({ getMe: vi.fn() }))
 vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
 vi.mock('../services/matches', () => ({ listMatches: vi.fn() }))
+// SCRUM-196: la campana y el aviso se prueban en Muro.notificaciones.test.tsx; aquí el contador
+// responde 404 (backend sin notificaciones) y el muro funciona igual.
+vi.mock('../services/notifications', () => ({
+  getUnreadCount: vi.fn(),
+  listNotifications: vi.fn(),
+  markNotificationsRead: vi.fn(),
+}))
 
 const ISO_WITH_SECONDS_Z = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 
@@ -123,6 +131,7 @@ describe('Muro (SCRUM-172)', () => {
     vi.mocked(listTeams).mockResolvedValue([teamSummary])
     mockMatches()
     vi.mocked(listPosts).mockResolvedValue(page([makePost()]))
+    vi.mocked(getUnreadCount).mockRejectedValue(new ApiError('Not found', 404))
   })
 
   afterEach(() => {

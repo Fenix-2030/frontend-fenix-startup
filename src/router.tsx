@@ -12,6 +12,8 @@ import { Matches } from './pages/Matches'
 import { Muro } from './pages/Muro'
 import { NewMatch } from './pages/NewMatch'
 import { NewVenue } from './pages/NewVenue'
+import { Notifications } from './pages/Notifications'
+import { PostDetail } from './pages/PostDetail'
 import { Profile } from './pages/Profile'
 import { Register } from './pages/Register'
 import { TeamDetail } from './pages/TeamDetail'
@@ -35,6 +37,8 @@ export interface ProtectedRouteDef {
  */
 export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.muro, page: <Muro />, tone: 'pizarra' },
+  { path: ROUTES.muroPost, page: <PostDetail />, tone: 'pizarra' },
+  { path: ROUTES.notifications, page: <Notifications />, tone: 'pizarra' },
   { path: ROUTES.profile, page: <Profile />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },

@@ -14,16 +14,27 @@ export interface PostActionsProps {
   now: number
   /** Cambia la publicación en el feed (contadores). */
   onChange: (change: (post: PostView) => PostView) => void
+  /** SCRUM-196: los comentarios parten desplegados (publicación abierta desde una notificación). */
+  defaultOpen?: boolean
+  /** SCRUM-196: comentario a resaltar dentro del panel. */
+  highlightCommentId?: string
 }
 
 /**
  * SCRUM-173 · "¡Vamos!" optimista (PUT/DELETE cheer, idempotentes) con vuelta atrás si falla,
  * y "Comentar" / "N comentarios" que despliega los comentarios (`aria-expanded`).
  */
-export function PostActions({ post, accessToken, now, onChange }: PostActionsProps) {
+export function PostActions({
+  post,
+  accessToken,
+  now,
+  onChange,
+  defaultOpen = false,
+  highlightCommentId,
+}: PostActionsProps) {
   const panelId = useId()
   const logoutOn401 = useLogoutOn401()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [cheerError, setCheerError] = useState<string | null>(null)
   // Un toque mientras la petición anterior sigue en vuelo se ignora (no se cruzan PUT y DELETE).
   const pendingRef = useRef(false)
@@ -83,6 +94,7 @@ export function PostActions({ post, accessToken, now, onChange }: PostActionsPro
           postId={post.id}
           accessToken={accessToken}
           now={now}
+          highlightId={highlightCommentId}
           onCountChange={(delta) =>
             onChange((current) => ({ ...current, commentsCount: Math.max(0, current.commentsCount + delta) }))
           }
