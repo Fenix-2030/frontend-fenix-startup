@@ -4,11 +4,10 @@ import '../features/desafios/bandeja.css'
 import '../features/desafios/lanzar.css'
 import '../features/desafios/cuando.css'
 import { track } from '../analytics/events'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { ComunaPicker } from '../components/ComunaPicker'
-import { ConfirmModal } from '../components/ConfirmModal'
+import { Spinner } from '../components/Spinner'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
 import { MatchVenuePicker } from '../components/MatchVenuePicker'
 import { RivalPicker } from '../components/RivalPicker'
@@ -19,6 +18,7 @@ import { useMotionMode } from '../features/canchas/useMotionMode'
 import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
 import { CartelMini } from '../features/desafios/CartelMini'
 import { DAY_DEBOUNCE_MS } from '../features/desafios/cuando'
+import { LazyComunaPicker, LazyConfirmModal } from '../features/desafios/lazyPieces'
 import {
   BLOCK_ERROR,
   DATE_GONE_ERROR,
@@ -646,16 +646,19 @@ export function NewMatch() {
           </div>
         </div>
         {retire === 'confirm' || retire === 'busy' ? (
-          <ConfirmModal
-            title="¿Retirar este desafío?"
-            message="No se puede deshacer."
-            confirmLabel="Retirar desafío"
-            danger
-            busy={retire === 'busy'}
-            onConfirm={() => void confirmRetire()}
-            onCancel={() => setRetire('idle')}
-            returnFocusFallbackRef={sentHeadingRef}
-          />
+          // SCRUM-190: modal diferido (Base UI); mientras baja no se pinta nada, el foco sigue en el botón.
+          <Suspense fallback={null}>
+            <LazyConfirmModal
+              title="¿Retirar este desafío?"
+              message="No se puede deshacer."
+              confirmLabel="Retirar desafío"
+              danger
+              busy={retire === 'busy'}
+              onConfirm={() => void confirmRetire()}
+              onCancel={() => setRetire('idle')}
+              returnFocusFallbackRef={sentHeadingRef}
+            />
+          </Suspense>
         ) : null}
       </main>
     )
@@ -794,19 +797,22 @@ export function NewMatch() {
                     <h2 id="team-comunas-title" className="pzc-h2">
                       Comunas de {team.name}
                     </h2>
-                    <ComunaPicker
-                      id={COMUNAS_INPUT_ID}
-                      label="Comunas del equipo"
-                      value={comunaDraft}
-                      onChange={(ids) => {
-                        setComunaDraft(ids)
-                        clearError('comunaIds')
-                      }}
-                      error={fieldErrors.comunaIds}
-                      hint="Elige entre 1 y 5 comunas"
-                      disabled={savingComunas}
-                      variant="pizarra"
-                    />
+                    {/* SCRUM-190: selector diferido (Base UI); baja al abrir el panel. */}
+                    <Suspense fallback={<Spinner label="Cargando comunas" tone="pizarra" />}>
+                      <LazyComunaPicker
+                        id={COMUNAS_INPUT_ID}
+                        label="Comunas del equipo"
+                        value={comunaDraft}
+                        onChange={(ids) => {
+                          setComunaDraft(ids)
+                          clearError('comunaIds')
+                        }}
+                        error={fieldErrors.comunaIds}
+                        hint="Elige entre 1 y 5 comunas"
+                        disabled={savingComunas}
+                        variant="pizarra"
+                      />
+                    </Suspense>
                     {/* QA D2: el preventDefault del mousedown deja el foco en el combobox hasta el clic.
                         Desde SCRUM-136 la lista flota (no empuja el botón), pero se conserva. */}
                     <button

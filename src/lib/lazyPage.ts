@@ -1,7 +1,8 @@
 import { createElement, type ComponentType, type ReactElement } from 'react'
 
-/** Página cargada a demanda (SCRUM-190): un componente sin props con `preload()`. */
-export type LazyPage = (() => ReactElement) & {
+/** Componente cargado a demanda (SCRUM-190) con `preload()`: una página (sin props) o una pieza de una. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- default: página sin props
+export type LazyPage<P extends object = {}> = ((props: P) => ReactElement) & {
   /** Baja el chunk de la página sin pintarla. Nunca rechaza: un fallo queda guardado para el render. */
   preload: () => Promise<void>
 }
@@ -12,8 +13,9 @@ export type LazyPage = (() => ReactElement) & {
  * fallback. Mientras baja, el render suspende (lo atrapa el `Suspense` de RouteBoundary); si falló,
  * lanza el error (lo atrapa el error boundary de RouteBoundary, que ofrece recargar).
  */
-export function lazyPage(load: () => Promise<ComponentType>): LazyPage {
-  let Component: ComponentType | null = null
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- default: página sin props
+export function lazyPage<P extends object = {}>(load: () => Promise<ComponentType<P>>): LazyPage<P> {
+  let Component: ComponentType<P> | null = null
   let pending: Promise<void> | null = null
   let failure: { error: unknown } | null = null
 
@@ -30,8 +32,8 @@ export function lazyPage(load: () => Promise<ComponentType>): LazyPage {
     return pending
   }
 
-  function Page(): ReactElement {
-    if (Component !== null) return createElement(Component)
+  function Page(props: P): ReactElement {
+    if (Component !== null) return createElement(Component, props)
     if (failure !== null) throw failure.error
     // Protocolo de Suspense: lanzar la promesa; al resolverse React vuelve a pintar.
     throw preload()

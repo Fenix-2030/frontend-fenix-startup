@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import { Suspense } from 'react'
 import { PreloadPage } from '../components/PreloadPage'
 import { describe, expect, it, vi } from 'vitest'
 import { lazyPage } from './lazyPage'
@@ -27,7 +28,28 @@ describe('lazyPage (SCRUM-190)', () => {
     await expect(Page.preload()).resolves.toBeUndefined()
     await Page.preload()
     expect(load).toHaveBeenCalledTimes(1)
-    expect(() => Page()).toThrow('Failed to fetch dynamically imported module')
+    expect(() => Page({})).toThrow('Failed to fetch dynamically imported module')
+  })
+
+  it('una pieza diferida con props (review B3): muestra el fallback de Suspense mientras baja y después pinta con sus props', async () => {
+    function Saludo({ nombre }: { nombre: string }) {
+      return <p>Hola {nombre}</p>
+    }
+    let resolver: (component: typeof Saludo) => void = () => {}
+    const load = vi.fn(() => new Promise<typeof Saludo>((done) => (resolver = done)))
+    const LazySaludo = lazyPage(load)
+
+    render(
+      <Suspense fallback={<p>Cargando pieza</p>}>
+        <LazySaludo nombre="Halcones" />
+      </Suspense>,
+    )
+
+    expect(screen.getByText('Cargando pieza')).toBeInTheDocument()
+    expect(load).toHaveBeenCalledTimes(1)
+    await act(async () => resolver(Saludo))
+    expect(await screen.findByText('Hola Halcones')).toBeInTheDocument()
+    expect(screen.queryByText('Cargando pieza')).not.toBeInTheDocument()
   })
 })
 

@@ -5,6 +5,7 @@ import { RequireAuth, type RequireAuthTone } from './components/RequireAuth'
 import { PreloadPage } from './components/PreloadPage'
 import { RouteBoundary } from './components/RouteBoundary'
 import { ROUTES } from './constants/routes'
+import { preloadNewMatchPieces } from './features/desafios/lazyPieces'
 import { lazyPage } from './lib/lazyPage'
 import { Home } from './pages/Home'
 
@@ -70,7 +71,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
  * para que los tests pinten cada página en el primer render, como antes del code-splitting; el
  * camino diferido (fallback, error y reintento) lo prueba RouteBoundary.test.tsx.
  */
-export function preloadAllRoutes(): Promise<void[]> {
+export function preloadAllRoutes(): Promise<unknown[]> {
   const lazyPages = [
     Login,
     Register,
@@ -92,7 +93,7 @@ export function preloadAllRoutes(): Promise<void[]> {
     TeamInvite,
     Invite,
   ]
-  return Promise.all(lazyPages.map((page) => page.preload()))
+  return Promise.all([...lazyPages.map((page) => page.preload()), preloadNewMatchPieces()])
 }
 
 function protectedRoute({ path, page, tone }: ProtectedRouteDef) {
