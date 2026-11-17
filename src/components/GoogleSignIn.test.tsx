@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
+import { clearPendingInvite, rememberPendingInvite } from '../features/invitacion/pendingInvite'
 import { ApiError } from '../services/api'
 import { loginWithGoogle, refresh } from '../services/auth'
 import { GoogleSignIn } from './GoogleSignIn'
@@ -45,6 +46,7 @@ function renderAt(mode: 'signin' | 'signup' = 'signin', onSuccess = vi.fn()) {
         <Routes>
           <Route path="/login" element={<GoogleSignIn mode={mode} onSuccess={onSuccess} />} />
           <Route path="/muro" element={<p>Inicio</p>} />
+          <Route path="/i/:token" element={<p>Invitación pendiente</p>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -107,6 +109,20 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(onSuccess).toHaveBeenCalledWith({ isNewUser: true })
     // SCRUM-54: alta con Google medida como sign_up, sin datos personales.
     expect(window.dataLayer).toContainEqual({ event: 'sign_up', method: 'google' })
+  })
+
+  it('SCRUM-194: con una invitación pendiente, tras entrar vuelve a /i/:token en vez del muro', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
+    installFakeGsi()
+    vi.mocked(loginWithGoogle).mockResolvedValue({ user: ana, accessToken: 'at', isNewUser: false })
+    rememberPendingInvite('HB-7K2M')
+    const user = userEvent.setup()
+    renderAt()
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+
+    expect(await screen.findByText('Invitación pendiente')).toBeInTheDocument()
+    clearPendingInvite()
   })
 
   it('si el backend rechaza (p. ej. correo unido a otra cuenta) muestra su mensaje y no navega', async () => {

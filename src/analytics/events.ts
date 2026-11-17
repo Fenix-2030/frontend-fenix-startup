@@ -66,6 +66,10 @@ const ID_SEGMENT = /^(?=.*\d)[A-Za-z0-9_-]{12,}$/
 
 /** `/partidos/clx9…` → `/partidos/:id`; sin query ni hash (pueden traer datos). */
 export function normalizePath(pathname: string): string {
+  // SCRUM-194: el token de una invitación (`/i/:token`) es secreto y puede ser corto: nunca sale.
+  if (/^\/i\/[^/]+\/?$/.test(pathname)) {
+    return '/i/:token'
+  }
   const path = pathname
     .split('/')
     .map((segment) => (ID_SEGMENT.test(segment) ? ':id' : segment))

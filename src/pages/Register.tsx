@@ -8,6 +8,7 @@ import { GoogleSignIn } from '../components/GoogleSignIn'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { AuthGeneralError, AuthLayout } from '../features/auth/AuthLayout'
+import { postAuthPath } from '../features/invitacion/pendingInvite'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { normalizeEmail, toFieldErrors, validateEmail, validateName, validatePassword } from '../utils/validation'
@@ -83,7 +84,8 @@ export function Register() {
     try {
       await register({ email: normalizeEmail(email), password, nombre: nombre.trim(), comunaIds })
       trackAuth('email', true)
-      navigate(ROUTES.muro, { replace: true })
+      // SCRUM-194: con una invitación pendiente se vuelve a `/i/:token`; si no, al muro.
+      navigate(postAuthPath(), { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 409) {
