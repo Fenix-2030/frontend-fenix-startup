@@ -5,6 +5,7 @@ Allow: /$
 Allow: /login
 Allow: /registro
 Disallow: /muro
+Disallow: /notificaciones
 Disallow: /profile
 Disallow: /teams
 Disallow: /venues
