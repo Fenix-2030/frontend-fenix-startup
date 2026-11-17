@@ -223,6 +223,82 @@ describe('Muro (SCRUM-172)', () => {
       expect(await screen.findByText('No pudimos cargar tus partidos.')).toBeInTheDocument()
     })
 
+    describe('SCRUM-206 AC-3: cargando sin cambiar de alto', () => {
+      const KEY = 'fenix.muro.proximo:usr-1'
+
+      /** `GET /matches?scope=all` queda pendiente hasta que el test lo resuelva o rechace. */
+      function pendingMatches() {
+        const all = deferred<{ matches: ReturnType<typeof makeMatch>[]; total: number; limit: number; offset: number }>()
+        vi.mocked(listMatches).mockImplementation(async (_token: string, params: MatchListParams) =>
+          params.scope === 'received' ? { matches: [], total: 0, limit: 1, offset: 0 } : all.promise,
+        )
+        return all
+      }
+
+      beforeEach(() => window.localStorage.clear())
+      afterEach(() => window.localStorage.clear())
+
+      it('primera visita: esqueleto con la geometría de la tarjeta versus y "Cargando…" anunciado', async () => {
+        const all = pendingMatches()
+        renderMuro()
+
+        const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+        const skeleton = within(next).getByTestId('proximo-esqueleto')
+        // Mismas clases que MatchVersus: el alto sale de la misma hoja, no de un número fijo.
+        expect(skeleton).toHaveClass('pzm-versus', 'pzm-versus--placeholder')
+        expect(skeleton.querySelectorAll('.pzm-versus__teams .pzm-shield')).toHaveLength(2)
+        expect(skeleton.querySelector('.pzm-versus__vs')).not.toBeNull()
+        expect(skeleton.querySelectorAll('.pzm-versus__name')).toHaveLength(2)
+        expect(skeleton.querySelector('.pzm-versus__line')).not.toBeNull()
+        // El lugar del enlace "Ver partido" (44 px) también se reserva, sin ser un enlace.
+        expect(within(next).getByTestId('proximo-esqueleto-enlace')).toHaveClass('pzm-link')
+        expect(within(next).queryByRole('link')).toBeNull()
+        // Las formas son decorativas; lo que se anuncia es "Cargando…".
+        expect(skeleton.querySelector('.pzm-versus__teams')).toHaveAttribute('aria-hidden', 'true')
+        expect(within(next).getByRole('status')).toHaveTextContent('Cargando…')
+
+        all.resolve({ matches: [makeMatch({ id: 'm-next', status: 'confirmado' })], total: 1, limit: 50, offset: 0 })
+        expect(await within(next).findByText('Halcones')).toBeInTheDocument()
+        expect(within(next).queryByTestId('proximo-esqueleto')).toBeNull()
+        expect(within(next).queryByTestId('proximo-esqueleto-enlace')).toBeNull()
+        expect(window.localStorage.getItem(KEY)).toBe('versus')
+      })
+
+      it('sin próximo partido: lo recuerda y la visita siguiente reserva solo el alto del estado vacío', async () => {
+        mockMatches([])
+        const first = renderMuro()
+        expect(await screen.findByText('Sin partidos agendados')).toBeInTheDocument()
+        expect(window.localStorage.getItem(KEY)).toBe('vacio')
+        first.unmount()
+
+        const all = pendingMatches()
+        renderMuro()
+        const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+        // Misma forma que "Sin partidos agendados" + enlace: texto de una línea y lugar del enlace.
+        expect(within(next).queryByTestId('proximo-esqueleto')).toBeNull()
+        expect(within(next).getByRole('status')).toHaveTextContent('Cargando…')
+        expect(within(next).getByRole('status')).toHaveClass('pzm-muted')
+        expect(within(next).getByTestId('proximo-esqueleto-enlace')).toHaveClass('pzm-link')
+
+        all.resolve({ matches: [], total: 0, limit: 50, offset: 0 })
+        expect(await within(next).findByRole('link', { name: 'Lanza un desafío' })).toBeInTheDocument()
+        expect(within(next).queryByTestId('proximo-esqueleto-enlace')).toBeNull()
+      })
+
+      it('si falla, muestra el error y no cambia lo recordado', async () => {
+        window.localStorage.setItem(KEY, 'vacio')
+        const all = pendingMatches()
+        renderMuro()
+        const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+        expect(within(next).getByTestId('proximo-esqueleto-enlace')).toBeInTheDocument()
+
+        all.reject(new Error('caído'))
+        expect(await within(next).findByText('No pudimos cargar tus partidos.')).toBeInTheDocument()
+        expect(within(next).queryByTestId('proximo-esqueleto-enlace')).toBeNull()
+        expect(window.localStorage.getItem(KEY)).toBe('vacio')
+      })
+    })
+
     it('AC12: el CTA fijo "Lanzar desafío" lleva al flujo de El Desafío', async () => {
       const user = userEvent.setup()
       renderMuro()

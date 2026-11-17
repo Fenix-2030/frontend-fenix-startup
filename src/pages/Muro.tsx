@@ -12,6 +12,8 @@ import { usePendingResults } from '../features/muro/usePendingResults'
 import { useBottomBar } from '../features/muro/useBottomBar'
 import { useHiddenResults } from '../features/muro/useHiddenResults'
 import { MatchVersus } from '../features/muro/MatchVersus'
+import { NextMatchPlaceholder } from '../features/muro/NextMatchPlaceholder'
+import { readNextMatchShape, writeNextMatchShape } from '../features/muro/nextMatchMemory'
 import { PostActions } from '../features/muro/PostActions'
 import { PostCard } from '../features/muro/PostCard'
 import { CalendarIcon, CourtIcon, TeamsIcon } from '../features/muro/icons'
@@ -102,6 +104,14 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const comunas = me?.comunas ?? user?.comunas ?? []
   const matches = context.matches.status === 'ready' ? context.matches.value : []
   const nextMatch = nextConfirmedMatch(matches, now)
+  // SCRUM-206 (AC-3): mientras carga, "Tu próximo partido" ocupa el alto de la forma que tuvo la
+  // última vez (versus o sin partido) para no empujar el muro cuando llega la respuesta.
+  const shapeUserId = user?.id ?? decodeJwtSubject(accessToken)
+  const [expectedShape] = useState(() => readNextMatchShape(shapeUserId))
+  const finalShape = context.matches.status === 'ready' ? (nextMatch ? 'versus' : 'vacio') : null
+  useEffect(() => {
+    if (finalShape !== null) writeNextMatchShape(shapeUserId, finalShape)
+  }, [finalShape, shapeUserId])
 
   const clearResult = useCallback(() => {
     setSearchParams(
@@ -216,9 +226,7 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
                 Tu próximo partido
               </h2>
               {context.matches.status === 'loading' ? (
-                <p className="pzm-muted" role="status">
-                  Cargando…
-                </p>
+                <NextMatchPlaceholder shape={expectedShape} />
               ) : context.matches.status === 'error' ? (
                 <p className="pzm-muted">No pudimos cargar tus partidos.</p>
               ) : nextMatch ? (
