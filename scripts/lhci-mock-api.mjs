@@ -7,8 +7,9 @@
 //   que llegan desde un origen "anónimo" (por defecto http://127.0.0.1:4174) o con `ANON=1`
 //   reciben 401 en el refresh: así la landing, el login y el registro se miden como los ve un
 //   visitante sin sesión (con sesión, `/` redirige a `/muro`).
-// - Ruta sin mock = 501. Se registra en LHCI_MOCK_REPORT (JSON) y `lhci-check-mock.mjs` hace
-//   fallar el job listándolas: una pantalla nueva que llama a la API debe ampliar este archivo.
+// - Ruta sin mock = 501. Se registra en LHCI_MOCK_REPORT (JSON) y `lhci-run.mjs` hace fallar el
+//   job listando método + ruta (también como anotación del check): una pantalla medida que llama
+//   a un endpoint nuevo debe agregar su ruta en la tabla `routes` de este archivo.
 import { createServer } from 'node:http'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -168,6 +169,17 @@ const matches = [
   matchSummary('match-semana', { status: 'confirmado', days: 9, rival: rivals[2], venue: venues[2] }),
 ]
 
+/**
+ * `GET /api/matches?pendingResult=true` (SCRUM-198): partido confirmado que ya se jugó y al que le
+ * falta el resultado del capitán. El Muro lo muestra en la tarjeta "Falta el resultado".
+ */
+const pendingResultMatches = [
+  {
+    ...matchSummary('match-jugado', { status: 'confirmado', days: -2, rival: rivals[1], venue: venues[1] }),
+    closure: { status: 'PENDING', myReport: null, rivalReport: null, result: null },
+  },
+]
+
 function matchDetail(match) {
   return { ...match, updatedAt: CREATED, owner: { id: me.id, name: me.nombre }, cancellation: null }
 }
@@ -218,6 +230,63 @@ const posts = [
     cheeredByMe: false,
     commentsCount: 0,
     canDelete: false,
+  },
+]
+
+// Publicación con resultado (SCRUM-199): forma `PostResultMatch`; el Muro pide el cara a cara.
+posts.splice(1, 0, {
+  id: 'post-resultado',
+  body: 'Partidazo en el Estadio Ñuñoa. Nos vemos en la revancha.',
+  createdAt: at(-1, 23),
+  author: { id: me.id, nombre: me.nombre },
+  audience: { type: 'comuna', comuna: { id: comunas[0].id, name: comunas[0].nombre } },
+  match: {
+    id: 'match-revancha',
+    home: { teamId: teams[0].id, name: teams[0].name },
+    away: { teamId: rivals[0].id, name: rivals[0].name },
+    result: { home: 3, away: 2 },
+    playedAt: at(-1, 21),
+    venueName: venues[0].name,
+  },
+  cheersCount: 12,
+  cheeredByMe: false,
+  commentsCount: 3,
+  canDelete: true,
+})
+
+/** Notificaciones (SCRUM-196, contrato SCRUM-192): la campana del Muro pide el contador. */
+const notifications = [
+  {
+    id: 'ntf-1',
+    type: 'CHALLENGE_RECEIVED',
+    category: 'partidos',
+    read: false,
+    createdAt: at(-1, 12),
+    actor: { name: 'Capitán Lobos' },
+    actorCount: 1,
+    team: { id: teams[0].id, name: teams[0].name },
+    match: {
+      id: FIXTURE_MATCH_ID,
+      homeTeamName: rivals[0].name,
+      awayTeamName: teams[0].name,
+      startAt: matches[0].startAt,
+      venueName: venues[0].name,
+    },
+    post: null,
+    comment: null,
+  },
+  {
+    id: 'ntf-2',
+    type: 'POST_CHEER',
+    category: 'muro',
+    read: false,
+    createdAt: at(-1, 10),
+    actor: { name: 'Jugador Demo' },
+    actorCount: 3,
+    team: null,
+    match: null,
+    post: { id: 'post-1', excerpt: '¡Buscamos rival para el sábado en la tarde!' },
+    comment: null,
   },
 ]
 
@@ -290,11 +359,16 @@ const routes = [
     const p = page(list, ctx.query)
     return ok({ venues: p.items, total: p.total, limit: p.limit, offset: p.offset })
   }],
+  ['GET', '/api/matches/head-to-head', () => ok({ teamAWins: 2, teamBWins: 1, draws: 1, played: 4 })],
   ['GET', '/api/matches/:matchId', (ctx) => {
     const match = matches.find((m) => m.id === ctx.params.matchId)
     return match ? ok(matchDetail(match)) : notFound()
   }],
   ['GET', '/api/matches', (ctx) => {
+    if (ctx.query.get('pendingResult') === 'true') {
+      const p = page(pendingResultMatches, ctx.query)
+      return ok({ matches: p.items, total: p.total, limit: p.limit, offset: p.offset })
+    }
     let list = matches
     const status = ctx.query.get('status')
     if (status) list = list.filter((m) => m.status === status)
@@ -304,7 +378,23 @@ const routes = [
     return ok({ matches: p.items, total: p.total, limit: p.limit, offset: p.offset })
   }],
   ['GET', '/api/posts/:postId/comments', () => ok({ items: comments, nextCursor: null })],
+  ['GET', '/api/posts/:postId', (ctx) => {
+    const post = posts.find((p) => p.id === ctx.params.postId)
+    return post ? ok(post) : notFound()
+  }],
   ['GET', '/api/posts', () => ok({ items: posts, nextCursor: null })],
+  ['GET', '/api/notifications/unread-count', () => {
+    const unread = notifications.filter((n) => !n.read)
+    const byCategory = { partidos: 0, muro: 0, equipo: 0 }
+    for (const n of unread) byCategory[n.category] += 1
+    return ok({ total: unread.length, byCategory })
+  }],
+  ['GET', '/api/notifications', (ctx) => {
+    const category = ctx.query.get('category')
+    const items = category ? notifications.filter((n) => n.category === category) : notifications
+    return ok({ items, nextCursor: null })
+  }],
+  ['POST', '/api/notifications/read', () => ({ status: 204 })],
 ]
 
 function compile(pattern) {

@@ -114,12 +114,16 @@ export interface PendingResults {
 /**
  * Partidos de `GET /api/matches?pendingResult=true` que piden acción. Sin `closure` (backend
  * previo a SCRUM-199) o con otro estado, el ítem no cuenta: sin ítems, no hay tarjeta.
+ * `skip` deja fuera los que el usuario ocultó en esta sesión ("Ahora no", SCRUM-205).
  */
-export function pendingResults(matches: readonly MatchSummary[]): PendingResults | null {
+export function pendingResults(
+  matches: readonly MatchSummary[],
+  skip: (matchId: string) => boolean = () => false,
+): PendingResults | null {
   const pending: PendingResult[] = []
   for (const match of matches) {
     const closure = matchClosure(match)
-    if (closure !== null && PENDING_STATUSES.includes(closure.status)) {
+    if (closure !== null && PENDING_STATUSES.includes(closure.status) && !skip(match.id)) {
       pending.push({ match, status: closure.status as PendingResultStatus })
     }
   }

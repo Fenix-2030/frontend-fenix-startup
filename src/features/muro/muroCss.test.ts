@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import tokensCss from '../../styles/pizarraTokens.css?raw'
 import muroCss from './muro.css?raw'
 
 /**
@@ -28,7 +29,8 @@ describe('muro.css · objetivos táctiles ≥ 44 px (SCRUM-173)', () => {
     '.pzm-publish',
     '.pzm-nav__link',
     '.pzm-menu__item',
-    '.pzm-pending__cta',
+    '.pzm-strip__cta',
+    '.pzm-strip__close',
   ])('%s: alto y ancho mínimos ≥ 44 px', (selector) => {
     const body = ruleBody(selector)
     expect(px(body, 'min-height')).toBeGreaterThanOrEqual(44)
@@ -38,5 +40,76 @@ describe('muro.css · objetivos táctiles ≥ 44 px (SCRUM-173)', () => {
 
   it('"Borrar" del comentario declara min-width 44 px (medía 41×44)', () => {
     expect(px(ruleBody('.pzm-comment__delete'), 'min-width')).toBe(44)
+  })
+})
+
+/** Valor hex de un token `--pz-*` de pizarraTokens.css. */
+function token(name: string): string {
+  const match = new RegExp(`--pz-${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(tokensCss)
+  if (!match) throw new Error(`token --pz-${name} no encontrado`)
+  return match[1]
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+describe('muro.css · contraste de "Falta el resultado" (SCRUM-205)', () => {
+  it('el título (11.5px, texto pequeño) usa un token con ≥ 4.5:1 sobre carbón y carbón claro', () => {
+    const color = /color:\s*var\(--pz-([a-z0-9-]+)\)/.exec(ruleBody('.pzm-pending__title'))?.[1]
+    expect(color).toBe('amarillo')
+    expect(contrast(token(color as string), token('carbon'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token(color as string), token('carbon-claro'))).toBeGreaterThanOrEqual(4.5)
+    // El naranja no alcanza AA en texto pequeño (4.42:1); la marca lo reserva a ilustraciones.
+    expect(contrast(token('naranja'), token('carbon'))).toBeLessThan(4.5)
+  })
+
+  it('el resto del texto de la tarjeta también pasa 4.5:1 sobre carbón', () => {
+    for (const selector of ['.pzm-pending__more', '.pzm-pending__when']) {
+      const color = /color:\s*var\(--pz-([a-z0-9-]+)\)/.exec(ruleBody(selector))?.[1] as string
+      expect(contrast(token(color), token('carbon'))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('muro.css · franja "Falta el resultado" (SCRUM-205, UX 10795)', () => {
+  const clean = muroCss.replace(/\/\*[\s\S]*?\*\//g, '')
+
+  it('2.2 · es fija (fuera del flujo), se apoya en el dock y entra solo con transform y opacity', () => {
+    expect(ruleBody('.pzm-strip')).toMatch(/position:\s*fixed/)
+    // Apoyada en el dock (sin envolverlo: el dock no cambia de posición) y por debajo de él.
+    expect(ruleBody('.pzm-strip')).toMatch(/bottom:\s*var\(--pzm-dock-h, 77px\)/)
+    expect(ruleBody('.pzm-strip')).toMatch(/z-index:\s*39/)
+    expect(clean).not.toMatch(/\.pzm-bottom/)
+    expect(ruleBody('.pzm-strip')).toMatch(/animation:\s*pzm-strip-in\s+200ms/)
+    const keyframes = /@keyframes pzm-strip-in \{([\s\S]*?)\n\}/.exec(clean)?.[1] ?? ''
+    const props = Array.from(keyframes.matchAll(/([a-z-]+):/g), (match) => match[1])
+    expect(props.sort()).toEqual(['opacity', 'transform'])
+    // El alto de la franja se suma al final de la página (no arriba de nada).
+    expect(ruleBody('.pzm-wrap')).toMatch(/padding:\s*16px 16px calc\(96px \+ var\(--pzm-strip-h, 0px\)\)/)
+  })
+
+  it('2.7 · el naranja va solo en el borde, nunca en texto; centrada a 560 px como el dock', () => {
+    expect(ruleBody('.pzm-strip')).toMatch(/border-top:\s*2px dashed var\(--pz-naranja\)/)
+    for (const selector of ['.pzm-strip', '.pzm-strip__title', '.pzm-strip__info', '.pzm-strip__cta', '.pzm-strip__close']) {
+      expect(ruleBody(selector)).not.toMatch(/(^|[;\s])color:\s*var\(--pz-naranja\)/)
+    }
+    expect(ruleBody('.pzm-strip__inner')).toMatch(/max-width:\s*560px/)
+    expect(ruleBody('.pzm-pending__teams')).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(ruleBody('.pzm-strip__cta')).toMatch(/white-space:\s*normal/)
+  })
+
+  it('2.7 · con prefers-reduced-motion entra sin animación y con forced-colors el borde se ve', () => {
+    expect(clean).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pzm-strip \{\s*animation: none;/)
+    expect(clean).toMatch(/@media \(forced-colors: active\) \{[\s\S]*?\.pzm-strip \{\s*border-top-color: CanvasText;/)
   })
 })

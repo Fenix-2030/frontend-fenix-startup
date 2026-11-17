@@ -2,12 +2,15 @@ import '@fontsource/instrument-sans/latin-400.css'
 import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ROUTES, matchDetailPath, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { Composer } from '../features/muro/Composer'
 import { FaltaResultado } from '../features/muro/FaltaResultado'
 import { usePendingResults } from '../features/muro/usePendingResults'
+import { useBottomBar } from '../features/muro/useBottomBar'
+import { useHiddenResults } from '../features/muro/useHiddenResults'
 import { MatchVersus } from '../features/muro/MatchVersus'
 import { PostActions } from '../features/muro/PostActions'
 import { PostCard } from '../features/muro/PostCard'
@@ -67,8 +70,11 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const feed = useFeed(accessToken, filter)
   const pendingMatches = useReceivedMatchesCount(accessToken)
   const unread = useUnreadCount(accessToken)
-  // SCRUM-199: tarjeta "Falta el resultado" y resultado que llega desde el cartel.
-  const pendingResults = usePendingResults(accessToken)
+  // SCRUM-199: "Falta el resultado" y resultado que llega desde el cartel. SCRUM-205: es una franja
+  // fija sobre el dock (no mueve el muro); "Ahora no" la oculta por la sesión para ese partido.
+  const meId = context.me.status === 'ready' ? context.me.value.id : null
+  const hiddenResults = useHiddenResults(meId ?? user?.id ?? decodeJwtSubject(accessToken))
+  const pendingResults = usePendingResults(accessToken, hiddenResults.isHidden)
   const [searchParams, setSearchParams] = useSearchParams()
   const resultMatchId = searchParams.get(RESULT_PARAM)
   const resultToPublish = useResultToPublish(accessToken, resultMatchId)
@@ -77,6 +83,10 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const [announcement, setAnnouncement] = useState('')
   const feedHeadingRef = useRef<HTMLHeadingElement>(null)
   const bellRef = useRef<HTMLAnchorElement>(null)
+  const dockRef = useRef<HTMLDivElement>(null)
+  const stripRef = useRef<HTMLElement>(null)
+  const challengeRef = useRef<HTMLAnchorElement>(null)
+  const bottomBar = useBottomBar(dockRef, stripRef)
   const nextHeadingId = useId()
   const feedHeadingId = useId()
 
@@ -139,7 +149,10 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const { state } = feed
 
   return (
-    <main className="pz-app pzc pzm">
+    <main
+      className="pz-app pzc pzm"
+      style={{ '--pzm-dock-h': `${bottomBar.dock}px`, '--pzm-strip-h': `${bottomBar.strip}px` } as CSSProperties}
+    >
       <div className="pzm-wrap">
         <header className="pzm-top">
           <p className="pzc-eyebrow pzm-brand">Fénix</p>
@@ -198,7 +211,6 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
           </header>
 
           <div className="pzm-upnext">
-            {pendingResults !== null ? <FaltaResultado pending={pendingResults} /> : null}
             <section className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
               <h2 id={nextHeadingId} className="pzm-h2">
                 Tu próximo partido
@@ -391,9 +403,17 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
         </div>
       </div>
 
-      <div className="pzc-dock">
+      {/* SCRUM-205 · Franja fija "Falta el resultado" encima del dock (sube desde detrás de él). En el
+          DOM va después del contenido y antes del dock: contenido → franja → "Lanzar desafío". */}
+      <FaltaResultado
+        pending={pendingResults}
+        onDismiss={hiddenResults.hide}
+        returnFocusRef={challengeRef}
+        stripRef={stripRef}
+      />
+      <div className="pzc-dock" ref={dockRef}>
         <div className="pzc-dock__inner pzc-dock__inner--narrow">
-          <Link to={newMatchPath()} className="pzc-cta pzc-dock__primary">
+          <Link ref={challengeRef} to={newMatchPath()} className="pzc-cta pzc-dock__primary">
             Lanzar desafío
           </Link>
         </div>
