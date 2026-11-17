@@ -205,3 +205,32 @@ export function presetRival(state: unknown): RivalTeam | null {
     sharedComunas: 0,
   }
 }
+
+/** Equipo desde el que se pide la revancha (`state.rematchFrom` del enlace del cartel). */
+export interface RematchFrom {
+  teamId: string
+  teamName: string
+}
+
+/**
+ * SCRUM-199 (code-review de SCRUM-198) · La revancha se propone desde el equipo que jugó ese
+ * partido, nunca desde otro que el usuario capitanee. Sin `state` válido, `null` (flujo normal).
+ */
+export function presetRematchFrom(state: unknown): RematchFrom | null {
+  const from = (state as { rematchFrom?: Partial<RematchFrom> } | null)?.rematchFrom
+  if (typeof from !== 'object' || from === null || typeof from.teamId !== 'string' || typeof from.teamName !== 'string') {
+    return null
+  }
+  return { teamId: from.teamId, teamName: from.teamName }
+}
+
+/** Equipos con los que se puede lanzar: en una revancha, solo el que jugó (si lo capitanea). */
+export function challengeTeams(captainTeams: readonly TeamSummary[], rematch: RematchFrom | null): TeamSummary[] {
+  if (rematch === null) return [...captainTeams]
+  return captainTeams.filter((team) => team.id === rematch.teamId)
+}
+
+/** Explicación cuando el usuario no capitanea el equipo que jugó el partido. */
+export function rematchNotCaptainText(teamName: string): string {
+  return `La revancha se pide desde ${teamName} y solo su capitán puede lanzarla.`
+}

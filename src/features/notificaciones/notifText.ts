@@ -2,7 +2,7 @@
  * SCRUM-196 · Textos y destinos puros de las notificaciones (SPEC y CONTRATO de la épica
  * SCRUM-192, `design-snapshots/SCRUM-192/`). Fechas en hora de Chile.
  */
-import { ROUTES, matchDetailPath, muroPostPath, teamDetailPath } from '../../constants/routes'
+import { ROUTES, matchDetailPath, matchResultPath, muroPostPath, teamDetailPath } from '../../constants/routes'
 import type {
   NotificationCategory,
   NotificationMatch,
@@ -165,10 +165,14 @@ export function notificationSentence(text: NotificationText): string {
   return [text.lead, text.rest].filter(Boolean).join(' ')
 }
 
+/** Notificaciones del cierre del partido: van a /partidos/:id/resultado (SCRUM-198). */
+const RESULT_TYPES: readonly string[] = ['RESULT_PENDING', 'RESULT_CONFIRMED', 'RESULT_DISPUTED']
+
 /**
- * Destino en la app según la tabla del contrato. Los destinos de cierre del partido
- * (cargar resultado, cartel, marcadores distintos) los construye SCRUM-198: mientras tanto
- * van al detalle del partido. Sin la referencia necesaria, cae a la sección de su categoría.
+ * Destino en la app según la tabla del contrato. Las del cierre (cargar resultado, cartel,
+ * marcadores distintos) van a la pantalla de cierre, que muestra la vista según el estado
+ * (SCRUM-199; llegan con `team: null` y `match` lleno). Sin la referencia necesaria, cae a la
+ * sección de su categoría.
  */
 export function notificationPath(item: NotificationView): string {
   if (item.category === 'muro') {
@@ -178,7 +182,8 @@ export function notificationPath(item: NotificationView): string {
   if (item.category === 'equipo') {
     return item.team ? teamDetailPath(item.team.id) : ROUTES.teams
   }
-  return item.match ? matchDetailPath(item.match.id) : ROUTES.matches
+  if (!item.match) return ROUTES.matches
+  return RESULT_TYPES.includes(item.type) ? matchResultPath(item.match.id) : matchDetailPath(item.match.id)
 }
 
 export interface ToastText {

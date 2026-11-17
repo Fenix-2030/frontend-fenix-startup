@@ -25,11 +25,13 @@ import {
   waitingShareText,
 } from '../features/cierre/cierre'
 import type { ClosureTeams } from '../features/cierre/cierre'
+import { rematchNotCaptainText } from '../features/desafios/lanzar'
 import { useResultCartel } from '../features/cierre/useResultCartel'
 import { venueComuna, versusDay } from '../features/desafios/versusText'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { getHeadToHead, getMatch, putMatchResult } from '../services/matches'
+import { listTeams } from '../services/teams'
 import type { MatchClosure as Closure, MatchDetail, MatchReport } from '../services/matches'
 import { errorMessage } from '../utils/errors'
 import '../styles/pizarraTokens.css'
@@ -44,6 +46,37 @@ type PageState =
   | { status: 'ready'; match: MatchDetail }
 
 const LOAD_ERROR = 'No pudimos cargar el partido. Intenta de nuevo en unos minutos.'
+
+/** Equipos que capitanea quien mira: `null` mientras carga o si no se pudo saber. */
+type Captaincy = { status: 'loading' } | { status: 'unknown' } | { status: 'ready'; ids: ReadonlySet<string> }
+
+/**
+ * SCRUM-199 (code-review de SCRUM-198) · Enlace de la revancha (o de "Proponer otra fecha"):
+ * siempre desde el equipo que jugó ese partido. Si quien mira no lo capitanea no hay enlace y se
+ * explica; si no se pudo saber, se ofrece y /partidos/nuevo vuelve a comprobarlo.
+ */
+function rematchLink(
+  teams: ClosureTeams,
+  venueId: string,
+  captaincy: Captaincy,
+): { link: { to: string; state: unknown } | null; note: string | null } {
+  const { mine, other } = teams
+  if (mine === null || other === null) return { link: null, note: null }
+  if (captaincy.status === 'loading') return { link: null, note: null }
+  if (captaincy.status === 'ready' && !captaincy.ids.has(mine.id)) {
+    return { link: null, note: rematchNotCaptainText(mine.name) }
+  }
+  return {
+    link: {
+      to: newMatchPath(mine.id, venueId),
+      state: {
+        rival: { id: other.id, name: other.name, sport: other.sport, logoUrl: other.logoUrl },
+        rematchFrom: { teamId: mine.id, teamName: mine.name },
+      },
+    },
+    note: null,
+  }
+}
 
 /** Lo que se anuncia (aria-live) tras enviar un reporte, según el estado en que quedó el cierre. */
 function announcementFor(closure: Closure, teams: ClosureTeams): string {
@@ -79,6 +112,7 @@ export function MatchClosure() {
   const [notice, setNotice] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const [h2h, setH2h] = useState<(HeadToHeadState & { key: string }) | null>(null)
+  const [captaincy, setCaptaincy] = useState<Captaincy>({ status: 'loading' })
   const titleRef = useRef<HTMLHeadingElement>(null)
   const backgroundRef = useRef<HTMLDivElement>(null)
 
@@ -129,6 +163,26 @@ export function MatchClosure() {
   const teams = match === null ? null : closureTeams(match)
   const result = closure !== null && closure.status === 'PLAYED' ? closure.result : null
   const cartel = useResultCartel(match !== null && result !== null ? resultCartelData(match, result) : null)
+
+  // Revancha: solo se ofrece desde el equipo propio de ese partido si lo capitaneo (cerrado).
+  const closed = closure !== null && (closure.status === 'PLAYED' || closure.status === 'NOT_PLAYED')
+  useEffect(() => {
+    if (accessToken === null || !closed) {
+      return undefined
+    }
+    const controller = new AbortController()
+    listTeams(accessToken, controller.signal)
+      .then((list) => {
+        if (controller.signal.aborted) return
+        const ids = new Set(list.filter((team) => team.myRole === 'capitan').map((team) => team.id))
+        setCaptaincy({ status: 'ready', ids })
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted || logoutOn401(error)) return
+        setCaptaincy({ status: 'unknown' })
+      })
+    return () => controller.abort()
+  }, [accessToken, closed, logoutOn401])
 
   // Cara a cara: solo con el resultado confirmado.
   const h2hKey = result !== null && teams !== null ? `${teams.home.id}|${teams.away.id}` : null
@@ -292,13 +346,7 @@ export function MatchClosure() {
       </>
     )
   } else if (closure.status === 'PLAYED' && closure.result !== null) {
-    const rematch =
-      teams.mine !== null && teams.other !== null
-        ? {
-            to: newMatchPath(teams.mine.id, shown.venue.id),
-            state: { rival: { id: teams.other.id, name: teams.other.name, sport: teams.other.sport, logoUrl: teams.other.logoUrl } },
-          }
-        : null
+    const rematch = rematchLink(teams, shown.venue.id, captaincy)
     view = (
       <>
         {alert}
@@ -312,12 +360,14 @@ export function MatchClosure() {
           venueSub={`${venueComuna(shown.venue)} · ${SPORT_LABELS[shown.sport] ?? shown.sport}`}
           headToHead={h2h !== null && h2h.key === h2hKey ? h2h : { status: 'loading' }}
           cartel={cartel}
-          rematch={rematch}
+          rematch={rematch.link}
+          rematchNote={rematch.note}
           titleRef={titleRef}
         />
       </>
     )
   } else if (closure.status === 'NOT_PLAYED') {
+    const again = rematchLink(teams, shown.venue.id, captaincy)
     view = (
       <>
         <h1 ref={titleRef} tabIndex={-1} className="pzr-title">
@@ -327,13 +377,10 @@ export function MatchClosure() {
           Los dos capitanes avisaron que {teams.home.name} vs {teams.away.name} no se jugó. No cuenta para el historial.
         </p>
         {alert}
+        {again.note ? <p className="pzr-lead">{again.note}</p> : null}
         <div className="pzr-actions">
-          {teams.mine !== null && teams.other !== null ? (
-            <Link
-              to={newMatchPath(teams.mine.id, shown.venue.id)}
-              state={{ rival: { id: teams.other.id, name: teams.other.name, sport: teams.other.sport, logoUrl: teams.other.logoUrl } }}
-              className="pzr-btn pzr-btn--primary"
-            >
+          {again.link !== null ? (
+            <Link to={again.link.to} state={again.link.state} className="pzr-btn pzr-btn--primary">
               Proponer otra fecha
             </Link>
           ) : null}

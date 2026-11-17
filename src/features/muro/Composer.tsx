@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../constants/routes'
@@ -6,10 +6,12 @@ import { useLogoutOn401 } from '../../hooks/useLogoutOn401'
 import type { Comuna } from '../../services/comunas'
 import type { MatchSummary } from '../../services/matches'
 import { OFFENSIVE_CONTENT_MESSAGE, POST_BODY_MAX, createPost, isOffensiveContent } from '../../services/posts'
-import type { CreatePostPayload, PostView } from '../../services/posts'
+import type { CreatePostPayload, PostPlayedMatch, PostView } from '../../services/posts'
 import type { TeamSummary } from '../../services/teams'
 import { errorMessage } from '../../utils/errors'
 import { COUNTER_FROM, attachLabel, personInitials } from './muroText'
+import { ResultadoAdjunto } from './ResultadoAdjunto'
+import { publishResultFailure } from './resultado'
 
 export const PUBLISH_ERROR = 'No pudimos publicar. Intenta de nuevo.'
 export const NO_AUDIENCE_TEXT = 'Para publicar, elige tus comunas o únete a un equipo'
@@ -26,6 +28,19 @@ export interface ComposerProps {
   contextError: boolean
   onRetryContext: () => void
   onPublished: (post: PostView) => void
+  /**
+   * SCRUM-199 · Resultado que llega desde "Publicar en el muro" del cartel: se adjunta (vista
+   * previa), el texto pasa a ser opcional y el destino por defecto es el equipo propio.
+   */
+  result?: AttachedResult | null
+  /** Quita el resultado adjunto (vuelve al composer normal). */
+  onRemoveResult?: () => void
+}
+
+export interface AttachedResult {
+  match: PostPlayedMatch
+  /** Equipo del usuario en ese partido: destino por defecto ("Equipo: …"). */
+  teamId: string | null
 }
 
 /** `comuna:<id>` / `team:<id>`: valor del select "Para". */
@@ -50,6 +65,8 @@ export function Composer({
   contextError,
   onRetryContext,
   onPublished,
+  result = null,
+  onRemoveResult,
 }: ComposerProps) {
   const ids = {
     body: useId(),
@@ -57,6 +74,7 @@ export function Composer({
     error: useId(),
     audience: useId(),
     match: useId(),
+    result: useId(),
   }
   const logoutOn401 = useLogoutOn401()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -71,22 +89,36 @@ export function Composer({
     ...(comunas ?? []).map((comuna) => ({ value: `comuna:${comuna.id}`, label: `Comuna: ${comuna.nombre}` })),
     ...(teams ?? []).map((team) => ({ value: `team:${team.id}`, label: `Equipo: ${team.name}` })),
   ]
-  // Por defecto, el primer destino; si el elegido ya no existe, también el primero.
-  const selected = options.some((option) => option.value === audienceValue) ? audienceValue : (options[0]?.value ?? '')
-  const attachedId = attachable.some((match) => match.id === matchId) ? matchId : ''
+  // Por defecto, el primer destino (o el equipo del resultado adjunto); si el elegido ya no existe, también.
+  const resultTeam = result?.teamId ? `team:${result.teamId}` : ''
+  const fallback = options.some((option) => option.value === resultTeam) ? resultTeam : (options[0]?.value ?? '')
+  const selected = options.some((option) => option.value === audienceValue) ? audienceValue : fallback
+  const attachedId = result !== null ? result.match.id : attachable.some((match) => match.id === matchId) ? matchId : ''
 
   const length = body.trim().length
   const overLimit = length > POST_BODY_MAX
   const audience = audienceFromValue(selected)
-  const canPublish = length > 0 && !overLimit && audience !== null && !submitting
+  // SCRUM-199: con resultado adjunto el texto es opcional.
+  const canPublish = (length > 0 || result !== null) && !overLimit && audience !== null && !submitting
   const showCounter = length >= COUNTER_FROM
+
+  // Al llegar un resultado, el foco va al texto (opcional) y el composer queda a la vista.
+  const resultId = result?.match.id ?? null
+  useEffect(() => {
+    if (resultId !== null) {
+      textareaRef.current?.focus()
+      textareaRef.current?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [resultId])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canPublish || audience === null) return
     setSubmitting(true)
     setError(null)
-    const payload: CreatePostPayload = { body: body.trim(), audience }
+    const payload: CreatePostPayload = { audience }
+    // Sin texto (solo posible con resultado adjunto) la clave se omite.
+    if (length > 0) payload.body = body.trim()
     if (attachedId) payload.matchId = attachedId
     try {
       const post = await createPost(accessToken, payload)
@@ -95,8 +127,10 @@ export function Composer({
       onPublished(post)
     } catch (caught) {
       if (logoutOn401(caught)) return
+      const matchFailure = attachedId ? publishResultFailure(caught) : null
       setError(
-        isOffensiveContent(caught) ? errorMessage(caught, OFFENSIVE_CONTENT_MESSAGE) : errorMessage(caught, PUBLISH_ERROR),
+        matchFailure ??
+          (isOffensiveContent(caught) ? errorMessage(caught, OFFENSIVE_CONTENT_MESSAGE) : errorMessage(caught, PUBLISH_ERROR)),
       )
       textareaRef.current?.focus()
     } finally {
@@ -138,7 +172,7 @@ export function Composer({
             id={ids.body}
             className="pzm-textarea"
             rows={3}
-            placeholder="¿Qué pasó en la cancha?"
+            placeholder={result !== null ? 'Cuéntale algo al muro (opcional)' : '¿Qué pasó en la cancha?'}
             value={body}
             onChange={(event) => setBody(event.target.value)}
             aria-invalid={error !== null || overLimit || undefined}
@@ -156,6 +190,22 @@ export function Composer({
           ) : null}
         </div>
       </div>
+
+      {result !== null ? (
+        <section className="pzm-composer__result" aria-labelledby={ids.result}>
+          <div className="pzm-composer__result-head">
+            <h2 id={ids.result} className="pzm-composer__result-title">
+              Resultado adjunto
+            </h2>
+            {onRemoveResult ? (
+              <button type="button" className="pzm-link pzm-link--button" onClick={onRemoveResult}>
+                Quitar
+              </button>
+            ) : null}
+          </div>
+          <ResultadoAdjunto match={result.match} headToHeadToken={accessToken} />
+        </section>
+      ) : null}
 
       {contextError ? (
         <p className="pzm-composer__warn">
@@ -186,7 +236,7 @@ export function Composer({
             ))}
           </select>
         </div>
-        {attachable.length > 0 ? (
+        {attachable.length > 0 && result === null ? (
           <div className="pzm-select">
             <label htmlFor={ids.match} className="pzm-select__label">
               Adjuntar partido

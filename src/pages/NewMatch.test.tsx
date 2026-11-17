@@ -574,6 +574,33 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         )
       })
 
+      it('SCRUM-199 · revancha desde un equipo que no capitaneo: se explica y no se cambia a otro equipo mío', async () => {
+        const otro: TeamSummary = { ...teamSummary, id: 'team-9', name: 'Otro equipo' }
+        vi.mocked(listTeams).mockResolvedValue([otro, { ...teamSummary, id: 'team-1', name: 'Halcones', myRole: 'jugador' }])
+        vi.mocked(getVenue).mockResolvedValue(presetVenue())
+        renderNew('/partidos/nuevo?teamId=team-1&venueId=v-9', {
+          rival: { id: 'team-77', name: 'Deportivo Revancha', sport: 'futbol', logoUrl: null },
+          rematchFrom: { teamId: 'team-1', teamName: 'Halcones' },
+        })
+        expect(await screen.findByRole('heading', { name: 'No puedes pedir esta revancha' })).toBeInTheDocument()
+        expect(screen.getByText('La revancha se pide desde Halcones y solo su capitán puede lanzarla.')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Ver mis desafíos' })).toHaveAttribute('href', '/partidos')
+        expect(screen.queryByText('Otro equipo')).not.toBeInTheDocument()
+      })
+
+      it('SCRUM-199 · revancha desde mi equipo capitaneado: solo ese equipo, sin "Desafías con"', async () => {
+        const otro: TeamSummary = { ...teamSummary, id: 'team-9', name: 'Otro equipo' }
+        vi.mocked(listTeams).mockResolvedValue([otro, teamSummary])
+        vi.mocked(getVenue).mockResolvedValue(presetVenue())
+        renderNew('/partidos/nuevo?teamId=team-1&venueId=v-9', {
+          rival: { id: 'team-77', name: 'Deportivo Revancha', sport: 'futbol', logoUrl: null },
+          rematchFrom: { teamId: 'team-1', teamName: 'Los Pumas' },
+        })
+        await heading(TITLES.rival)
+        expect(await screen.findByRole('radio', { name: 'Deportivo Revancha' })).toBeChecked()
+        expect(screen.queryByLabelText('Desafías con')).not.toBeInTheDocument()
+      })
+
       it('SCRUM-129 AC-2: sin ?teamId=, "Desafías con" preselecciona el primer equipo cuyo deporte admite la cancha', async () => {
         const aros: TeamSummary = { ...teamSummary, id: 'team-b', name: 'Aros', sport: 'basquetbol' }
         vi.mocked(listTeams).mockResolvedValue([aros, teamSummary])

@@ -10,10 +10,10 @@ import { matchSides } from '../../utils/matchTeams'
  */
 
 /**
- * "Publicar en el muro" depende de SCRUM-199 (`POST /api/posts` con `matchId`). Apagado hasta que
- * esa tarjeta esté en develop: con `false` el botón no se muestra.
+ * "Publicar en el muro" (SCRUM-199, `POST /api/posts` con `matchId`): abre el composer del muro con
+ * el resultado adjunto. Se conserva la bandera para poder apagarlo si el backend no acompaña.
  */
-export const PUBLICAR_EN_MURO_HABILITADO = false
+export const PUBLICAR_EN_MURO_HABILITADO = true
 
 export const SCORE_MIN = 0
 export const SCORE_MAX = 99
@@ -222,6 +222,10 @@ const CODE_MESSAGES: Record<string, string> = {
   MATCH_ALREADY_CLOSED: 'Este partido ya está cerrado y su resultado no se puede cambiar.',
 }
 
+/** 403 `SAME_REPORTER`: quien ya cargó por un equipo intenta cargar por el otro (capitán de ambos). */
+export const SAME_REPORTER_MESSAGE =
+  'Ya cargaste el resultado por el otro equipo. Falta que lo confirme otro capitán.'
+
 export interface SubmitFailure {
   message: string
   /** El estado real cambió (409): hay que releer el partido. */
@@ -234,6 +238,9 @@ export function submitFailure(error: unknown): SubmitFailure {
     const known = error.code !== undefined ? CODE_MESSAGES[error.code] : undefined
     if (known !== undefined) {
       return { message: known, refetch: true }
+    }
+    if (error.code === 'SAME_REPORTER') {
+      return { message: SAME_REPORTER_MESSAGE, refetch: false }
     }
     if (error.status === 403) {
       return { message: 'Solo los capitanes de los dos equipos pueden cargar el resultado.', refetch: false }

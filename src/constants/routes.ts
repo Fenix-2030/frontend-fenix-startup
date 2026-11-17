@@ -68,3 +68,8 @@ export function muroPostPath(postId: string, commentId?: string): string {
   const base = `/muro/p/${encodeURIComponent(postId)}`
   return commentId ? `${base}?comentario=${encodeURIComponent(commentId)}` : base
 }
+
+/** SCRUM-199 · Muro con el composer abierto y el resultado de `matchId` adjunto (`?resultado=`). */
+export function muroPublishResultPath(matchId: string): string {
+  return `/muro?resultado=${encodeURIComponent(matchId)}`
+}

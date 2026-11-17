@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import type { PostView } from '../../services/posts'
 import { MatchVersus } from './MatchVersus'
+import { ResultadoAdjunto } from './ResultadoAdjunto'
+import { isVersusMatch, postResult } from './resultado'
 import { audienceLabel, personInitials, relativeTime } from './muroText'
 
 export interface PostCardProps {
@@ -16,6 +18,8 @@ export interface PostCardProps {
   fresh?: boolean
   /** Acciones "¡Vamos!" y comentarios (SCRUM-173). */
   actions: ReactNode
+  /** SCRUM-199: con token, la tarjeta de resultado pide el cara a cara (publicación abierta). */
+  headToHeadToken?: string | null
 }
 
 export function StarIcon({ filled }: { filled: boolean }) {
@@ -36,7 +40,7 @@ export function StarIcon({ filled }: { filled: boolean }) {
  * SPEC SCRUM-169 §4 · Publicación del muro. El cuerpo es texto plano (React lo escapa; nunca
  * HTML) con `white-space: pre-line`. El menú "···" existe solo si `canDelete`.
  */
-export function PostCard({ post, mine, now, onDelete, fresh = false, actions }: PostCardProps) {
+export function PostCard({ post, mine, now, onDelete, fresh = false, actions, headToHeadToken = null }: PostCardProps) {
   const menuId = useId()
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -80,6 +84,8 @@ export function PostCard({ post, mine, now, onDelete, fresh = false, actions }: 
   }
 
   const time = relativeTime(post.createdAt, now)
+  // SCRUM-199: un partido jugado se muestra como resultado; si no, el versus de SCRUM-169.
+  const result = postResult(post.match)
 
   return (
     <article
@@ -139,9 +145,13 @@ export function PostCard({ post, mine, now, onDelete, fresh = false, actions }: 
         ) : null}
       </header>
 
-      <p className="pzm-post__body">{post.body}</p>
+      {typeof post.body === 'string' && post.body.trim() !== '' ? <p className="pzm-post__body">{post.body}</p> : null}
 
-      {post.match ? <MatchVersus match={post.match} /> : null}
+      {result !== null ? (
+        <ResultadoAdjunto match={result} headToHeadToken={headToHeadToken} />
+      ) : isVersusMatch(post.match) ? (
+        <MatchVersus match={post.match} />
+      ) : null}
 
       {actions}
 

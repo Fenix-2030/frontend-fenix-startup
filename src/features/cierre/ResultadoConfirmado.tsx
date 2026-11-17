@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { ROUTES } from '../../constants/routes'
+import { muroPublishResultPath } from '../../constants/routes'
 import type { HeadToHead } from '../../services/matches'
 import { PUBLICAR_EN_MURO_HABILITADO, headToHeadText, resultHeadline, scoreSentence } from './cierre'
 import type { ClosureTeams, Score } from './cierre'
@@ -28,14 +28,19 @@ export interface ResultadoConfirmadoProps {
   cartel: ResultCartel
   /** Lanzar desafío con rival y cancha precargados; `null` si quien mira no es de ningún equipo. */
   rematch: LinkTarget | null
+  /**
+   * SCRUM-199 (code-review de SCRUM-198) · Si quien mira no capitanea su equipo en este partido, en
+   * vez del botón se explica quién puede pedir la revancha.
+   */
+  rematchNote?: string | null
   titleRef: RefObject<HTMLHeadingElement>
-  /** SCRUM-199: apagado por defecto (`PUBLICAR_EN_MURO_HABILITADO`). */
+  /** SCRUM-199: por defecto `PUBLICAR_EN_MURO_HABILITADO`. */
   canPublish?: boolean
 }
 
 /**
  * AC-3 · "Resultado confirmado": cartel de resultado con sello "Confirmado", cara a cara, revancha,
- * compartir el cartel y (cuando SCRUM-199 esté) publicar en el muro.
+ * compartir el cartel y publicar en el muro (SCRUM-199).
  */
 export function ResultadoConfirmado({
   matchId,
@@ -47,6 +52,7 @@ export function ResultadoConfirmado({
   headToHead,
   cartel,
   rematch,
+  rematchNote = null,
   titleRef,
   canPublish = PUBLICAR_EN_MURO_HABILITADO,
 }: ResultadoConfirmadoProps) {
@@ -101,6 +107,8 @@ export function ResultadoConfirmado({
         </div>
       ) : null}
 
+      {rematch === null && rematchNote ? <p className="pzr-lead">{rematchNote}</p> : null}
+
       <div className="pzr-actions">
         {rematch ? (
           <Link to={rematch.to} state={rematch.state} className="pzr-btn pzr-btn--primary">
@@ -124,8 +132,8 @@ export function ResultadoConfirmado({
             </button>
           )}
           {canPublish ? (
-            // Provisorio hasta SCRUM-199: el muro recibe el partido por `state` para adjuntar el resultado.
-            <Link to={ROUTES.muro} state={{ publishMatchId: matchId }} className="pzr-btn">
+            // SCRUM-199: el muro abre el composer con este resultado adjunto (`?resultado=`).
+            <Link to={muroPublishResultPath(matchId)} className="pzr-btn">
               Publicar en el muro
             </Link>
           ) : null}

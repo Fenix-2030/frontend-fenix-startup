@@ -98,8 +98,12 @@
   grid-area: greet;
 }
 
-.pzm-next {
+.pzm-upnext {
   grid-area: next;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
 }
 
 .pzm-main {
@@ -768,4 +772,214 @@
 .pzm-comments__error,
 .pzm-comments__form .pzm-counter {
   flex: 1 1 100%;
+}
+
+/* ---------- SCRUM-199 · Resultado en el muro (SPEC SCRUM-192 fila 4) ---------- */
+
+/* Tarjeta del resultado dentro de una publicación (artboard Muro-Resultado). */
+.pzm-result__visual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+  border: 2px solid var(--pz-texto);
+  border-radius: 10px;
+  background: var(--pz-tinta);
+}
+
+.pzm-result__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pzm-result__eyebrow {
+  color: var(--pz-texto-2);
+  font: 700 11.5px var(--pz-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pzm-result__stamp {
+  padding: 1px 6px;
+  border: 2px solid var(--pz-amarillo);
+  border-radius: 4px;
+  color: var(--pz-amarillo);
+  font: 900 11px var(--pz-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzm-result__score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.pzm-result__team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pzm-result .pzb-escudo {
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--pz-amarillo);
+  background: var(--pz-hueso);
+}
+
+.pzm-result__team[data-side='away'] .pzb-escudo {
+  border-color: var(--pz-texto);
+  background: var(--pz-tile);
+}
+
+.pzm-result__name {
+  font: 700 13px var(--pz-body);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pzm-result__numbers {
+  font: 900 44px var(--pz-display);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pzm-result__dash {
+  color: var(--pz-amarillo);
+}
+
+.pzm-result__line {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Vista previa en el composer. */
+.pzm-composer__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pzm-composer__result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pzm-composer__result-title {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font: 700 13px var(--pz-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Tarjeta "Falta el resultado" (artboard Muro-Falta-Resultado): borde naranja punteado. */
+.pzm-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 2px dashed var(--pz-naranja);
+  border-radius: 12px;
+}
+
+.pzm-pending__title {
+  margin: 0;
+  color: var(--pz-naranja);
+  font: 700 11.5px var(--pz-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pzm-pending__more {
+  color: var(--pz-texto-2);
+}
+
+.pzm-pending__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pzm-pending__vs {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pzm-pending .pzb-escudo {
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--pz-amarillo);
+  background: var(--pz-hueso);
+}
+
+.pzm-pending .pzb-escudo:last-child {
+  border-color: var(--pz-texto);
+  background: var(--pz-tile);
+}
+
+.pzm-pending__vs-text {
+  color: var(--pz-amarillo);
+  font: 900 18px var(--pz-display);
+  text-transform: uppercase;
+}
+
+.pzm-pending__info {
+  display: flex;
+  flex: 1 1 140px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pzm-pending__teams {
+  font: 700 15px var(--pz-body);
+  overflow-wrap: anywhere;
+}
+
+.pzm-pending__when {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+}
+
+.pzm-pending__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 800 15px var(--pz-display);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.pzm-pending__cta:hover {
+  background: var(--pz-texto);
+}
+
+@media (forced-colors: active) {
+  .pzm-result__visual,
+  .pzm-pending {
+    border-color: CanvasText;
+  }
+
+  .pzm-pending__cta {
+    border: 2px solid ButtonText;
+  }
 }
