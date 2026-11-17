@@ -29,7 +29,8 @@ describe('muro.css · objetivos táctiles ≥ 44 px (SCRUM-173)', () => {
     '.pzm-publish',
     '.pzm-nav__link',
     '.pzm-menu__item',
-    '.pzm-pending__cta',
+    '.pzm-strip__cta',
+    '.pzm-strip__close',
   ])('%s: alto y ancho mínimos ≥ 44 px', (selector) => {
     const body = ruleBody(selector)
     expect(px(body, 'min-height')).toBeGreaterThanOrEqual(44)
@@ -77,5 +78,38 @@ describe('muro.css · contraste de "Falta el resultado" (SCRUM-205)', () => {
       const color = /color:\s*var\(--pz-([a-z0-9-]+)\)/.exec(ruleBody(selector))?.[1] as string
       expect(contrast(token(color), token('carbon'))).toBeGreaterThanOrEqual(4.5)
     }
+  })
+})
+
+describe('muro.css · franja "Falta el resultado" (SCRUM-205, UX 10795)', () => {
+  const clean = muroCss.replace(/\/\*[\s\S]*?\*\//g, '')
+
+  it('2.2 · es fija (fuera del flujo), se apoya en el dock y entra solo con transform y opacity', () => {
+    expect(ruleBody('.pzm-strip')).toMatch(/position:\s*fixed/)
+    // Apoyada en el dock (sin envolverlo: el dock no cambia de posición) y por debajo de él.
+    expect(ruleBody('.pzm-strip')).toMatch(/bottom:\s*var\(--pzm-dock-h, 77px\)/)
+    expect(ruleBody('.pzm-strip')).toMatch(/z-index:\s*39/)
+    expect(clean).not.toMatch(/\.pzm-bottom/)
+    expect(ruleBody('.pzm-strip')).toMatch(/animation:\s*pzm-strip-in\s+200ms/)
+    const keyframes = /@keyframes pzm-strip-in \{([\s\S]*?)\n\}/.exec(clean)?.[1] ?? ''
+    const props = Array.from(keyframes.matchAll(/([a-z-]+):/g), (match) => match[1])
+    expect(props.sort()).toEqual(['opacity', 'transform'])
+    // El alto de la franja se suma al final de la página (no arriba de nada).
+    expect(ruleBody('.pzm-wrap')).toMatch(/padding:\s*16px 16px calc\(96px \+ var\(--pzm-strip-h, 0px\)\)/)
+  })
+
+  it('2.7 · el naranja va solo en el borde, nunca en texto; centrada a 560 px como el dock', () => {
+    expect(ruleBody('.pzm-strip')).toMatch(/border-top:\s*2px dashed var\(--pz-naranja\)/)
+    for (const selector of ['.pzm-strip', '.pzm-strip__title', '.pzm-strip__info', '.pzm-strip__cta', '.pzm-strip__close']) {
+      expect(ruleBody(selector)).not.toMatch(/(^|[;\s])color:\s*var\(--pz-naranja\)/)
+    }
+    expect(ruleBody('.pzm-strip__inner')).toMatch(/max-width:\s*560px/)
+    expect(ruleBody('.pzm-pending__teams')).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(ruleBody('.pzm-strip__cta')).toMatch(/white-space:\s*normal/)
+  })
+
+  it('2.7 · con prefers-reduced-motion entra sin animación y con forced-colors el borde se ve', () => {
+    expect(clean).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pzm-strip \{\s*animation: none;/)
+    expect(clean).toMatch(/@media \(forced-colors: active\) \{[\s\S]*?\.pzm-strip \{\s*border-top-color: CanvasText;/)
   })
 })
