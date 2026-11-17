@@ -366,6 +366,18 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
         await screen.findByText('La revancha se pide desde Halcones y solo su capitán puede lanzarla.'),
       ).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Pedir la revancha' })).not.toBeInTheDocument()
+      // Tampoco "Publicar en el muro": el backend respondería 403 NOT_MATCH_CAPTAIN.
+      expect(screen.queryByRole('link', { name: 'Publicar en el muro' })).not.toBeInTheDocument()
+    })
+
+    it('SCRUM-199 · capitán del rival (no de mi lado): puede publicar en el muro', async () => {
+      vi.mocked(listTeams).mockResolvedValue([
+        { ...teamSummary, id: 'team-1', name: 'Halcones', myRole: 'jugador' },
+        { ...teamSummary, id: 'team-2', name: 'Leones' },
+      ])
+      vi.mocked(getMatch).mockResolvedValue(finished(PLAYED))
+      renderClosure()
+      expect(await screen.findByRole('link', { name: 'Publicar en el muro' })).toHaveAttribute('href', '/muro?resultado=m-1')
     })
 
     it('SCRUM-199 · si no se pudo saber quién capitanea, se ofrece igual (/partidos/nuevo vuelve a comprobarlo)', async () => {
@@ -376,6 +388,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
         'href',
         '/partidos/nuevo?teamId=team-1&venueId=v-1',
       )
+      expect(screen.getByRole('link', { name: 'Publicar en el muro' })).toBeInTheDocument()
     })
 
     it('"Compartir cartel": con Web Share de archivos abre el menú nativo y lo anuncia', async () => {

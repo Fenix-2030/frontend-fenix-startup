@@ -15,6 +15,7 @@ import { MarcadoresDistintos } from '../features/cierre/MarcadoresDistintos'
 import { ResultadoConfirmado } from '../features/cierre/ResultadoConfirmado'
 import type { HeadToHeadState } from '../features/cierre/ResultadoConfirmado'
 import {
+  PUBLICAR_EN_MURO_HABILITADO,
   closureTeams,
   contactCaptain,
   disputeShareText,
@@ -76,6 +77,16 @@ function rematchLink(
     },
     note: null,
   }
+}
+
+/**
+ * SCRUM-199 · "Publicar en el muro": solo capitanes actuales de uno de los dos equipos (el BE
+ * responde 403 NOT_MATCH_CAPTAIN a los jugadores). Si no se pudo saber, se muestra y el muro
+ * maneja el 403 con su mensaje.
+ */
+function canPublishResult(teams: ClosureTeams, captaincy: Captaincy): boolean {
+  if (!PUBLICAR_EN_MURO_HABILITADO || captaincy.status === 'loading') return false
+  return captaincy.status === 'unknown' || captaincy.ids.has(teams.home.id) || captaincy.ids.has(teams.away.id)
 }
 
 /** Lo que se anuncia (aria-live) tras enviar un reporte, según el estado en que quedó el cierre. */
@@ -362,6 +373,7 @@ export function MatchClosure() {
           cartel={cartel}
           rematch={rematch.link}
           rematchNote={rematch.note}
+          canPublish={canPublishResult(teams, captaincy)}
           titleRef={titleRef}
         />
       </>
