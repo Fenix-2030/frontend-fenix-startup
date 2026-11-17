@@ -7,7 +7,8 @@ import { lazyPageOf } from './lib/lazyPage'
 import { PROTECTED_ROUTES, routes } from './router'
 
 /**
- * SCRUM-190 · Qué va en chunk aparte: login, registro y todas las privadas; la raíz `/` queda en la
+ * SCRUM-190 · Qué va en chunk aparte: login, registro, invitación (SCRUM-194) y todas las privadas;
+ * la raíz `/` queda en la
  * entrada (diferirla suma un viaje de red antes del LCP de la landing).
  */
 
@@ -34,7 +35,7 @@ describe('router · code-splitting por ruta (SCRUM-190)', () => {
     expect(lazyPageOf(page)).not.toBeNull()
   })
 
-  it.each([ROUTES.login, ROUTES.register])('%s: la página es un chunk diferido dentro de RouteBoundary', (path) => {
+  it.each([ROUTES.login, ROUTES.register, ROUTES.invite])('%s: la página es un chunk diferido dentro de RouteBoundary', (path) => {
     expect(findLazy(elementOf(path))).not.toBeNull()
   })
 
@@ -62,7 +63,7 @@ describe('router · code-splitting por ruta (SCRUM-190)', () => {
     },
   )
 
-  it.each([ROUTES.login, ROUTES.register])('%s: RouteBoundary(tone pizarra) > página diferida', (path) => {
+  it.each([ROUTES.login, ROUTES.register, ROUTES.invite])('%s: RouteBoundary(tone pizarra) > página diferida', (path) => {
     const element = elementOf(path)
     if (!isValidElement<{ tone: string; children: ReactNode }>(element)) throw new Error(`${path}: sin element`)
     expect(element.type, `${path}: la página no está dentro de RouteBoundary`).toBe(RouteBoundary)

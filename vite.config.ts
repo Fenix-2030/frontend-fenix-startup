@@ -23,19 +23,24 @@ export default defineConfig({
           groups: [
             {
               name: 'vendor-react',
+              priority: 3,
               test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)[\\/]/,
             },
             {
               name: 'vendor-base-ui',
+              priority: 3,
               test: /[\\/]node_modules[\\/](@base-ui|@floating-ui|tabbable|reselect|use-sync-external-store)[\\/]/,
             },
             {
               name: 'app-core',
-              test: /[\\/]src[\\/](utils[\\/](errors|validation)|services[\\/]comunas|hooks[\\/]useLogoutOn401)\./,
+              test: /[\\/]src[\\/](utils[\\/](errors|validation)|services[\\/]comunas|hooks[\\/]useLogoutOn401|constants[\\/]routes)\./,
+              // Antes que app-shared: lo que usa la entrada (rutas, api) no debe arrastrar app-shared a `/`.
+              priority: 2,
               minShareCount: 2,
             },
             {
               name: 'app-shared',
+              priority: 1,
               test: /[\\/]src[\\/](services[\\/](teams|matches|venues)\.|utils[\\/](match|venue)\w*\.|constants[\\/](teams|matches|sports)\.|features[\\/]desafios[\\/](Escudo|bandeja)\.)/,
               minShareCount: 2,
             },
