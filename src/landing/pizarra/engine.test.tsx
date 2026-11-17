@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installHarness, stubMatchMedia } from '../../test/pizarra-harness'
 import type { Geometry } from '../../test/pizarra-harness'
+import { GEO_H, GEO_W } from './comunasGeo'
+import { RIVALS } from './content'
 import { PizarraMotion } from './PizarraMotion'
 import { ART_MIN_H, capState, ctaOpacity, FORMS, lateOpacity, linesFor, liveScene, MAGNET_MAX, mount, sceneAt, STOPS, WINDOWS } from './engine'
 
@@ -303,20 +305,23 @@ describe('motor Pizarra · escritorio', () => {
 })
 
 describe('motor Pizarra · mobile (A3/A4)', () => {
-  it('bajo 760 px usa el modo compacto: barra fija, mapa simplificado y rivales en lista', () => {
+  it('bajo 760 px usa el modo compacto: barra fija, mapa de comunas dentro del área y rivales en lista', () => {
     const geo = { W: 390, H: 844, p: 0 }
     const { h, fx, fxAll } = renderMotion(geo)
     expect(fx('stage')).toHaveAttribute('data-compact')
     expect(fx('dock')).toBeInTheDocument()
-    const tiles = fxAll('tile')
-    expect(tiles.filter((t) => !t.hasAttribute('data-far'))).toHaveLength(9)
+    expect(fxAll('tile')).toHaveLength(0)
+    // SCRUM-204 (AC-4): el mapa entero cabe a lo ancho del área (sin scroll horizontal).
+    const map = fx('geo')
+    const areaW = parseFloat(fx('area').style.width)
+    expect(parseFloat(map.style.left)).toBeGreaterThanOrEqual(0)
+    expect(parseFloat(map.style.left) + parseFloat(map.style.width)).toBeLessThanOrEqual(areaW + 0.01)
     act(() => {
       h.scroll(0.47)
       h.step(120)
     })
-    for (const t of tiles.filter((x) => !x.hasAttribute('data-far'))) {
-      expect(parseInt(t.style.fontSize, 10)).toBeGreaterThanOrEqual(12)
-    }
+    // Los 3 rivales caben en el mapa: sus puntos se ven todos (las etiquetas van en la lista).
+    expect(fxAll('pin').every((pin) => pin.style.opacity === '1')).toBe(true)
     expect(fxAll('rival').every((r) => r.style.opacity === '1')).toBe(true)
   })
 
@@ -376,6 +381,127 @@ describe('motor Pizarra · mobile (A3/A4)', () => {
 
 })
 
+/** Posición `translate3d(x, y)` que el motor escribió en un nodo. */
+const at = (el: Element) => {
+  const m = /translate3d\(([-\d.]+)px, ?([-\d.]+)px/.exec((el as HTMLElement).style.transform)
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : null
+}
+/** Caja del mapa (px del área) y su escala respecto del viewBox. */
+const geoBox = (el: HTMLElement) => {
+  const left = parseFloat(el.style.left)
+  const top = parseFloat(el.style.top)
+  const height = parseFloat(el.style.height)
+  return { left, top, k: height / GEO_H }
+}
+
+describe('motor Pizarra · escena 2 con comunas reales (SCRUM-204)', () => {
+  const shapeOf = (shapes: HTMLElement[], name: string) => shapes.find((g) => g.textContent === name.replace(/ /g, '')) as HTMLElement
+
+  it('AC-1: dibuja las 34 comunas (sin fichas) con Providencia, Ñuñoa y Macul destacadas', () => {
+    const { fx, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    expect(fxAll('tile')).toHaveLength(0)
+    const map = fx('geo')
+    expect(map.closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(map.getAttribute('viewBox')).toBe(`0 0 ${GEO_W} ${GEO_H}`)
+    const shapes = fxAll('shape')
+    expect(shapes).toHaveLength(34)
+    expect(shapes.every((g) => g.querySelector('path')?.getAttribute('pathLength') === '1')).toBe(true)
+    const own = shapes.filter((g) => g.classList.contains('pz-geo__shape--own')).map((g) => g.textContent)
+    expect(own.sort()).toEqual(['Macul', 'Providencia', 'Ñuñoa'].sort())
+    expect(shapes.filter((g) => g.dataset.home).map((g) => g.textContent)).toEqual(['Providencia'])
+  })
+
+  it('AC-2: cada contorno se dibuja por p (opacidad, escala y dashoffset), desde Providencia hacia afuera', () => {
+    const { h, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => h.step(20))
+    const shapes = fxAll('shape')
+    const prov = shapeOf(shapes, 'Providencia')
+    const far = shapeOf(shapes, 'San Bernardo')
+    const dash = (g: HTMLElement) => Number(g.querySelector('path')?.style.strokeDashoffset)
+    act(() => {
+      h.scroll(0.3)
+      h.step(120)
+    })
+    // A p = .30 "tu comuna" ya se está dibujando y la más lejana todavía no.
+    expect(Number(prov.style.opacity)).toBeGreaterThan(0.5)
+    expect(dash(prov)).toBeLessThan(0.5)
+    expect(far.style.opacity).toBe('0')
+    expect(dash(far)).toBe(1)
+    expect(far.style.transform).toBe('scale(0.84)')
+    act(() => {
+      h.scroll(0.42)
+      h.step(120)
+    })
+    for (const g of shapes) {
+      expect(g.style.opacity).toBe('1')
+      expect(g.style.transform).toBe('scale(1)')
+      expect(dash(g)).toBe(0)
+    }
+  })
+
+  it('AC-2: la cancha termina del tamaño de Providencia', () => {
+    const { h, fx, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => {
+      h.scroll(0.37)
+      h.step(120)
+    })
+    const { k } = geoBox(fx('geo'))
+    const prov = shapeOf(fxAll('shape'), 'Providencia')
+    const fw = parseFloat(fx('field').style.width)
+    const scale = Number(/scale\(([-\d.e]+)\)/.exec(fx('field').style.transform)?.[1])
+    expect(scale * fw).toBeCloseTo(Number(prov.dataset.s) * k * 0.6, 3)
+  })
+
+  it('AC-3: el pin "Tú" va sobre Providencia y cada rival en sus coordenadas, con la línea hacia Deportivo Ñuñoa', () => {
+    const { h, fx, fxAll } = renderMotion({ W: 1280, H: 800, p: 0 })
+    act(() => {
+      h.scroll(0.48)
+      h.step(120)
+    })
+    const { left, top, k } = geoBox(fx('geo'))
+    fxAll('pin').forEach((pin, i) => {
+      const pos = at(pin)
+      expect(pos?.x, RIVALS[i].name).toBeCloseTo(left + RIVALS[i].gx * k, 3)
+      // El pin baja hasta su sitio (ease.back): a p = .48 ya llegó.
+      expect(pos?.y, RIVALS[i].name).toBeCloseTo(top + RIVALS[i].gy * k, 3)
+    })
+    const prov = shapeOf(fxAll('shape'), 'Providencia')
+    const home = at(fx('home'))
+    expect(home?.x).toBeCloseTo(left + Number(prov.dataset.x) * k, 3)
+    expect(home?.y).toBeCloseTo(top + (Number(prov.dataset.y) - Math.min(30, Number(prov.dataset.s) * 0.3)) * k, 3)
+    const hl = RIVALS.findIndex((r) => r.hl)
+    expect(Number(fx('link').getAttribute('x2'))).toBeCloseTo(left + RIVALS[hl].gx * k, 3)
+    expect(Number(fx('link').getAttribute('y2'))).toBeCloseTo(top + RIVALS[hl].gy * k, 3)
+    expect(Number(fx('link').getAttribute('x1'))).toBeCloseTo(home?.x ?? NaN, 3)
+  })
+
+  it('AC-4: el nombre de una comuna se oculta si no cabe (320, 390 y 1280 px)', () => {
+    for (const [W, H] of [
+      [320, 640],
+      [390, 844],
+      [1280, 800],
+    ]) {
+      const { fx, fxAll, unmount } = renderMotion({ W, H, p: 0 })
+      const map = fx('geo')
+      const { k } = geoBox(map)
+      const fpx = parseFloat(map.style.fontSize) * k
+      expect(fpx, `W=${W}`).toBeGreaterThanOrEqual(9 - 1e-6)
+      expect(fpx, `W=${W}`).toBeLessThanOrEqual(13 + 1e-6)
+      const shown = fxAll('shape').map((g) => {
+        const fits = Number(g.dataset.s) * k >= fpx * (2.3 + 0.34 * Number(g.dataset.n))
+        const text = g.querySelector('text') as SVGTextElement
+        expect(text.style.display, `W=${W} ${g.textContent}`).toBe(fits ? '' : 'none')
+        return fits
+      })
+      // En escritorio se leen nombres; en el teléfono más angosto, menos que en escritorio.
+      if (W === 1280) expect(shown.filter(Boolean).length).toBeGreaterThan(10)
+      if (W === 320) expect(shown.filter(Boolean).length).toBeLessThan(10)
+      unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('motor Pizarra · robustez', () => {
   function minimalRoot() {
     const root = document.createElement('div')
@@ -404,6 +530,29 @@ describe('motor Pizarra · robustez', () => {
     engine.destroy()
     engine.layout()
     h.step(2)
+    root.remove()
+  })
+
+  it('SCRUM-204: con un mapa mínimo (sin "tu comuna" marcada, sin nombre ni contorno) toma la primera comuna y no falla', () => {
+    const h = installHarness({ W: 390, H: 844, p: 0 })
+    const root = minimalRoot()
+    root.querySelector('[data-fx="area"]')?.insertAdjacentHTML(
+      'afterbegin',
+      '<div data-fx="map"><svg data-fx="geo" data-w="100" data-h="100">' +
+        '<g data-fx="shape" data-x="50" data-y="50" data-s="40" data-n="4"></g>' +
+        '<g data-fx="shape" data-x="10" data-y="10" data-s="5" data-n="5"><text>Lejos</text></g>' +
+        '</svg><div data-fx="pin" data-gx="10" data-gy="10"></div></div>',
+    )
+    const engine = mount(root)
+    act(() => {
+      h.scroll(0.48)
+      h.step(120)
+    })
+    const [first, second] = Array.from(root.querySelectorAll<SVGGElement>('[data-fx="shape"]'))
+    expect(first.style.opacity).toBe('1')
+    expect(second.querySelector('text')?.style.display).toBe('none')
+    expect(root.querySelector<HTMLElement>('[data-fx="pin"]')?.style.opacity).toBe('1')
+    engine.destroy()
     root.remove()
   })
 

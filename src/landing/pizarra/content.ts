@@ -48,49 +48,12 @@ export const PLAYERS = STARTERS.length + BENCH.length
 export const HOME_TEAM = { name: 'Halcones del Barrio', initials: 'HB', comuna: 'Providencia' }
 export const AWAY_TEAM = { name: 'Deportivo Ñuñoa', initials: 'DÑ', comuna: 'Ñuñoa', players: 10 }
 
-export interface Tile {
-  name: string
-  c: number
-  r: number
-  /** Comuna donde juega el equipo. */
-  own?: boolean
-  home?: boolean
-}
-
-/** Grilla 6×6 de comunas (columna, fila). */
-export const TILES: readonly Tile[] = [
-  { name: 'Renca', c: 1, r: 0 },
-  { name: 'Indepen­dencia', c: 2, r: 0 },
-  { name: 'Recoleta', c: 3, r: 0 },
-  { name: 'Vitacura', c: 4, r: 0 },
-  { name: 'Lo Barnechea', c: 5, r: 0 },
-  { name: 'Pudahuel', c: 0, r: 1 },
-  { name: 'Quinta Normal', c: 1, r: 1 },
-  { name: 'Santiago', c: 2, r: 1 },
-  { name: 'Providencia', c: 3, r: 1, own: true, home: true },
-  { name: 'Las Condes', c: 4, r: 1 },
-  { name: 'Maipú', c: 0, r: 2 },
-  { name: 'Est. Central', c: 1, r: 2 },
-  { name: 'San Miguel', c: 2, r: 2 },
-  { name: 'Ñuñoa', c: 3, r: 2, own: true },
-  { name: 'La Reina', c: 4, r: 2 },
-  { name: 'Cerrillos', c: 1, r: 3 },
-  { name: 'La Cisterna', c: 2, r: 3 },
-  { name: 'Macul', c: 3, r: 3, own: true },
-  { name: 'Peñalolén', c: 4, r: 3 },
-  { name: 'La Granja', c: 2, r: 4 },
-  { name: 'La Florida', c: 3, r: 4 },
-  { name: 'Puente Alto', c: 3, r: 5 },
-]
-
-/** A3: en pantallas angostas el mapa se reduce a las 9 comunas alrededor del equipo. */
-export const isCompactTile = (c: number, r: number) => c >= 2 && c <= 4 && r >= 1 && r <= 3
-
 export interface Rival {
   name: string
   common: number
-  c: number
-  r: number
+  /** SCRUM-204: posición dentro de su comuna real, en el viewBox del mapa (`comunasGeo.ts`). */
+  gx: number
+  gy: number
   /** El rival sugerido (destacado). */
   hl?: boolean
   labelLeft?: boolean
@@ -98,9 +61,9 @@ export interface Rival {
 
 /** En orden de aparición; el destacado entra último. */
 export const RIVALS: readonly Rival[] = [
-  { name: 'Los Tigres de La Florida', common: 1, c: 3, r: 4 },
-  { name: 'Peñalolén United', common: 1, c: 4, r: 3, labelLeft: true },
-  { name: AWAY_TEAM.name, common: 2, c: 3, r: 2, hl: true },
+  { name: 'Los Tigres de La Florida', common: 1, gx: 640, gy: 640, labelLeft: true },
+  { name: 'Peñalolén United', common: 1, gx: 700, gy: 560, labelLeft: true },
+  { name: AWAY_TEAM.name, common: 2, gx: 529, gy: 413, hl: true },
 ]
 
 /** Rivales para listas (el destacado primero). */
