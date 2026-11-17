@@ -866,4 +866,66 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(renderCartels).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('SCRUM-198 · estado del cierre en el detalle (AC-5)', () => {
+    const ended = { status: 'confirmado', startAt: PAST_START, endAt: PAST_END, viewer: { ...OWNER, canCancel: false } } as const
+    const base = { myReport: null, rivalReport: null, result: null }
+    const cartelHeading = () => screen.queryByRole('heading', { level: 2, name: 'Tu cartel del partido' })
+
+    it.each(
+      ([
+      [{ ...base, status: 'PENDING' }, 'El partido ya terminó', 'Falta el resultado', 'El partido ya terminó. Carga el marcador para cerrarlo.', 'Cargar el resultado'],
+      [
+        { ...base, status: 'WAITING_ME', rivalReport: { home: 1, away: 0, notPlayed: false } },
+        'El partido ya terminó',
+        'Falta el resultado',
+        'Leones ya cargó su marcador. Falta el tuyo.',
+        'Cargar el resultado',
+      ],
+      [
+        { ...base, status: 'WAITING_RIVAL', myReport: { home: 3, away: 2, notPlayed: false } },
+        'El partido ya terminó',
+        'Esperando al rival',
+        'Tú cargaste: Halcones 3, Leones 2. Falta el otro capitán.',
+        'Ver el resultado enviado',
+      ],
+      [
+        { status: 'DISPUTED', myReport: { home: 3, away: 2, notPlayed: false }, rivalReport: { notPlayed: true }, result: null },
+        'El partido ya terminó',
+        'En disputa',
+        'Los marcadores no coinciden. Mientras tanto no cuenta para el historial.',
+        'Resolver los marcadores',
+      ],
+      [{ ...base, status: 'PLAYED', result: { home: 3, away: 2 } }, 'Partido jugado', 'Jugado', 'Halcones 3, Leones 2', 'Ver el resultado'],
+      [{ ...base, status: 'NOT_PLAYED' }, 'El partido no se jugó', 'No jugado', 'Los dos capitanes avisaron que el partido no se jugó.', 'Ver el cierre'],
+      ] as const).map((row) => [row[0].status, ...row] as const),
+    )('%s: título, etiqueta, texto y enlace al cierre', async (_status, closure, heading, label, text, cta) => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ ...ended, closure }))
+      renderDetail()
+
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: label })).toBeInTheDocument()
+      expect(screen.getByText(`Fútbol · ${label}`)).toBeInTheDocument()
+      expect(screen.getByText(text)).toBeInTheDocument()
+      // Se llega al cierre desde el detalle (AC-1).
+      expect(screen.getByRole('link', { name: cta })).toHaveAttribute('href', '/partidos/m-1/resultado')
+      // Terminado el partido, el cartel "¡Se juega!" ya no se ofrece.
+      expect(cartelHeading()).not.toBeInTheDocument()
+      expect(renderCartels).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['ausente', undefined],
+      ['null', null],
+      ['ilegible', { status: 'PLAYED' }],
+    ])('`closure` %s: el detalle queda como antes, sin nada del cierre', async (_name, closure) => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status: 'confirmado', viewer: OWNER, closure: closure as never }))
+      renderDetail()
+
+      expect(await screen.findByRole('heading', { level: 1, name: '¡Se juega!' })).toBeInTheDocument()
+      expect(screen.getByText('Fútbol · Confirmado')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /resultado/i })).not.toBeInTheDocument()
+      expect(cartelHeading()).toBeInTheDocument()
+    })
+  })
 })

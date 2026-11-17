@@ -6,7 +6,7 @@ import '../features/desafios/cuando.css'
 import { track } from '../analytics/events'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
@@ -33,6 +33,7 @@ import {
   STEP_TITLES,
   challengeDayBounds,
   defaultTeam,
+  presetRival,
   validateSlot,
   nextFreeSlot,
   sentTitle,
@@ -125,7 +126,9 @@ export function NewMatch() {
   const [comunaDraft, setComunaDraft] = useState<string[]>([])
   const [savingComunas, setSavingComunas] = useState(false)
   const [comunasVersion, setComunasVersion] = useState(0)
-  const [rival, setRival] = useState<RivalTeam | null>(null)
+  // SCRUM-198: "Pedir la revancha" llega con el rival en `state` (y la cancha en `?venueId=`).
+  const { state: navState } = useLocation()
+  const [rival, setRival] = useState<RivalTeam | null>(() => presetRival(navState))
   const [venueChoice, setVenue] = useState<VenueSummary | null>(null)
   const [presetVenue, setPresetVenue] = useState<VenueDetail | null>(null)
   const [forceVenueStep, setForceVenueStep] = useState(false)

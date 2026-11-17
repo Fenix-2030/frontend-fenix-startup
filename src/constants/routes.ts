@@ -15,6 +15,8 @@ export const ROUTES = {
   matches: '/partidos',
   matchesNew: '/partidos/nuevo',
   matchDetail: '/partidos/:matchId',
+  /** SCRUM-198: cierre del partido (cargar resultado, espera, cartel y disputa). */
+  matchResult: '/partidos/:matchId/resultado',
 } as const
 
 /** Path concreto del detalle de un equipo (para navigate/link). */
@@ -35,6 +37,11 @@ export function venueEditPath(venueId: string): string {
 /** Path concreto del detalle de un partido. */
 export function matchDetailPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}`
+}
+
+/** Path concreto del cierre de un partido (SCRUM-198). */
+export function matchResultPath(matchId: string): string {
+  return `/partidos/${encodeURIComponent(matchId)}/resultado`
 }
 
 /**

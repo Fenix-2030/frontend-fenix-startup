@@ -13,7 +13,7 @@ import {
 import type { DaySlot, OccupancyBlock } from '../../utils/matchSlots'
 import { SLOT_BUSY_ERROR } from '../../utils/matchSlots'
 import { MATCH_MAX_START_DAYS, START_HORIZON_ERROR, START_PAST_ERROR } from '../../utils/matchSchedule'
-import type { TeamSummary } from '../../services/teams'
+import type { RivalTeam, TeamSummary } from '../../services/teams'
 import type { VenueDetail } from '../../services/venues'
 
 /** Días elegibles: 14 desde mañana (SPEC §1 "Horario"). */
@@ -187,3 +187,21 @@ export function defaultTeam(
   return fits ?? captainTeams[0]
 }
 
+/**
+ * SCRUM-198 · Rival precargado por "Pedir la revancha" (`state.rival` del enlace). Sin `state`
+ * válido (recarga, enlace directo) el flujo parte sin rival, como siempre.
+ */
+export function presetRival(state: unknown): RivalTeam | null {
+  const rival = (state as { rival?: Partial<RivalTeam> } | null)?.rival
+  if (typeof rival !== 'object' || rival === null || typeof rival.id !== 'string' || typeof rival.name !== 'string') {
+    return null
+  }
+  return {
+    id: rival.id,
+    name: rival.name,
+    sport: rival.sport ?? 'futbol',
+    logoUrl: typeof rival.logoUrl === 'string' ? rival.logoUrl : null,
+    comunas: [],
+    sharedComunas: 0,
+  }
+}

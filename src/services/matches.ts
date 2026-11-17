@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from './api'
+import { apiDelete, apiGet, apiPost, apiPut } from './api'
 import type { Sport } from './teams'
 
 /**
@@ -42,6 +42,31 @@ export interface MatchViewer {
   canCancel: boolean
 }
 
+/**
+ * SCRUM-198 · Cierre del partido (CONTRATO SCRUM-192 §3). `home`/`away` siguen el orden
+ * local/visita: el equipo que propuso es `home`. Enteros 0–99.
+ */
+export type MatchReport = { home: number; away: number; notPlayed: false } | { notPlayed: true }
+
+/** Relativo a quien consulta: `WAITING_RIVAL` = reporté yo; `WAITING_ME` = reportó el rival. */
+export type ClosureStatus = 'PENDING' | 'WAITING_RIVAL' | 'WAITING_ME' | 'DISPUTED' | 'PLAYED' | 'NOT_PLAYED'
+
+export interface MatchClosure {
+  status: ClosureStatus
+  myReport: MatchReport | null
+  rivalReport: MatchReport | null
+  /** Solo en `PLAYED`. */
+  result: { home: number; away: number } | null
+}
+
+/** Historial cara a cara: solo partidos `PLAYED`. */
+export interface HeadToHead {
+  teamAWins: number
+  teamBWins: number
+  draws: number
+  played: number
+}
+
 export interface MatchSummary {
   id: string
   sport: Sport
@@ -54,6 +79,11 @@ export interface MatchSummary {
   teams: MatchTeam[]
   ownerId: string
   viewer: MatchViewer
+  /**
+   * SCRUM-198 (aditivo, SCRUM-197 BE): ausente en la API previa al cierre; `null` si el partido
+   * no está confirmado o aún no termina. Léelo con `matchClosure()` (features/cierre), no directo.
+   */
+  closure?: MatchClosure | null
 }
 
 /**
@@ -86,6 +116,8 @@ export interface MatchListParams {
   status?: MatchStatus
   /** SCRUM-175: solo partidos con `startAt >= from` (ISO 8601 con segundos y `Z` u offset). */
   from?: string
+  /** SCRUM-198: solo partidos terminados sin cerrar donde el usuario es capitán. */
+  pendingResult?: boolean
   limit?: number
   offset?: number
 }
@@ -131,6 +163,9 @@ export async function listMatches(
   if (params.from) {
     query.set('from', params.from)
   }
+  if (params.pendingResult) {
+    query.set('pendingResult', 'true')
+  }
   if (params.limit !== undefined) {
     query.set('limit', String(params.limit))
   }
@@ -173,4 +208,45 @@ export async function rejectMatch(accessToken: string, matchId: string): Promise
  */
 export async function cancelMatch(accessToken: string, matchId: string): Promise<void> {
   await apiDelete(matchPath(matchId), { authToken: accessToken })
+}
+
+/** El contrato del cierre describe el body sin envelope; la API actual envuelve en `data`. Se aceptan ambos. */
+function unwrap<T>(body: ApiEnvelope<T> | T): T {
+  const envelope = body as Partial<ApiEnvelope<T>> | null
+  return envelope !== null && typeof envelope === 'object' && envelope.status === 'success' && 'data' in envelope
+    ? (envelope.data as T)
+    : (body as T)
+}
+
+/**
+ * PUT /api/matches/:id/result (SCRUM-198) — el capitán carga o corrige su reporte. Al coincidir
+ * los dos reportes el partido se cierra. 403 si no es capitán; 409 `MATCH_NOT_CONFIRMED`,
+ * `MATCH_NOT_FINISHED` o `MATCH_ALREADY_CLOSED`; 400 de validación.
+ */
+export async function putMatchResult(
+  accessToken: string,
+  matchId: string,
+  report: MatchReport,
+): Promise<MatchClosure> {
+  const body = await apiPut<ApiEnvelope<{ closure: MatchClosure }> | { closure: MatchClosure }>(
+    `${matchPath(matchId)}/result`,
+    report,
+    { authToken: accessToken },
+  )
+  return unwrap(body).closure
+}
+
+/** GET /api/matches/head-to-head?teamA=&teamB= (SCRUM-198) — historial entre dos equipos. */
+export async function getHeadToHead(
+  accessToken: string,
+  teamA: string,
+  teamB: string,
+  signal?: AbortSignal,
+): Promise<HeadToHead> {
+  const query = new URLSearchParams({ teamA, teamB })
+  const body = await apiGet<ApiEnvelope<HeadToHead> | HeadToHead>(`/api/matches/head-to-head?${query.toString()}`, {
+    authToken: accessToken,
+    signal,
+  })
+  return unwrap(body)
 }

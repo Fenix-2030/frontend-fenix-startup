@@ -35,6 +35,11 @@ export interface CartelData {
   comuna: string
   day: string
   hour: string
+  /**
+   * SCRUM-198: marcador confirmado por ambos capitanes. Con él la misma plantilla dibuja el cartel
+   * de resultado (titular "Ganó…"/"Empate" y marcador en vez de "vs").
+   */
+  result?: { proponente: number; rival: number }
 }
 
 /** El cartel existe para un partido `confirmado` con rival y visto por un miembro de un equipo. */
@@ -53,8 +58,35 @@ export function cartelData(match: MatchDetail): CartelData | null {
   }
 }
 
+/**
+ * SCRUM-198 · datos del cartel de resultado: los del cartel del partido más el marcador
+ * (`home` = equipo que propuso, `away` = rival).
+ */
+export function resultCartelData(match: MatchDetail, score: { home: number; away: number }): CartelData | null {
+  const base = cartelData(match)
+  return base === null ? null : { ...base, result: { proponente: score.home, rival: score.away } }
+}
+
+/** Titular del cartel de resultado: "Ganó Halcones" o "Empate". */
+export function cartelResultHeadline(data: CartelData): string | null {
+  if (data.result === undefined) {
+    return null
+  }
+  const { proponente, rival } = data.result
+  if (proponente === rival) {
+    return 'Empate'
+  }
+  return `Ganó ${proponente > rival ? data.proponente.name : data.rival.name}`
+}
+
 /** `alt` de la imagen exportada con los mismos datos que el cartel (SPEC §7, AC-5). */
 export function cartelAlt(data: CartelData): string {
+  if (data.result !== undefined) {
+    return (
+      `Cartel del resultado: ${data.proponente.name} ${data.result.proponente}, ${data.rival.name} ${data.result.rival}. ` +
+      `Resultado confirmado. ${data.venue}, ${data.comuna}, ${data.day}. Fénix.`
+    )
+  }
   return (
     `Cartel del partido: ${data.proponente.name} contra ${data.rival.name}, ` +
     `en ${data.venue}, ${data.comuna}, ${data.day} a las ${data.hour}. Fénix.`
@@ -68,6 +100,14 @@ export function cartelLandingUrl(origin: string): string {
 
 /** Título y texto del menú nativo de compartir. */
 export function cartelShareText(data: CartelData, origin: string): { title: string; text: string } {
+  if (data.result !== undefined) {
+    return {
+      title: `${data.proponente.name} ${data.result.proponente} – ${data.result.rival} ${data.rival.name}`,
+      text:
+        `Resultado confirmado: ${data.proponente.name} ${data.result.proponente} – ${data.result.rival} ${data.rival.name}. ` +
+        `Arma tu partido en Fénix: ${cartelLandingUrl(origin)}`,
+    }
+  }
   return {
     title: `${data.proponente.name} vs ${data.rival.name}`,
     text:

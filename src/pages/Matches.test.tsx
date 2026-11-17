@@ -462,4 +462,29 @@ describe('/partidos — bandeja de El Desafío (SCRUM-125)', () => {
     expect(within(row).getByText('HD')).toBeInTheDocument()
     expect(row.querySelector('img')).toBeNull()
   })
+
+  it('SCRUM-198 AC-5: con `closure` la fila muestra el estado del cierre; sin él, queda como antes', async () => {
+    const played = { status: 'PLAYED', myReport: null, rivalReport: null, result: { home: 3, away: 2 } } as const
+    const pending = { status: 'PENDING', myReport: null, rivalReport: null, result: null } as const
+    mockLists(() =>
+      Promise.resolve(
+        matchPage([
+          makeFixture({ id: 'm-1', ...PAST, status: 'confirmado', closure: played }),
+          makeFixture({ id: 'm-2', ...PAST, status: 'confirmado', closure: pending }),
+          makeFixture({ id: 'm-3', ...PAST, status: 'confirmado', closure: null }),
+          makeMatch({ id: 'm-4', status: 'confirmado' }),
+        ]),
+      ),
+    )
+    renderAt('/partidos?tab=confirmados')
+
+    await screen.findByRole('link', { name: /Jugado\. Halcones 3, Leones 2\.$/ })
+    expect(within(rowFor('m-1')).getByText('Jugado')).toBeInTheDocument()
+    expect(within(rowFor('m-1')).getByText('Halcones 3, Leones 2')).toBeInTheDocument()
+    expect(rowFor('m-1')).toHaveAttribute('data-tone', 'normal')
+    expect(within(rowFor('m-2')).getByText('Falta el resultado')).toBeInTheDocument()
+    expect(rowFor('m-2')).toHaveAttribute('data-tone', 'desafio')
+    expect(within(rowFor('m-3')).getByText('Confirmado')).toBeInTheDocument()
+    expect(within(rowFor('m-4')).getByText('Confirmado')).toBeInTheDocument()
+  })
 })

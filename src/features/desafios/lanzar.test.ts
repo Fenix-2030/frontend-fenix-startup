@@ -6,6 +6,7 @@ import {
   nextFreeSlot,
   noRivalsText,
   noVenuesText,
+  presetRival,
   sentTitle,
   takenText,
 } from './lanzar'
@@ -65,5 +66,28 @@ describe('lanzar · días y cartel', () => {
     expect(noRivalsText('Fútbol')).toBe('No hay equipos de Fútbol en tus comunas')
     expect(noVenuesText('Fútbol')).toBe('Todavía no hay canchas de Fútbol en Fénix')
     expect(sentTitle('Leones')).toBe('Desafío enviado a Leones.')
+  })
+})
+
+describe('lanzar · rival precargado por la revancha (SCRUM-198)', () => {
+  it('lee `state.rival` del enlace "Pedir la revancha"', () => {
+    expect(presetRival({ rival: { id: 'team-2', name: 'Leones', sport: 'basquetbol', logoUrl: 'https://cdn/x.png' } })).toEqual({
+      id: 'team-2',
+      name: 'Leones',
+      sport: 'basquetbol',
+      logoUrl: 'https://cdn/x.png',
+      comunas: [],
+      sharedComunas: 0,
+    })
+    expect(presetRival({ rival: { id: 'team-2', name: 'Leones' } })).toMatchObject({ sport: 'futbol', logoUrl: null })
+  })
+
+  it('sin state, o con uno que no es un rival, no precarga nada', () => {
+    expect(presetRival(null)).toBeNull()
+    expect(presetRival(undefined)).toBeNull()
+    expect(presetRival({})).toBeNull()
+    expect(presetRival({ rival: 'team-2' })).toBeNull()
+    expect(presetRival({ rival: { id: 7, name: 'Leones' } })).toBeNull()
+    expect(presetRival({ rival: { id: 'team-2' } })).toBeNull()
   })
 })

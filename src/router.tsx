@@ -6,6 +6,7 @@ import { ROUTES } from './constants/routes'
 import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
+import { MatchClosure } from './pages/MatchClosure'
 import { MatchDetail } from './pages/MatchDetail'
 import { Matches } from './pages/Matches'
 import { Muro } from './pages/Muro'
@@ -45,6 +46,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.matches, page: <Matches />, tone: 'pizarra' },
   { path: ROUTES.matchesNew, page: <NewMatch />, tone: 'pizarra' },
   { path: ROUTES.matchDetail, page: <MatchDetail />, tone: 'pizarra' },
+  { path: ROUTES.matchResult, page: <MatchClosure />, tone: 'pizarra' },
 ]
 
 function protectedRoute({ path, page, tone }: ProtectedRouteDef) {
