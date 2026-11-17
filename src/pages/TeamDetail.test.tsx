@@ -135,6 +135,8 @@ describe('TeamDetail (Detalle de equipo)', () => {
       'href',
       '/partidos/nuevo?teamId=team-1',
     )
+    // SCRUM-194: el capitán entra a "Suma a tu gente" (invitar por enlace).
+    expect(screen.getByRole('link', { name: 'Invitar por enlace' })).toHaveAttribute('href', '/teams/team-1/invitar')
     expect(screen.getByText('ana@example.com')).toBeInTheDocument()
     expect(screen.getByText('bob@example.com')).toBeInTheDocument()
     // Acciones por miembro (desktop inline): Hacer capitán y Quitar por cada miembro.
@@ -151,6 +153,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(screen.getAllByText('Jugador')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Proponer partido' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Invitar por enlace' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()

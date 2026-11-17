@@ -41,6 +41,9 @@ describe('eventos (SCRUM-54)', () => {
     ['/partidos/clx9a8b7c6d5e4f3g2h1', '/partidos/:id'],
     ['/venues/cm2abcdefghij12345/edit', '/venues/:id/edit'],
     ['/partidos/nuevo', '/partidos/nuevo'],
+    // SCRUM-194: el token de la invitación nunca sale, aunque sea corto.
+    ['/i/HB-7K2M', '/i/:token'],
+    ['/i/HB-7K2M/', '/i/:token'],
   ])('normaliza %s → %s (ids fuera, para agrupar en GA4)', (input, expected) => {
     expect(normalizePath(input)).toBe(expected)
   })

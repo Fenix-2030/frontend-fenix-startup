@@ -1,7 +1,7 @@
 import { trackAuth } from '../analytics/events'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ROUTES } from '../constants/routes'
+import { postAuthPath } from '../features/invitacion/pendingInvite'
 import { useAuth } from '../context/auth-context'
 import { errorMessage } from '../utils/errors'
 import { loadGoogleScript } from './googleScript'
@@ -42,7 +42,8 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
         const result = await loginWithGoogle(response.credential)
         trackAuth('google', result.isNewUser)
         onSuccess?.(result)
-        navigate(ROUTES.muro, { replace: true })
+        // SCRUM-194: con una invitación pendiente se vuelve a `/i/:token`; si no, al muro.
+        navigate(postAuthPath(), { replace: true })
       } catch (err) {
         setError(errorMessage(err, GOOGLE_FALLBACK_ERROR))
         setBusy(false)
