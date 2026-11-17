@@ -41,7 +41,7 @@ export default defineConfig({
             {
               name: 'app-shared',
               priority: 1,
-              test: /[\\/]src[\\/](services[\\/](teams|matches|venues)\.|utils[\\/](match|venue)\w*\.|constants[\\/](teams|matches|sports)\.|features[\\/]desafios[\\/](Escudo|bandeja)\.)/,
+              test: /[\\/]src[\\/](services[\\/](teams|matches|venues)\.|utils[\\/](match|venue)\w*\.|constants[\\/](teams|matches|sports)\.|features[\\/]desafios[\\/](Escudo|bandeja|versusText|cuando)\.|features[\\/]muro[\\/]muroText\.|utils[\\/]jwt\.)/,
               minShareCount: 2,
             },
           ],
