@@ -83,8 +83,25 @@ sin cookie) a las peticiones que vienen de `http://127.0.0.1:4173` y **401** a l
 **la landing sí cambia según la sesión**: con sesión `/` redirige a `/muro` (SCRUM-172). `ANON=1`
 fuerza el modo anónimo para todo (útil en local).
 
-**Una pantalla nueva que llama a la API** necesita su ruta en la tabla `routes` de
-`scripts/lhci-mock-api.mjs`; si no, el job falla con `la API de mentira respondió 501 a rutas sin mock: GET /api/…`.
+### Al agregar un endpoint que usa una página medida, agrega su mock
+
+Regla para toda tarjeta de frontend: si una de las 8 páginas medidas (incluidos componentes que se
+montan en ella, como la campana o una tarjeta del Muro) empieza a llamar a un endpoint nuevo, o a uno
+existente con un parámetro que cambia la respuesta (p. ej. `?pendingResult=true`), **agrega su ruta en
+la tabla `routes` de `scripts/lhci-mock-api.mjs` en el mismo PR**, con la forma real del contrato y
+datos ficticios que pinten el estado que ve un usuario típico. Sin mock:
+
+- el mock responde **501**, Chrome lo registra en la consola y baja Best Practices (`errors-in-console`)
+  de esa URL, y
+- el job falla con una línea por ruta (`✖ [mobile] Rutas de API sin mock …` seguida de `GET /api/…  (xN)`)
+  y una **anotación** `Lighthouse mobile · ruta de API sin mock` con método + ruta, visible en el check
+  del PR sin abrir el log.
+
+Antecedente (SCRUM-182, 2026-11-17): #86 sumó `GET /api/notifications/unread-count` y
+`GET /api/notifications` al Muro sin mock; el push a `develop` del merge de #82 quedó rojo.
+
+Para ver qué llama cada página: `node scripts/lhci-serve.mjs`, abre la URL y mira
+`.lighthouseci/mock-api-report.json` (`byRoute` y `unmocked`).
 
 **Qué no mide (validable solo en prod):** HTTPS real, latencia real del backend, cabeceras del
 servidor de producción y los scripts de terceros que el build de producción sí carga (Google Tag
@@ -159,4 +176,7 @@ versión que imprime el paso (`--version`) al subir `LHCI_CHROME_BUILD`.
 El job sube el artefacto **`lighthouse-report`** (`actions/upload-artifact@v4`, `if: always()`,
 14 días) con el contenido de `lhci-report/`. Sin `temporary-public-storage`, sin servidor LHCI y sin
 tokens ni secretos. Un rojo nombra en el log el preset (`=== Lighthouse CI · preset mobile ===`), la URL,
-la categoría, el umbral (`expected`) y el puntaje (`found`), y lo repite en `summary.md`.
+la categoría, el umbral (`expected`) y el puntaje (`found`), y lo repite en `summary.md`. Además, en
+GitHub Actions cada aserción fallida y cada ruta sin mock salen como **anotación `::error`** del check
+(`Lighthouse <preset> · <URL>: categories:<categoría>: puntaje X, umbral Y`), legibles desde la API de
+check-runs y la pestaña del PR aunque no se tenga acceso al log del job.
