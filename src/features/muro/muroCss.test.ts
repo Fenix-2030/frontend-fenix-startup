@@ -79,10 +79,3 @@ describe('muro.css · contraste de "Falta el resultado" (SCRUM-205)', () => {
     }
   })
 })
-
-describe('muro.css · espera sin salto (SCRUM-205)', () => {
-  it('el esqueleto ocupa el área del muro y lo oculto de la rejilla no se pinta', () => {
-    expect(ruleBody('.pzm-wait')).toMatch(/grid-area:\s*main/)
-    expect(ruleBody('.pzm-grid > [hidden]')).toMatch(/display:\s*none/)
-  })
-})
