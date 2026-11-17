@@ -62,8 +62,11 @@ const TITLES = {
   review: 'Tu desafío está listo',
 }
 
-function renderNew(path = '/partidos/nuevo') {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+function renderNew(path = '/partidos/nuevo', state?: unknown) {
+  const [pathname, search = ''] = path.split('?')
+  const router = createMemoryRouter(routes, {
+    initialEntries: [{ pathname, search: search ? `?${search}` : '', state }],
+  })
   const logout = vi.fn()
   render(
     <ToastProvider>
@@ -547,6 +550,28 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         await user.click(screen.getByRole('button', { name: 'Atrás' }))
         await user.click(screen.getByRole('button', { name: 'Atrás' }))
         await heading(TITLES.rival)
+      })
+
+      it('SCRUM-198 · revancha: llega con el rival (state) y la cancha precargados y va directo al horario', async () => {
+        vi.mocked(getVenue).mockResolvedValue(presetVenue())
+        const { user } = renderNew('/partidos/nuevo?teamId=team-1&venueId=v-9', {
+          rival: { id: 'team-77', name: 'Deportivo Revancha', sport: 'futbol', logoUrl: null },
+        })
+        await heading(TITLES.rival)
+        // El rival precargado queda elegido aunque no venga en la lista de sugeridos.
+        expect(await screen.findByRole('radio', { name: 'Deportivo Revancha' })).toBeChecked()
+        await waitFor(() => expect(within(cartel()).getByText('Cancha Macul')).toBeInTheDocument())
+        expect(within(cartel()).getByText('Deportivo Revancha')).toBeInTheDocument()
+        await next(user)
+        await heading(TITLES.slot)
+        await pickSlot(user)
+        await next(user)
+        await heading(TITLES.review)
+        vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-9' }))
+        await user.click(screen.getByRole('button', { name: /Lanzar/ }))
+        await waitFor(() =>
+          expect(createMatch).toHaveBeenCalledWith('at-1', expect.objectContaining({ proposerTeamId: 'team-1', rivalTeamId: 'team-77', venueId: 'v-9' })),
+        )
       })
 
       it('SCRUM-129 AC-2: sin ?teamId=, "Desafías con" preselecciona el primer equipo cuyo deporte admite la cancha', async () => {

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { makeMatchDetail } from '../../test/matches-fixtures'
-import { cartelAlt, cartelData, cartelFileName, cartelLandingUrl, cartelShareText } from './cartelData'
+import {
+  cartelAlt,
+  cartelData,
+  cartelFileName,
+  cartelLandingUrl,
+  cartelResultHeadline,
+  cartelShareText,
+  resultCartelData,
+} from './cartelData'
 import type { MatchViewer } from '../../services/matches'
 
 const MEMBER: MatchViewer = { isOwner: false, myTeamSide: 'rival', canAccept: false, canReject: false, canCancel: false }
@@ -76,5 +84,34 @@ describe('cartelData (SCRUM-81)', () => {
   it('nombres de archivo por formato, sin ids', () => {
     expect(cartelFileName('post')).toBe('cartel-fenix-1080x1350.png')
     expect(cartelFileName('story')).toBe('cartel-fenix-1080x1920.png')
+  })
+
+  describe('cartel de resultado (SCRUM-198)', () => {
+    const played = makeMatchDetail({ status: 'confirmado', viewer: MEMBER })
+
+    it('agrega el marcador en el orden de los equipos (local = quien propuso)', () => {
+      expect(resultCartelData(played, { home: 3, away: 2 })).toEqual({ ...confirmedData(), result: { proponente: 3, rival: 2 } })
+      expect(resultCartelData(makeMatchDetail({ status: 'propuesto', viewer: MEMBER }), { home: 1, away: 0 })).toBeNull()
+    })
+
+    it('titular: gana el local, gana la visita, empate; sin resultado no hay titular', () => {
+      expect(cartelResultHeadline({ ...confirmedData(), result: { proponente: 3, rival: 2 } })).toBe('Ganó Halcones')
+      expect(cartelResultHeadline({ ...confirmedData(), result: { proponente: 0, rival: 1 } })).toBe('Ganó Leones')
+      expect(cartelResultHeadline({ ...confirmedData(), result: { proponente: 2, rival: 2 } })).toBe('Empate')
+      expect(cartelResultHeadline(confirmedData())).toBeNull()
+    })
+
+    it('alt y texto compartido con el marcador junto a cada equipo; nunca la URL del partido', () => {
+      const data = { ...confirmedData(), result: { proponente: 3, rival: 2 } }
+      expect(cartelAlt(data)).toBe(
+        'Cartel del resultado: Halcones 3, Leones 2. Resultado confirmado. Cancha Ñuñoa, Santiago, sábado 26 de octubre. Fénix.',
+      )
+      const share = cartelShareText(data, 'https://fenix.test')
+      expect(share.title).toBe('Halcones 3 – 2 Leones')
+      expect(share.text).toBe(
+        'Resultado confirmado: Halcones 3 – 2 Leones. Arma tu partido en Fénix: https://fenix.test/?utm_source=cartel',
+      )
+      expect(share.text).not.toContain('m-1')
+    })
   })
 })

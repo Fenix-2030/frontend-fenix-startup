@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api'
-import { acceptMatch, cancelMatch, createMatch, getMatch, listMatches, rejectMatch } from './matches'
+import {
+  acceptMatch,
+  cancelMatch,
+  createMatch,
+  getHeadToHead,
+  getMatch,
+  listMatches,
+  putMatchResult,
+  rejectMatch,
+} from './matches'
 import { listRivals } from './teams'
 import { listVenues } from './venues'
 
@@ -134,5 +143,55 @@ describe('servicio de partidos (contrato /api/matches)', () => {
     const fetchMock = mockFetch(ok(200, { status: 'success', data: { venues: [], total: 0, limit: 10, offset: 0 } }))
     await listVenues({ forTeamId: 'team-1', sport: 'futbol', limit: 10, offset: 0 }, 'at-1')
     expect(lastCall(fetchMock).url).toBe(`${BASE}/api/venues?sport=futbol&forTeamId=team-1&limit=10&offset=0`)
+  })
+
+  describe('cierre del partido (SCRUM-198, CONTRATO SCRUM-192 §3)', () => {
+    const closure = { status: 'WAITING_RIVAL', myReport: { home: 3, away: 2, notPlayed: false }, rivalReport: null, result: null }
+
+    it('putMatchResult: PUT /api/matches/:id/result con el reporte y Bearer → closure (con envelope)', async () => {
+      const fetchMock = mockFetch(ok(200, { status: 'success', data: { closure } }))
+      await expect(putMatchResult('at-1', 'm 1', { home: 3, away: 2, notPlayed: false })).resolves.toEqual(closure)
+      const { url, init } = lastCall(fetchMock)
+      expect(url).toBe(`${BASE}/api/matches/m%201/result`)
+      expect(init.method).toBe('PUT')
+      expect(JSON.parse(String(init.body))).toEqual({ home: 3, away: 2, notPlayed: false })
+      expect(init.headers).toMatchObject({ Authorization: 'Bearer at-1' })
+    })
+
+    it('putMatchResult: acepta el body del contrato sin envelope y el reporte "no se jugó"', async () => {
+      const fetchMock = mockFetch(ok(200, { closure }))
+      await expect(putMatchResult('at-1', 'm-1', { notPlayed: true })).resolves.toEqual(closure)
+      expect(JSON.parse(String(lastCall(fetchMock).init.body))).toEqual({ notPlayed: true })
+    })
+
+    it.each(['MATCH_NOT_CONFIRMED', 'MATCH_NOT_FINISHED', 'MATCH_ALREADY_CLOSED'])(
+      'putMatchResult: 409 %s llega como ApiError con su código',
+      async (code) => {
+        mockFetch(fail(409, { status: 'error', message: 'Conflicto', code }))
+        const error = await putMatchResult('at-1', 'm-1', { notPlayed: true }).catch((err: unknown) => err)
+        expect(error).toBeInstanceOf(ApiError)
+        expect(error).toMatchObject({ status: 409, code })
+      },
+    )
+
+    it('getHeadToHead: GET /api/matches/head-to-head?teamA=&teamB= con signal → data', async () => {
+      const data = { teamAWins: 3, teamBWins: 1, draws: 0, played: 4 }
+      const fetchMock = mockFetch(ok(200, { status: 'success', data }))
+      const controller = new AbortController()
+      await expect(getHeadToHead('at-1', 'team 1', 'team-2', controller.signal)).resolves.toEqual(data)
+      const { url, init } = lastCall(fetchMock)
+      expect(url).toBe(`${BASE}/api/matches/head-to-head?teamA=team+1&teamB=team-2`)
+      expect(init.signal).toBe(controller.signal)
+      mockFetch(ok(200, data))
+      await expect(getHeadToHead('at-1', 'a', 'b')).resolves.toEqual(data)
+    })
+
+    it('listMatches: pendingResult=true viaja en la query; false no', async () => {
+      const fetchMock = mockFetch(ok(200, { status: 'success', data: { matches: [], total: 0, limit: 20, offset: 0 } }))
+      await listMatches('at-1', { pendingResult: true })
+      expect(lastCall(fetchMock).url).toBe(`${BASE}/api/matches?pendingResult=true`)
+      await listMatches('at-1', { pendingResult: false })
+      expect(lastCall(fetchMock).url).toBe(`${BASE}/api/matches`)
+    })
   })
 })

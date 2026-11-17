@@ -45,6 +45,23 @@ describe('renderCartels (SCRUM-81)', () => {
     expect(log.drawn).toEqual([])
   })
 
+  it('SCRUM-198: con resultado dibuja el titular del ganador y el marcador en vez de "¡SE JUEGA!" y "vs"', async () => {
+    const { env, log } = makeCanvasEnv()
+    await renderCartels({ ...DATA, result: { proponente: 3, rival: 2 } }, env)
+    for (const text of ['FÉNIX', '3 – 2', 'Halcones del Barrio', 'Deportivo Ñuñoa', 'CONFIRMADO', 'Parque X']) {
+      expect(log.texts).toContain(text)
+    }
+    // El titular se achica o recorta para caber, pero siempre empieza por "GANÓ".
+    expect(log.texts.some((text) => text.startsWith('GANÓ HALCONES'))).toBe(true)
+    expect(log.texts).not.toContain('¡SE JUEGA!')
+    expect(log.texts).not.toContain('vs')
+
+    const draw = makeCanvasEnv()
+    await renderCartels({ ...DATA, result: { proponente: 1, rival: 1 } }, draw.env)
+    expect(draw.log.texts).toContain('EMPATE')
+    expect(draw.log.texts).toContain('1 – 1')
+  })
+
   it('AC-2: el cartel no dibuja ids, emails ni nombres de jugadores', async () => {
     const { env, log } = makeCanvasEnv()
     await renderCartels(DATA, env)

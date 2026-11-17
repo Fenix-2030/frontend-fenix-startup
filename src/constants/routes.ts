@@ -2,6 +2,10 @@ export const ROUTES = {
   home: '/',
   /** SCRUM-172: inicio con sesión. */
   muro: '/muro',
+  /** SCRUM-196: publicación abierta desde una notificación. */
+  muroPost: '/muro/p/:postId',
+  /** SCRUM-196: lista de notificaciones (sin pestaña propia: se entra por la campana del muro). */
+  notifications: '/notificaciones',
   login: '/login',
   register: '/registro',
   profile: '/profile',
@@ -19,6 +23,8 @@ export const ROUTES = {
   teamInvite: '/teams/:teamId/invitar',
   /** SCRUM-194: invitación por enlace (pública, noindex). */
   invite: '/i/:token',
+  /** SCRUM-198: cierre del partido (cargar resultado, espera, cartel y disputa). */
+  matchResult: '/partidos/:matchId/resultado',
 } as const
 
 /** Path concreto del detalle de un equipo (para navigate/link). */
@@ -51,6 +57,11 @@ export function matchDetailPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}`
 }
 
+/** Path concreto del cierre de un partido (SCRUM-198). */
+export function matchResultPath(matchId: string): string {
+  return `/partidos/${encodeURIComponent(matchId)}/resultado`
+}
+
 /**
  * Path de la propuesta de partido; `teamId` preselecciona el equipo proponente y
  * `venueId` (SCRUM-118, "Jugar aquí") la cancha.
@@ -61,4 +72,13 @@ export function newMatchPath(teamId?: string, venueId?: string): string {
   if (venueId) query.set('venueId', venueId)
   const qs = query.toString()
   return qs ? `/partidos/nuevo?${qs}` : '/partidos/nuevo'
+}
+
+/**
+ * SCRUM-196 · Path de una publicación abierta; `commentId` resalta ese comentario
+ * (`?comentario=`).
+ */
+export function muroPostPath(postId: string, commentId?: string): string {
+  const base = `/muro/p/${encodeURIComponent(postId)}`
+  return commentId ? `${base}?comentario=${encodeURIComponent(commentId)}` : base
 }

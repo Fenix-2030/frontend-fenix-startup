@@ -19,6 +19,9 @@ import {
 } from '../features/muro/muroText'
 import { useFeed } from '../features/muro/useFeed'
 import { useMuroContext } from '../features/muro/useMuroContext'
+import { ChallengeToast } from '../features/notificaciones/ChallengeToast'
+import { NotificationBell } from '../features/notificaciones/NotificationBell'
+import { useUnreadCount } from '../features/notificaciones/useUnreadCount'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { useReceivedMatchesCount } from '../hooks/useReceivedMatchesCount'
 import { ApiError } from '../services/api'
@@ -60,10 +63,12 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const [filter, setFilter] = useState<PostFilter>('all')
   const feed = useFeed(accessToken, filter)
   const pendingMatches = useReceivedMatchesCount(accessToken)
+  const unread = useUnreadCount(accessToken)
   const [now, setNow] = useState(() => Date.now())
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set())
   const [announcement, setAnnouncement] = useState('')
   const feedHeadingRef = useRef<HTMLHeadingElement>(null)
+  const bellRef = useRef<HTMLAnchorElement>(null)
   const nextHeadingId = useId()
   const feedHeadingId = useId()
 
@@ -150,10 +155,17 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
               </li>
             </ul>
           </nav>
+          <NotificationBell ref={bellRef} count={unread.count?.total ?? null} />
           <Link to={ROUTES.profile} aria-label="Mi perfil" className="pzi-avatar pzm-top__avatar">
             <span aria-hidden="true">{(Array.from(name.trim())[0] ?? 'U').toUpperCase()}</span>
           </Link>
         </header>
+        <ChallengeToast
+          accessToken={accessToken}
+          unread={unread.count}
+          onRead={unread.refresh}
+          returnFocusRef={bellRef}
+        />
 
         <div className="pzm-grid">
           <header className="pzm-greet">

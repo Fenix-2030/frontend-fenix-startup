@@ -298,6 +298,21 @@ describe('apiPost', () => {
     )
   })
 
+  it('SCRUM-198: expone el código de máquina del error (del body o de errors[]); sin código queda undefined', async () => {
+    const respond = (body: unknown) =>
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => body }))
+
+    respond({ status: 'error', message: 'Aún no termina', code: 'MATCH_NOT_FINISHED' })
+    await expect(apiPost('/api/x', {})).rejects.toMatchObject({ status: 409, code: 'MATCH_NOT_FINISHED', kind: 'http' })
+
+    respond({ status: 'error', message: 'Cerrado', errors: [{ field: 'match', message: 'Cerrado', code: 'MATCH_ALREADY_CLOSED' }] })
+    await expect(apiPost('/api/x', {})).rejects.toMatchObject({ code: 'MATCH_ALREADY_CLOSED' })
+
+    respond({ status: 'error', message: 'Conflicto', code: '' })
+    const error = await apiPost('/api/x', {}).catch((err: unknown) => err)
+    expect((error as { code?: string }).code).toBeUndefined()
+  })
+
   it('lanza ApiError con errors[] cuando el 400 trae errores por campo', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
