@@ -142,4 +142,21 @@ describe('RouteBoundary · chunk de la ruta (SCRUM-190)', () => {
     expect(reload).toHaveBeenCalledTimes(1)
     vi.unstubAllGlobals()
   })
+  it.each([
+    [true, 1],
+    [false, 0],
+  ] as const)('con DEV=%s el boundary registra el error del chunk en consola %i vez/veces (en producción no)', async (dev, calls) => {
+    vi.stubEnv('DEV', dev)
+    const errorSpy = vi.mocked(console.error) // eslint-disable-line no-console
+    const Page = lazyPage(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')))
+    render(
+      <RouteBoundary tone="pizarra">
+        <Page />
+      </RouteBoundary>,
+    )
+
+    await screen.findByRole('button', { name: 'Reintentar' })
+    expect(errorSpy.mock.calls.filter(([first]) => first === 'RouteBoundary')).toHaveLength(calls)
+    vi.unstubAllEnvs()
+  })
 })
