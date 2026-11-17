@@ -140,6 +140,36 @@ describe('pizarraTokens.css · fuentes sin salto de diseño (SCRUM-206, AC-2)', 
     },
   )
 
+  /** Puntos de código cubiertos por un `unicode-range` ("U+0020-007E, U+00F1"). */
+  function covers(body: string, codePoint: number): boolean {
+    const range = /unicode-range:\s*([^;]+);/.exec(body)?.[1] ?? ''
+    return range.split(',').some((part) => {
+      const [from, to] = part.trim().replace(/^U\+/i, '').split('-')
+      const start = parseInt(from, 16)
+      const end = to === undefined ? start : parseInt(to, 16)
+      return codePoint >= start && codePoint <= end
+    })
+  }
+
+  // Review B1: sin unicode-range, las flechas y ≤ ≥ (que la fuente web no trae) salían de Arial
+  // y no de system-ui, también con la fuente web cargada ("← Inicio" de /login).
+  it.each(['Archivo Fallback', 'Instrument Sans Fallback'])(
+    '%s: unicode-range limitado a lo que trae la fuente web (lo demás sigue a system-ui)',
+    (family) => {
+      for (const body of facesOf(family)) {
+        expect(body).toMatch(/unicode-range:\s*U\+/)
+        for (const ch of 'AZaz09ñÑáéíóúü¿¡·–…') expect(covers(body, ch.codePointAt(0) ?? 0)).toBe(true)
+        for (const ch of '←→↔↗≤≥✓') expect(covers(body, ch.codePointAt(0) ?? 0)).toBe(false)
+      }
+    },
+  )
+
+  it('Instrument Sans Fallback no toma los latin que el archivo de Instrument no trae (± ½ ² µ)', () => {
+    for (const body of facesOf('Instrument Sans Fallback')) {
+      for (const ch of '±½²µ') expect(covers(body, ch.codePointAt(0) ?? 0)).toBe(false)
+    }
+  })
+
   it('el saludo (Archivo 900 a 108 %) usa la cara ancha: ~1,18× Arial Bold', () => {
     const black = facesOf('Archivo Fallback').find((body) => /font-weight:\s*800 1000/.test(body)) ?? ''
     const adjust = Number(/size-adjust:\s*([\d.]+)%/.exec(black)?.[1])
@@ -161,6 +191,12 @@ describe('muro.css · esqueleto de "Tu próximo partido" (SCRUM-206, AC-3)', () 
     expect(ruleBody('.pzm-ghost-space')).toMatch(/visibility:\s*hidden/)
     expect(ruleBody('.pzm-versus__loading')).toMatch(/position:\s*absolute/)
     expect(ruleBody('.pzm-versus__line--placeholder')).toMatch(/position:\s*relative/)
+  })
+
+  it('review S2: el texto de muestra sale de data-muestra por ::before y no se selecciona', () => {
+    expect(ruleBody('.pzm-ghost')).toMatch(/(^|[;\s])user-select:\s*none/)
+    expect(ruleBody('.pzm-ghost-space')).toMatch(/(^|[;\s])user-select:\s*none/)
+    expect(clean).toMatch(/\.pzm-ghost::before,\s*\.pzm-ghost-space::before\s*\{\s*content:\s*attr\(data-muestra\);/)
   })
 
   it('en colores forzados el esqueleto usa contorno, no borde (no cambia su alto)', () => {

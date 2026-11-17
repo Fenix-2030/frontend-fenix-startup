@@ -14,6 +14,7 @@ import { useHiddenResults } from '../features/muro/useHiddenResults'
 import { MatchVersus } from '../features/muro/MatchVersus'
 import { NextMatchPlaceholder } from '../features/muro/NextMatchPlaceholder'
 import { readNextMatchShape, writeNextMatchShape } from '../features/muro/nextMatchMemory'
+import { useKeepLoadingHeight } from '../features/muro/useKeepLoadingHeight'
 import { PostActions } from '../features/muro/PostActions'
 import { PostCard } from '../features/muro/PostCard'
 import { CalendarIcon, CourtIcon, TeamsIcon } from '../features/muro/icons'
@@ -112,6 +113,9 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   useEffect(() => {
     if (finalShape !== null) writeNextMatchShape(shapeUserId, finalShape)
   }, [finalShape, shapeUserId])
+  // Review S1: si GET /matches falla, el error conserva el alto del esqueleto (no sube el muro).
+  const nextRef = useRef<HTMLElement>(null)
+  useKeepLoadingHeight(nextRef, context.matches.status)
 
   const clearResult = useCallback(() => {
     setSearchParams(
@@ -221,7 +225,7 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
           </header>
 
           <div className="pzm-upnext">
-            <section className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
+            <section ref={nextRef} className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
               <h2 id={nextHeadingId} className="pzm-h2">
                 Tu próximo partido
               </h2>

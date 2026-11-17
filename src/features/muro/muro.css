@@ -609,10 +609,19 @@
 /* Barra de esqueleto por línea (el texto de muestra es transparente y solo da el largo). */
 .pzm-ghost {
   border-radius: 6px;
+  /* Review S2: el texto de muestra no se selecciona ni se copia. */
+  -webkit-user-select: none;
+  user-select: none;
   background: var(--pz-carbon-claro);
   color: transparent;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* El texto de muestra vive en `data-muestra` (no es texto del documento). */
+.pzm-ghost::before,
+.pzm-ghost-space::before {
+  content: attr(data-muestra);
 }
 
 /* La línea "día · hora · cancha" reserva el alto de un texto típico y muestra "Cargando…" encima. */
@@ -630,6 +639,8 @@
 
 .pzm-ghost-space {
   visibility: hidden;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .pzm-ghost-link {

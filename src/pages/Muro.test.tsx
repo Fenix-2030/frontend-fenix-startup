@@ -285,6 +285,44 @@ describe('Muro (SCRUM-172)', () => {
         expect(within(next).queryByTestId('proximo-esqueleto-enlace')).toBeNull()
       })
 
+      it('review S2: los textos de muestra no son texto del documento (no se buscan ni copian)', () => {
+        pendingMatches()
+        renderMuro()
+        const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+        const samples = next.querySelectorAll('[data-muestra]')
+        expect(samples).toHaveLength(3)
+        for (const sample of samples) expect(sample.textContent).toBe('')
+        expect(next.textContent).not.toMatch(/Deportivo|Rival FC|Cancha sintética/)
+      })
+
+      it('review S1: si falla, el error conserva el alto del esqueleto (no sube el muro)', async () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+          return { height: this.classList.contains('pzm-next') ? 323 : 0 } as DOMRect
+        })
+        const all = pendingMatches()
+        renderMuro()
+        const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+        expect(next.style.minHeight).toBe('')
+
+        all.reject(new Error('caído'))
+        expect(await within(next).findByText('No pudimos cargar tus partidos.')).toBeInTheDocument()
+        expect(next.style.minHeight).toBe('323px')
+        vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore()
+      })
+
+      it('review S1: con datos no queda ningún alto fijado', async () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+          () => ({ height: 323 }) as DOMRect,
+        )
+        const all = pendingMatches()
+        renderMuro()
+        const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+        all.resolve({ matches: [], total: 0, limit: 50, offset: 0 })
+        expect(await within(next).findByText('Sin partidos agendados')).toBeInTheDocument()
+        expect(next.style.minHeight).toBe('')
+        vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore()
+      })
+
       it('si falla, muestra el error y no cambia lo recordado', async () => {
         window.localStorage.setItem(KEY, 'vacio')
         const all = pendingMatches()

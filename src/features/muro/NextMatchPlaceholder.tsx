@@ -3,7 +3,9 @@ import type { NextMatchShape } from './nextMatchMemory'
 /**
  * Textos de muestra, invisibles y fuera del árbol de accesibilidad: solo dan el largo típico de
  * un nombre de equipo y de la línea "día · hora · cancha", para que el esqueleto haga los mismos
- * saltos de línea que la tarjeta real en cada ancho (320, 390, 1280…).
+ * saltos de línea que la tarjeta real en cada ancho (320, 390, 1280…). Van en `data-muestra` y se
+ * pintan con `::before` (review S2): así no son texto del documento, no se seleccionan ni copian
+ * y buscar-en-página no los encuentra.
  */
 export const PLACEHOLDER_HOME = 'Deportivo del barrio'
 export const PLACEHOLDER_AWAY = 'Rival FC'
@@ -39,14 +41,14 @@ export function NextMatchPlaceholder({ shape }: { shape: NextMatchShape }) {
           <span className="pzm-versus__side">
             <span className="pzm-shield" />
             <span className="pzm-versus__name">
-              <span className="pzm-ghost">{PLACEHOLDER_HOME}</span>
+              <span className="pzm-ghost" data-muestra={PLACEHOLDER_HOME} />
             </span>
           </span>
           <span className="pzm-versus__vs" />
           <span className="pzm-versus__side pzm-versus__side--rival">
             <span className="pzm-shield" />
             <span className="pzm-versus__name">
-              <span className="pzm-ghost">{PLACEHOLDER_AWAY}</span>
+              <span className="pzm-ghost" data-muestra={PLACEHOLDER_AWAY} />
             </span>
           </span>
         </div>
@@ -54,9 +56,7 @@ export function NextMatchPlaceholder({ shape }: { shape: NextMatchShape }) {
           <span className="pzm-versus__loading" role="status">
             Cargando…
           </span>
-          <span className="pzm-ghost-space" aria-hidden="true">
-            {PLACEHOLDER_LINE}
-          </span>
+          <span className="pzm-ghost-space" aria-hidden="true" data-muestra={PLACEHOLDER_LINE} />
         </p>
       </div>
       {link}
