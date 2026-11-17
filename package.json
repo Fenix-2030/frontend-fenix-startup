@@ -13,7 +13,10 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run --coverage",
     "heroku-postbuild": "node scripts/check-build-env.mjs && npm run build",
-    "start": "serve --config serve.json --no-port-switching --listen tcp://0.0.0.0:${PORT:-4173}"
+    "start": "serve --config serve.json --no-port-switching --listen tcp://0.0.0.0:${PORT:-4173}",
+    "lhci:build": "VITE_API_URL=http://127.0.0.1:4010 VITE_GTM_ID= VITE_GOOGLE_CLIENT_ID= npm run build",
+    "lhci:mock": "node scripts/lhci-mock-api.mjs",
+    "lhci": "node scripts/lhci-run.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -28,6 +31,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@lhci/cli": "0.16.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
@@ -46,9 +50,11 @@
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.72.0",
     "vite": "^8.3.4",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "yauzl": "3.4.0"
   },
   "overrides": {
-    "compression": "^1.8.2"
+    "compression": "^1.8.2",
+    "basic-ftp": "6.2.6"
   }
 }
