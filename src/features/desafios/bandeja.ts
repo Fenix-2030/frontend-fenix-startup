@@ -1,6 +1,8 @@
 import { MATCH_STATUS_LABELS } from '../../constants/matches'
 import type { MatchListParams, MatchSummary } from '../../services/matches'
-import { CLOSURE_LABELS, closureNeedsAction, matchClosure, scoreSentence, closureTeams } from '../cierre/cierre'
+import { matchDetailPath, matchResultPath } from '../../constants/routes'
+import type { MatchClosure } from '../../services/matches'
+import { CLOSURE_LABELS, closureNeedsAction, matchClosure, reportText, scoreSentence, closureTeams } from '../cierre/cierre'
 
 /**
  * SCRUM-125 · Bandeja de El Desafío (SPEC SCRUM-78 §1 "Bandeja", §2, §4): lógica pura de
@@ -81,12 +83,10 @@ export const COPY = {
 
 /** Etiqueta de una fila según la pestaña, el estado, la fecha y `viewer` (SPEC §2). */
 export function rowLabel(match: MatchSummary, tab: BandejaTab, now: number): RowLabel {
-  // SCRUM-198: si la API envía el cierre, la fila muestra su estado (AC-5).
+  // SCRUM-198/199: si la API envía el cierre (también en la lista), la fila muestra su estado.
   const closure = matchClosure(match)
   if (closure !== null) {
-    const teams = closureTeams(match)
-    const note = closure.status === 'PLAYED' && closure.result !== null && teams !== null ? scoreSentence(teams, closure.result) : null
-    return { tone: closureNeedsAction(closure.status) ? 'desafio' : 'normal', tag: CLOSURE_LABELS[closure.status], note }
+    return { tone: closureNeedsAction(closure.status) ? 'desafio' : 'normal', tag: CLOSURE_LABELS[closure.status], note: closureNote(match, closure) }
   }
   if (isExpired(match, now)) {
     return { tone: 'normal', tag: MATCH_STATUS_LABELS.propuesto, note: COPY.expired }
@@ -99,6 +99,30 @@ export function rowLabel(match: MatchSummary, tab: BandejaTab, now: number): Row
     return { tone: 'normal', tag: COPY.waiting, note: null }
   }
   return { tone: 'normal', tag: MATCH_STATUS_LABELS[match.status], note: null }
+}
+
+/** Nota de la fila según el cierre: qué falta hacer, lo que cargué o el resultado. */
+function closureNote(match: MatchSummary, closure: MatchClosure): string | null {
+  switch (closure.status) {
+    case 'WAITING_ME':
+      return 'El rival ya cargó: confirma'
+    case 'DISPUTED':
+      return 'Los marcadores no coinciden'
+    case 'WAITING_RIVAL':
+      return closure.myReport ? `Tú cargaste ${reportText(closure.myReport)}` : null
+    case 'PLAYED': {
+      const teams = closureTeams(match)
+      return closure.result !== null && teams !== null ? scoreSentence(teams, closure.result) : null
+    }
+    default:
+      return null
+  }
+}
+
+/** SCRUM-199 · Destino de la fila: si el cierre pide acción, directo a cargar o revisar el resultado. */
+export function rowPath(match: MatchSummary): string {
+  const closure = matchClosure(match)
+  return closure !== null && closureNeedsAction(closure.status) ? matchResultPath(match.id) : matchDetailPath(match.id)
 }
 
 /**

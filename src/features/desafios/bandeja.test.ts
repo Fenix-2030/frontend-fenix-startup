@@ -9,6 +9,7 @@ import {
   parseBandejaTab,
   pendingCounter,
   rowLabel,
+  rowPath,
   teamInitials,
 } from './bandeja'
 
@@ -88,14 +89,14 @@ describe('bandeja (SCRUM-125)', () => {
       expect(rowLabel(closed({ ...base, status: 'WAITING_ME' }), 'confirmados', NOW).tag).toBe('Falta el resultado')
       expect(
         rowLabel(closed({ ...base, status: 'WAITING_RIVAL', myReport: { home: 1, away: 0, notPlayed: false } }), 'confirmados', NOW),
-      ).toEqual({ tone: 'normal', tag: 'Esperando al rival', note: null })
+      ).toEqual({ tone: 'normal', tag: 'Esperando al rival', note: 'Tú cargaste 1 – 0' })
       expect(
         rowLabel(
           closed({ status: 'DISPUTED', myReport: { home: 1, away: 0, notPlayed: false }, rivalReport: { notPlayed: true }, result: null }),
           'confirmados',
           NOW,
         ),
-      ).toEqual({ tone: 'desafio', tag: 'En disputa', note: null })
+      ).toEqual({ tone: 'desafio', tag: 'En disputa', note: 'Los marcadores no coinciden' })
       expect(rowLabel(closed({ ...base, status: 'NOT_PLAYED' }), 'confirmados', NOW)).toEqual({ tone: 'normal', tag: 'No jugado', note: null })
     })
 
@@ -105,6 +106,16 @@ describe('bandeja (SCRUM-125)', () => {
         tag: 'Jugado',
         note: 'Halcones 3, Leones 2',
       })
+    })
+
+    it('SCRUM-199: el rival ya cargó → nota "confirma"; la fila que pide acción va directo al cierre', () => {
+      expect(rowLabel(closed({ ...base, status: 'WAITING_ME', rivalReport: { home: 2, away: 2, notPlayed: false } }), 'confirmados', NOW).note).toBe(
+        'El rival ya cargó: confirma',
+      )
+      expect(rowPath(closed({ ...base, status: 'PENDING' }))).toBe('/partidos/c/resultado')
+      expect(rowPath(closed({ ...base, status: 'WAITING_ME' }))).toBe('/partidos/c/resultado')
+      expect(rowPath(closed({ ...base, status: 'PLAYED', result: { home: 1, away: 0 } }))).toBe('/partidos/c')
+      expect(rowPath(past('c', { status: 'confirmado' }))).toBe('/partidos/c')
     })
 
     it('`closure` ausente, null o ilegible: la fila queda como antes', () => {

@@ -6,6 +6,7 @@ import {
   CLOSURE_CTA,
   CLOSURE_LABELS,
   PUBLICAR_EN_MURO_HABILITADO,
+  SAME_REPORTER_MESSAGE,
   SUBMIT_ERROR,
   closureNeedsAction,
   closureTeams,
@@ -86,8 +87,8 @@ describe('cierre · etiquetas y textos', () => {
     expect(['WAITING_RIVAL', 'PLAYED', 'NOT_PLAYED'].some((s) => closureNeedsAction(s as MatchClosure['status']))).toBe(false)
   })
 
-  it('"Publicar en el muro" está apagado hasta SCRUM-199', () => {
-    expect(PUBLICAR_EN_MURO_HABILITADO).toBe(false)
+  it('"Publicar en el muro" está encendido desde SCRUM-199', () => {
+    expect(PUBLICAR_EN_MURO_HABILITADO).toBe(true)
   })
 
   it('marcadores y reportes, siempre en orden local – visita y con nombres', () => {
@@ -198,6 +199,14 @@ describe('cierre · errores al enviar (AC-6)', () => {
       refetch: false,
     })
     expect(submitFailure(new ApiError('Algo cambió', 409))).toEqual({ message: 'Algo cambió', refetch: true })
+  })
+
+  it('SCRUM-199 · 403 SAME_REPORTER: mensaje propio y sin relectura', () => {
+    expect(submitFailure(new ApiError('Forbidden', 403, [], 'http', 'SAME_REPORTER'))).toEqual({
+      message: SAME_REPORTER_MESSAGE,
+      refetch: false,
+    })
+    expect(SAME_REPORTER_MESSAGE).toBe('Ya cargaste el resultado por el otro equipo. Falta que lo confirme otro capitán.')
   })
 
   it('validación, red y errores inesperados: sin relectura', () => {

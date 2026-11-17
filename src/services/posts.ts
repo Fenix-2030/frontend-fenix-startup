@@ -43,6 +43,31 @@ export interface PostMatch {
   teams: { proponente: PostMatchTeam | null; rival: PostMatchTeam | null }
 }
 
+/**
+ * SCRUM-199 (CONTRATO SCRUM-192 §4) · Resultado adjunto: forma nueva de `match` en el feed y en
+ * `GET /api/posts/:postId` para publicaciones con un partido `PLAYED`. `home` es el equipo que
+ * propuso. Léelo con `postResult()` (features/muro/resultado), no directo.
+ */
+export interface PostResultMatch {
+  id: string
+  home: { teamId: string; name: string }
+  away: { teamId: string; name: string }
+  /** `null` si el partido no está jugado (entonces se muestra el versus). */
+  result: { home: number; away: number } | null
+  /** ISO 8601 UTC (= `startAt`). */
+  playedAt: string
+  venueName: string
+}
+
+/** Resultado ya validado (`result` no nulo): lo que pintan la tarjeta y la vista previa. */
+export type PostPlayedMatch = Omit<PostResultMatch, 'result'> & { result: { home: number; away: number } }
+
+/**
+ * Partido adjunto: la forma de SCRUM-169 (versus, partidos por jugar) o la de SCRUM-199 (resultado).
+ * El BE puede mandar cualquiera de las dos, o ambas juntas; la UI decide con guardas.
+ */
+export type PostAttachedMatch = PostMatch | PostResultMatch | (PostMatch & PostResultMatch)
+
 export interface PostView {
   id: string
   body: string
@@ -50,7 +75,7 @@ export interface PostView {
   createdAt: string
   author: PostAuthor
   audience: PostAudience
-  match: PostMatch | null
+  match: PostAttachedMatch | null
   cheersCount: number
   cheeredByMe: boolean
   commentsCount: number
@@ -70,7 +95,8 @@ export interface ListPostsParams {
 }
 
 export interface CreatePostPayload {
-  body: string
+  /** SCRUM-199: puede ir vacío solo si hay `matchId` (publicación de resultado); entonces se omite. */
+  body?: string
   audience: { type: 'comuna' | 'team'; id: string }
   /** Partido adjunto opcional: si no hay, la clave se omite. */
   matchId?: string

@@ -28,6 +28,7 @@ describe('muro.css · objetivos táctiles ≥ 44 px (SCRUM-173)', () => {
     '.pzm-publish',
     '.pzm-nav__link',
     '.pzm-menu__item',
+    '.pzm-pending__cta',
   ])('%s: alto y ancho mínimos ≥ 44 px', (selector) => {
     const body = ruleBody(selector)
     expect(px(body, 'min-height')).toBeGreaterThanOrEqual(44)

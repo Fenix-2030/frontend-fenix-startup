@@ -84,6 +84,16 @@ describe('notifText · texto por tipo (SPEC SCRUM-192)', () => {
     expect(disputed.detail).toBe('Los dos capitanes cargaron un marcador diferente.')
   })
 
+  it('SCRUM-199 · cierre con `team: null` (como lo manda el backend): texto completo y destino al cierre', () => {
+    for (const type of ['RESULT_PENDING', 'RESULT_CONFIRMED', 'RESULT_DISPUTED']) {
+      const item = makeNotification({ type, team: null, actor: null })
+      expect(notificationSentence(notificationText(item))).toMatch(/Deportivo Ñuñoa vs Halcones del Barrio$/)
+      expect(notificationPath(item)).toBe('/partidos/m-7/resultado')
+    }
+    // Las de desafío siguen yendo al detalle del partido.
+    expect(notificationPath(makeNotification({ type: 'CHALLENGE_ACCEPTED' }))).toBe('/partidos/m-7')
+  })
+
   it('cierre sin partido: "tu partido" y sin fecha', () => {
     for (const type of ['RESULT_PENDING', 'RESULT_CONFIRMED', 'RESULT_DISPUTED']) {
       expect(notificationText(makeNotification({ type, match: null })).rest).toMatch(/tu partido$/)
@@ -137,9 +147,9 @@ describe('notifText · destino según la tabla del contrato', () => {
     ['CHALLENGE_RECEIVED', '/partidos/m-7'],
     ['CHALLENGE_ACCEPTED', '/partidos/m-7'],
     ['CHALLENGE_DECLINED', '/partidos/m-7'],
-    ['RESULT_PENDING', '/partidos/m-7'],
-    ['RESULT_CONFIRMED', '/partidos/m-7'],
-    ['RESULT_DISPUTED', '/partidos/m-7'],
+    ['RESULT_PENDING', '/partidos/m-7/resultado'],
+    ['RESULT_CONFIRMED', '/partidos/m-7/resultado'],
+    ['RESULT_DISPUTED', '/partidos/m-7/resultado'],
   ])('%s → detalle del partido', (type, path) => {
     expect(notificationPath(makeNotification({ type }))).toBe(path)
   })

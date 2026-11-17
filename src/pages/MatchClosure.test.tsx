@@ -11,7 +11,9 @@ import { routes } from '../router'
 import { ApiError, NETWORK_ERROR_MESSAGE } from '../services/api'
 import { getHeadToHead, getMatch, putMatchResult } from '../services/matches'
 import type { MatchClosure, MatchDetail, MatchViewer } from '../services/matches'
+import { listTeams } from '../services/teams'
 import { makeMatchDetail } from '../test/matches-fixtures'
+import { teamSummary } from '../test/teams-fixtures'
 
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
@@ -20,6 +22,15 @@ vi.mock('../services/matches', async (importOriginal) => ({
   putMatchResult: vi.fn(),
   getHeadToHead: vi.fn(),
 }))
+
+// SCRUM-199: la revancha consulta qué equipos capitanea quien mira.
+vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
+
+/** Ana capitanea los dos equipos del partido (por defecto en estas pruebas). */
+const CAPTAIN_OF_BOTH = [
+  { ...teamSummary, id: 'team-1', name: 'Halcones' },
+  { ...teamSummary, id: 'team-2', name: 'Leones' },
+]
 
 // jsdom no tiene Canvas 2D: el cartel se genera con un doble (renderCartel.test cubre el dibujo).
 vi.mock('../features/cartel/renderCartel', async (importOriginal) => ({
@@ -97,6 +108,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(getHeadToHead).mockResolvedValue({ teamAWins: 3, teamBWins: 1, draws: 0, played: 4 })
+    vi.mocked(listTeams).mockResolvedValue(CAPTAIN_OF_BOTH)
   })
 
   afterEach(() => {
@@ -290,7 +302,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
   })
 
   describe('AC-3 · Resultado confirmado', () => {
-    it('cartel con sello, marcador con nombres, cara a cara, revancha y compartir; sin "Publicar en el muro"', async () => {
+    it('cartel con sello, marcador con nombres, cara a cara, revancha, compartir y "Publicar en el muro"', async () => {
       vi.mocked(getMatch).mockResolvedValue(finished(PLAYED))
       renderClosure()
 
@@ -307,7 +319,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       expect(screen.getByRole('heading', { level: 2, name: 'Cara a cara' })).toBeInTheDocument()
 
       // Revancha: lanzar desafío con mi equipo, la misma cancha y (por state) el rival.
-      expect(screen.getByRole('link', { name: 'Pedir la revancha' })).toHaveAttribute(
+      expect(await screen.findByRole('link', { name: 'Pedir la revancha' })).toHaveAttribute(
         'href',
         '/partidos/nuevo?teamId=team-1&venueId=v-1',
       )
@@ -324,7 +336,8 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       )
       // jsdom no comparte archivos: el botón ofrece descargar.
       expect(await screen.findByRole('button', { name: 'Descargar cartel' })).toBeInTheDocument()
-      expect(screen.queryByText('Publicar en el muro')).not.toBeInTheDocument()
+      // SCRUM-199: abre el muro con este resultado adjunto.
+      expect(screen.getByRole('link', { name: 'Publicar en el muro' })).toHaveAttribute('href', '/muro?resultado=m-1')
     })
 
     it('"Pedir la revancha" abre el flujo de lanzar desafío con el rival en el state', async () => {
@@ -337,7 +350,45 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       expect(router.state.location.pathname).toBe('/partidos/nuevo')
       expect(router.state.location.state).toEqual({
         rival: { id: 'team-1', name: 'Halcones', sport: 'futbol', logoUrl: null },
+        rematchFrom: { teamId: 'team-2', teamName: 'Leones' },
       })
+    })
+
+    it('SCRUM-199 · si no capitaneo mi equipo de ese partido, no hay revancha y se explica', async () => {
+      // Ana capitanea otro equipo, pero en Halcones es jugadora.
+      vi.mocked(listTeams).mockResolvedValue([
+        { ...teamSummary, id: 'team-1', name: 'Halcones', myRole: 'jugador' },
+        { ...teamSummary, id: 'team-9', name: 'Otro equipo' },
+      ])
+      vi.mocked(getMatch).mockResolvedValue(finished(PLAYED))
+      renderClosure()
+      expect(
+        await screen.findByText('La revancha se pide desde Halcones y solo su capitán puede lanzarla.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Pedir la revancha' })).not.toBeInTheDocument()
+      // Tampoco "Publicar en el muro": el backend respondería 403 NOT_MATCH_CAPTAIN.
+      expect(screen.queryByRole('link', { name: 'Publicar en el muro' })).not.toBeInTheDocument()
+    })
+
+    it('SCRUM-199 · capitán del rival (no de mi lado): puede publicar en el muro', async () => {
+      vi.mocked(listTeams).mockResolvedValue([
+        { ...teamSummary, id: 'team-1', name: 'Halcones', myRole: 'jugador' },
+        { ...teamSummary, id: 'team-2', name: 'Leones' },
+      ])
+      vi.mocked(getMatch).mockResolvedValue(finished(PLAYED))
+      renderClosure()
+      expect(await screen.findByRole('link', { name: 'Publicar en el muro' })).toHaveAttribute('href', '/muro?resultado=m-1')
+    })
+
+    it('SCRUM-199 · si no se pudo saber quién capitanea, se ofrece igual (/partidos/nuevo vuelve a comprobarlo)', async () => {
+      vi.mocked(listTeams).mockRejectedValue(new ApiError(NETWORK_ERROR_MESSAGE, 0, [], 'network'))
+      vi.mocked(getMatch).mockResolvedValue(finished(PLAYED))
+      renderClosure()
+      expect(await screen.findByRole('link', { name: 'Pedir la revancha' })).toHaveAttribute(
+        'href',
+        '/partidos/nuevo?teamId=team-1&venueId=v-1',
+      )
+      expect(screen.getByRole('link', { name: 'Publicar en el muro' })).toBeInTheDocument()
     })
 
     it('"Compartir cartel": con Web Share de archivos abre el menú nativo y lo anuncia', async () => {
@@ -402,7 +453,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       renderClosure()
       expect(await screen.findByRole('heading', { level: 1, name: 'Ganó Leones' })).toBeInTheDocument()
       expect(await screen.findByText('No pudimos cargar el historial')).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Pedir la revancha' })).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Pedir la revancha' })).toBeInTheDocument()
     })
 
     it('cara a cara: 401 cierra la sesión', async () => {
@@ -412,7 +463,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       await waitFor(() => expect(logout).toHaveBeenCalled())
     })
 
-    it('"Publicar en el muro" aparece solo con la bandera encendida (SCRUM-199)', () => {
+    it('"Publicar en el muro" con la bandera encendida; sin revancha y con nota, se explica (SCRUM-199)', () => {
       const teams = closureTeams(finished(PLAYED))!
       const cartel = { status: 'ready', shareable: false, busy: false, announcement: '', share: vi.fn(), retry: vi.fn() } as const
       render(
@@ -433,7 +484,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
         </MemoryRouter>,
       )
       expect(screen.getByRole('heading', { level: 1, name: 'Empate' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Publicar en el muro' })).toHaveAttribute('href', '/muro')
+      expect(screen.getByRole('link', { name: 'Publicar en el muro' })).toHaveAttribute('href', '/muro?resultado=m-1')
       expect(screen.getByText('Cargando historial…')).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Pedir la revancha' })).not.toBeInTheDocument()
     })
@@ -479,7 +530,7 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       expect(putMatchResult).toHaveBeenCalledWith('at-1', 'm-1', { notPlayed: true })
       await waitFor(() => expect(title()).toHaveTextContent('El partido no se jugó'))
       expect(live()).toHaveTextContent('El partido quedó cerrado como no jugado.')
-      expect(screen.getByRole('link', { name: 'Proponer otra fecha' })).toHaveAttribute('href', '/partidos/nuevo?teamId=team-1&venueId=v-1')
+      expect(await screen.findByRole('link', { name: 'Proponer otra fecha' })).toHaveAttribute('href', '/partidos/nuevo?teamId=team-1&venueId=v-1')
     })
 
     it('"Corregir mi marcador" abre el contador con lo mío; si sigue distinto, vuelve a la disputa', async () => {
@@ -596,6 +647,18 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       await waitFor(() => expect(getMatch).toHaveBeenCalledTimes(2))
       // El estado real (ya cerrado) reemplaza al formulario.
       expect(await screen.findByRole('heading', { level: 1, name: 'Ganó Halcones' })).toBeInTheDocument()
+    })
+
+    it('SCRUM-199 · 403 SAME_REPORTER: mensaje propio (ya cargó por el otro equipo), no "Solo los capitanes"', async () => {
+      vi.mocked(getMatch).mockResolvedValue(finished())
+      vi.mocked(putMatchResult).mockRejectedValueOnce(
+        new ApiError('Forbidden', 403, [{ field: 'result', message: 'x', code: 'SAME_REPORTER' }], 'http', 'SAME_REPORTER'),
+      )
+      const { user } = renderClosure()
+      await user.click(await screen.findByRole('button', { name: 'Enviar resultado 0 – 0' }))
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Ya cargaste el resultado por el otro equipo. Falta que lo confirme otro capitán.')
+      expect(alert).not.toHaveTextContent('Solo los capitanes')
     })
 
     it('403 (no es capitán): aviso sin relectura; 404 al enviar: no encontrado', async () => {

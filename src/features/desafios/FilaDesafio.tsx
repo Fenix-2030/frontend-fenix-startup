@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom'
-import { matchDetailPath } from '../../constants/routes'
 import type { MatchSummary } from '../../services/matches'
 import { formatLongDay, formatShortDay, formatTime } from '../../utils/matchSchedule'
 import { matchSides } from '../../utils/matchTeams'
-import { durationMinutes, rowLabel } from './bandeja'
+import { durationMinutes, rowLabel, rowPath } from './bandeja'
 import type { BandejaTab } from './bandeja'
 import { Escudo } from './Escudo'
 
@@ -36,7 +35,7 @@ export function FilaDesafio({ match, tab, now }: { match: MatchSummary; tab: Ban
 
   return (
     <Link
-      to={matchDetailPath(match.id)}
+      to={rowPath(match)}
       className="pzb-row"
       data-tone={label.tone}
       aria-label={`${summary}. ${status}.`}

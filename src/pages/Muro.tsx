@@ -2,10 +2,12 @@ import '@fontsource/instrument-sans/latin-400.css'
 import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ROUTES, matchDetailPath, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { Composer } from '../features/muro/Composer'
+import { FaltaResultado } from '../features/muro/FaltaResultado'
+import { usePendingResults } from '../features/muro/usePendingResults'
 import { MatchVersus } from '../features/muro/MatchVersus'
 import { PostActions } from '../features/muro/PostActions'
 import { PostCard } from '../features/muro/PostCard'
@@ -18,6 +20,7 @@ import {
   summarySides,
 } from '../features/muro/muroText'
 import { useFeed } from '../features/muro/useFeed'
+import { RESULT_PARAM, useResultToPublish } from '../features/muro/useResultToPublish'
 import { useMuroContext } from '../features/muro/useMuroContext'
 import { ChallengeToast } from '../features/notificaciones/ChallengeToast'
 import { NotificationBell } from '../features/notificaciones/NotificationBell'
@@ -64,6 +67,11 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const feed = useFeed(accessToken, filter)
   const pendingMatches = useReceivedMatchesCount(accessToken)
   const unread = useUnreadCount(accessToken)
+  // SCRUM-199: tarjeta "Falta el resultado" y resultado que llega desde el cartel.
+  const pendingResults = usePendingResults(accessToken)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const resultMatchId = searchParams.get(RESULT_PARAM)
+  const resultToPublish = useResultToPublish(accessToken, resultMatchId)
   const [now, setNow] = useState(() => Date.now())
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set())
   const [announcement, setAnnouncement] = useState('')
@@ -85,15 +93,28 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const matches = context.matches.status === 'ready' ? context.matches.value : []
   const nextMatch = nextConfirmedMatch(matches, now)
 
+  const clearResult = useCallback(() => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete(RESULT_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  }, [setSearchParams])
+
   const handlePublished = useCallback(
     (post: PostView) => {
       setNow(Date.now())
+      // SCRUM-199: publicado el resultado, el composer vuelve a su forma normal.
+      if (resultMatchId !== null) clearResult()
       setFresh((current) => new Set(current).add(post.id))
       // S2: con un filtro que no incluye su destino, la publicación no entra al feed visible.
       const shown = feed.prepend(post)
       setAnnouncement(shown ? 'Publicación publicada.' : 'Publicación publicada. Elige "Todo" para verla en el muro.')
     },
-    [feed],
+    [feed, clearResult, resultMatchId],
   )
 
   const handleDelete = useCallback(
@@ -176,41 +197,57 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
             </h1>
           </header>
 
-          <section className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
-            <h2 id={nextHeadingId} className="pzm-h2">
-              Tu próximo partido
-            </h2>
-            {context.matches.status === 'loading' ? (
-              <p className="pzm-muted" role="status">
-                Cargando…
-              </p>
-            ) : context.matches.status === 'error' ? (
-              <p className="pzm-muted">No pudimos cargar tus partidos.</p>
-            ) : nextMatch ? (
-              <>
-                <MatchVersus
-                  match={{
-                    status: nextMatch.status,
-                    startAt: nextMatch.startAt,
-                    venue: nextMatch.venue,
-                    teams: summarySides(nextMatch),
-                  }}
-                />
-                <Link to={matchDetailPath(nextMatch.id)} className="pzm-link">
-                  Ver partido
-                </Link>
-              </>
-            ) : (
-              <>
-                <p className="pzm-muted">Sin partidos agendados</p>
-                <Link to={newMatchPath()} className="pzm-link">
-                  Lanza un desafío
-                </Link>
-              </>
-            )}
-          </section>
+          <div className="pzm-upnext">
+            {pendingResults !== null ? <FaltaResultado pending={pendingResults} /> : null}
+            <section className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
+              <h2 id={nextHeadingId} className="pzm-h2">
+                Tu próximo partido
+              </h2>
+              {context.matches.status === 'loading' ? (
+                <p className="pzm-muted" role="status">
+                  Cargando…
+                </p>
+              ) : context.matches.status === 'error' ? (
+                <p className="pzm-muted">No pudimos cargar tus partidos.</p>
+              ) : nextMatch ? (
+                <>
+                  <MatchVersus
+                    match={{
+                      status: nextMatch.status,
+                      startAt: nextMatch.startAt,
+                      venue: nextMatch.venue,
+                      teams: summarySides(nextMatch),
+                    }}
+                  />
+                  <Link to={matchDetailPath(nextMatch.id)} className="pzm-link">
+                    Ver partido
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="pzm-muted">Sin partidos agendados</p>
+                  <Link to={newMatchPath()} className="pzm-link">
+                    Lanza un desafío
+                  </Link>
+                </>
+              )}
+            </section>
+          </div>
 
           <div className="pzm-main">
+            {resultToPublish.status === 'error' ? (
+              <div className="pzm-card pzm-state" role="alert">
+                <p>{resultToPublish.message}</p>
+                <button type="button" className="pzc-secondary" onClick={clearResult}>
+                  Publicar sin el resultado
+                </button>
+              </div>
+            ) : null}
+            {resultToPublish.status === 'loading' ? (
+              <p role="status" className="pzm-muted">
+                Cargando el resultado…
+              </p>
+            ) : null}
             <Composer
               accessToken={accessToken}
               authorName={name || 'U'}
@@ -226,6 +263,8 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
               contextError={context.me.status === 'error' || context.teams.status === 'error'}
               onRetryContext={context.retry}
               onPublished={handlePublished}
+              result={resultToPublish.status === 'ready' ? resultToPublish.value : null}
+              onRemoveResult={clearResult}
             />
 
             <div role="group" aria-label="Filtrar el muro" className="pzm-filters">

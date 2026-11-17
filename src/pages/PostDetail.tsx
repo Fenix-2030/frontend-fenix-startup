@@ -133,6 +133,7 @@ function PostDetailScreen({ accessToken }: { accessToken: string }) {
               mine={mine}
               now={now}
               onDelete={handleDelete}
+              headToHeadToken={accessToken}
               actions={
                 <PostActions
                   post={post}

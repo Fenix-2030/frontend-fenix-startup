@@ -32,8 +32,11 @@ import {
   SPORT_ERROR,
   STEP_TITLES,
   challengeDayBounds,
+  challengeTeams,
   defaultTeam,
+  presetRematchFrom,
   presetRival,
+  rematchNotCaptainText,
   validateSlot,
   nextFreeSlot,
   sentTitle,
@@ -129,6 +132,8 @@ export function NewMatch() {
   // SCRUM-198: "Pedir la revancha" llega con el rival en `state` (y la cancha en `?venueId=`).
   const { state: navState } = useLocation()
   const [rival, setRival] = useState<RivalTeam | null>(() => presetRival(navState))
+  // SCRUM-199: la revancha sale del equipo que jugó; si no lo capitaneo, se explica (no se cambia de equipo).
+  const [rematchFrom] = useState(() => presetRematchFrom(navState))
   const [venueChoice, setVenue] = useState<VenueSummary | null>(null)
   const [presetVenue, setPresetVenue] = useState<VenueDetail | null>(null)
   const [forceVenueStep, setForceVenueStep] = useState(false)
@@ -172,7 +177,10 @@ export function NewMatch() {
         if (controller.signal.aborted) {
           return
         }
-        const captainTeams = teams.filter((team) => team.myRole === 'capitan')
+        const captainTeams = challengeTeams(
+          teams.filter((team) => team.myRole === 'capitan'),
+          rematchFrom,
+        )
         setTeamsState({ status: 'ready', teams: captainTeams })
         autoTeam.current.teams = captainTeams
         const preset = defaultTeam(captainTeams, presetTeamId, autoTeam.current.venue)
@@ -187,7 +195,7 @@ export function NewMatch() {
         setTeamsState({ status: 'error', message: errorMessage(error, TEAMS_LOAD_ERROR) })
       })
     return () => controller.abort()
-  }, [accessToken, presetTeamId, teamsRetry, logoutOn401])
+  }, [accessToken, presetTeamId, teamsRetry, logoutOn401, rematchFrom])
 
   // SCRUM-118: la cancha de `?venueId=` se lee una vez; si falla, se ignora (paso normal).
   useEffect(() => {
@@ -681,7 +689,16 @@ export function NewMatch() {
               </button>
             </div>
           ) : null}
-          {teamsState.status === 'ready' ? (
+          {teamsState.status === 'ready' && rematchFrom !== null ? (
+            <div className="pzc-box">
+              <h1 className="pzl-title">No puedes pedir esta revancha</h1>
+              <p>{rematchNotCaptainText(rematchFrom.teamName)}</p>
+              <Link to={ROUTES.matches} className="pzc-cta">
+                Ver mis desafíos
+              </Link>
+            </div>
+          ) : null}
+          {teamsState.status === 'ready' && rematchFrom === null ? (
             <div className="pzc-box">
               <p className="pzl-title">{NOT_CAPTAIN_MESSAGE}</p>
               <Link to={ROUTES.teamsNew} className="pzc-cta">

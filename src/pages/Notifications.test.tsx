@@ -135,7 +135,8 @@ describe('Notifications (SCRUM-196)', () => {
     expect(respond).toHaveTextContent(/^Responder$/)
     expect(respond).toHaveAttribute('href', '/partidos/m-7')
     const load = screen.getByRole('link', { name: /^Cargar resultado: Falta el resultado/ })
-    expect(load).toHaveAttribute('href', '/partidos/m-7')
+    // SCRUM-199: el cierre va a su pantalla.
+    expect(load).toHaveAttribute('href', '/partidos/m-7/resultado')
     // El resto de las filas no lleva botón.
     expect(document.querySelectorAll('.pzn-row__action')).toHaveLength(2)
   })

@@ -89,7 +89,10 @@ const PAST = {
 }
 
 function rowFor(id: string): HTMLElement {
-  const row = screen.getAllByRole('link').find((link) => link.getAttribute('href') === `/partidos/${id}`)
+  // SCRUM-199: las filas cuyo cierre pide acción van directo a /resultado.
+  const row = screen
+    .getAllByRole('link')
+    .find((link) => [`/partidos/${id}`, `/partidos/${id}/resultado`].includes(link.getAttribute('href') ?? ''))
   if (!row) throw new Error(`sin fila ${id}`)
   return row
 }
