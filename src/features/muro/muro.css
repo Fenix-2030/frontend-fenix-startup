@@ -121,6 +121,20 @@
   gap: 16px;
 }
 
+/* SCRUM-205 · Mientras no se sabe si va "Falta el resultado", lo que va debajo espera oculto y en su
+   lugar hay un esqueleto: al aparecer la tarjeta no empuja contenido ya pintado (CLS). */
+.pzm-wait {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pzm-grid > [hidden] {
+  display: none;
+}
+
 @media (min-width: 900px) {
   .pzm-grid {
     grid-template-columns: minmax(0, 680px) minmax(300px, 1fr);
@@ -895,7 +909,9 @@
 
 .pzm-pending__title {
   margin: 0;
-  color: var(--pz-naranja);
+  /* SCRUM-205 · Antetítulo en amarillo (marca Pizarra; el naranja no va en texto): 8.05:1 sobre
+     carbón. En naranja daba 4.42:1, bajo el 4.5:1 de AA para 11.5px. */
+  color: var(--pz-amarillo);
   font: 700 11.5px var(--pz-body);
   letter-spacing: 0.12em;
   text-transform: uppercase;

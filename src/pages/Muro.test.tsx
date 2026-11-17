@@ -175,7 +175,7 @@ describe('Muro (SCRUM-172)', () => {
     it('AC12: "Tu próximo partido" muestra el primer confirmado futuro con enlace al detalle', async () => {
       renderMuro()
 
-      const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+      const next = await screen.findByRole('region', { name: 'Tu próximo partido' })
       expect(await within(next).findByText('Halcones')).toBeInTheDocument()
       expect(within(next).getByText('Leones')).toBeInTheDocument()
       expect(within(next).getByText('sáb 26 oct · 18:00 · Cancha Ñuñoa')).toBeInTheDocument()
@@ -203,7 +203,7 @@ describe('Muro (SCRUM-172)', () => {
       })
       renderMuro()
 
-      const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+      const next = await screen.findByRole('region', { name: 'Tu próximo partido' })
       expect(await within(next).findByText('Halcones')).toBeInTheDocument()
       expect(within(next).getByRole('link', { name: 'Ver partido' })).toHaveAttribute('href', '/partidos/m-next')
       const call = vi.mocked(listMatches).mock.calls.find(([, params]) => params.scope === 'all')
@@ -213,7 +213,7 @@ describe('Muro (SCRUM-172)', () => {
     it('sin partidos agendados: texto y enlace a lanzar desafío; si falla, lo dice', async () => {
       mockMatches([makeMatch({ status: 'propuesto' })])
       const view = renderMuro()
-      const next = screen.getByRole('region', { name: 'Tu próximo partido' })
+      const next = await screen.findByRole('region', { name: 'Tu próximo partido' })
       expect(await within(next).findByText('Sin partidos agendados')).toBeInTheDocument()
       expect(within(next).getByRole('link', { name: 'Lanza un desafío' })).toHaveAttribute('href', '/partidos/nuevo')
       view.unmount()
@@ -238,7 +238,7 @@ describe('Muro (SCRUM-172)', () => {
       const user = userEvent.setup()
       renderMuro()
 
-      const quick = screen.getByRole('navigation', { name: 'Accesos rápidos' })
+      const quick = await screen.findByRole('navigation', { name: 'Accesos rápidos' })
       expect(within(quick).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
         '/teams',
         '/venues',
@@ -471,7 +471,7 @@ describe('Muro (SCRUM-172)', () => {
         .mockResolvedValue(page([makePost()]))
       renderMuro()
 
-      const feed = screen.getByRole('region', { name: 'Publicaciones' })
+      const feed = await screen.findByRole('region', { name: 'Publicaciones' })
       expect(await within(feed).findByRole('alert')).toHaveTextContent('El servidor no respondió correctamente (código 500).')
       await user.click(within(feed).getByRole('button', { name: 'Reintentar' }))
       expect(await screen.findByRole('article', { name: 'Publicación de Bruno Díaz' })).toBeInTheDocument()

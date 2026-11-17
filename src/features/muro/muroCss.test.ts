@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import tokensCss from '../../styles/pizarraTokens.css?raw'
 import muroCss from './muro.css?raw'
 
 /**
@@ -38,5 +39,50 @@ describe('muro.css · objetivos táctiles ≥ 44 px (SCRUM-173)', () => {
 
   it('"Borrar" del comentario declara min-width 44 px (medía 41×44)', () => {
     expect(px(ruleBody('.pzm-comment__delete'), 'min-width')).toBe(44)
+  })
+})
+
+/** Valor hex de un token `--pz-*` de pizarraTokens.css. */
+function token(name: string): string {
+  const match = new RegExp(`--pz-${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(tokensCss)
+  if (!match) throw new Error(`token --pz-${name} no encontrado`)
+  return match[1]
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+describe('muro.css · contraste de "Falta el resultado" (SCRUM-205)', () => {
+  it('el título (11.5px, texto pequeño) usa un token con ≥ 4.5:1 sobre carbón y carbón claro', () => {
+    const color = /color:\s*var\(--pz-([a-z0-9-]+)\)/.exec(ruleBody('.pzm-pending__title'))?.[1]
+    expect(color).toBe('amarillo')
+    expect(contrast(token(color as string), token('carbon'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token(color as string), token('carbon-claro'))).toBeGreaterThanOrEqual(4.5)
+    // El naranja no alcanza AA en texto pequeño (4.42:1); la marca lo reserva a ilustraciones.
+    expect(contrast(token('naranja'), token('carbon'))).toBeLessThan(4.5)
+  })
+
+  it('el resto del texto de la tarjeta también pasa 4.5:1 sobre carbón', () => {
+    for (const selector of ['.pzm-pending__more', '.pzm-pending__when']) {
+      const color = /color:\s*var\(--pz-([a-z0-9-]+)\)/.exec(ruleBody(selector))?.[1] as string
+      expect(contrast(token(color), token('carbon'))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('muro.css · espera sin salto (SCRUM-205)', () => {
+  it('el esqueleto ocupa el área del muro y lo oculto de la rejilla no se pinta', () => {
+    expect(ruleBody('.pzm-wait')).toMatch(/grid-area:\s*main/)
+    expect(ruleBody('.pzm-grid > [hidden]')).toMatch(/display:\s*none/)
   })
 })

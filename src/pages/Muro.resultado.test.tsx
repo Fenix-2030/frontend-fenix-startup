@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,7 @@ import { getMe } from '../services/users'
 import { makeMatch, makeMatchDetail } from '../test/matches-fixtures'
 import { makePost, makePostMatch } from '../test/posts-fixtures'
 import { teamSummary } from '../test/teams-fixtures'
+import { PENDING_WAIT_MS } from '../features/muro/usePendingResults'
 import { Muro } from './Muro'
 
 vi.mock('../services/posts', async (importOriginal) => ({
@@ -383,6 +384,74 @@ describe('Muro · resultado (SCRUM-199)', () => {
       vi.mocked(getMatch).mockRejectedValue(new ApiError('No encontrado', 404))
       renderMuro('/muro?resultado=m-x')
       expect(await screen.findByText('No encontramos ese partido. Puede que ya no esté disponible.')).toBeInTheDocument()
+    })
+  })
+
+  describe('SCRUM-205 · la tarjeta no empuja contenido ya pintado (CLS)', () => {
+    const below = (container: HTMLElement) =>
+      ['.pzm-upnext', '.pzm-main', '.pzm-aside'].map((sel) => container.querySelector(sel) as HTMLElement)
+
+    it('mientras no llega la respuesta, lo que va debajo espera oculto tras un esqueleto; después aparece junto con la tarjeta', async () => {
+      let answer: (value: { matches: MatchSummary[]; total: number; limit: number; offset: number }) => void = () => {}
+      vi.mocked(listMatches).mockImplementation((_token: string, params: MatchListParams) =>
+        params.pendingResult
+          ? new Promise((resolve) => {
+              answer = resolve
+            })
+          : Promise.resolve({ matches: [], total: 0, limit: 50, offset: 0 }),
+      )
+      const { container } = renderMuro()
+
+      expect(screen.getByTestId('muro-wait')).toHaveAttribute('aria-hidden', 'true')
+      for (const node of below(container)) expect(node).not.toBeVisible()
+      // Las otras cargas no esperan: el feed ya pidió sus publicaciones.
+      await waitFor(() => expect(listPosts).toHaveBeenCalled())
+      expect(pendingCard()).toBeNull()
+
+      answer({ matches: [finished('m-p', { status: 'PENDING' })], total: 1, limit: 50, offset: 0 })
+
+      await waitFor(() => expect(screen.queryByTestId('muro-wait')).not.toBeInTheDocument())
+      for (const node of below(container)) expect(node).toBeVisible()
+      expect(container.querySelector('.pzm-upnext')?.firstElementChild).toBe(pendingCard())
+    })
+
+    it('sin pendientes o si la petición falla, el contenido aparece sin tarjeta ni hueco', async () => {
+      const view = renderMuro()
+      await waitFor(() => expect(screen.queryByTestId('muro-wait')).not.toBeInTheDocument())
+      for (const node of below(view.container)) expect(node).toBeVisible()
+      expect(pendingCard()).toBeNull()
+      view.unmount()
+
+      mockPending(new Error('caído'))
+      const failed = renderMuro()
+      await waitFor(() => expect(screen.queryByTestId('muro-wait')).not.toBeInTheDocument())
+      for (const node of below(failed.container)) expect(node).toBeVisible()
+      expect(pendingCard()).toBeNull()
+    })
+
+    it(`si el backend no responde en ${PENDING_WAIT_MS} ms, el muro deja de esperar`, async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        vi.mocked(listMatches).mockImplementation((_token: string, params: MatchListParams) =>
+          params.pendingResult
+            ? new Promise(() => undefined)
+            : Promise.resolve({ matches: [], total: 0, limit: 50, offset: 0 }),
+        )
+        const { container } = renderMuro()
+        expect(screen.getByTestId('muro-wait')).toBeInTheDocument()
+
+        act(() => {
+          vi.advanceTimersByTime(PENDING_WAIT_MS - 1)
+        })
+        expect(screen.getByTestId('muro-wait')).toBeInTheDocument()
+        act(() => {
+          vi.advanceTimersByTime(1)
+        })
+        expect(screen.queryByTestId('muro-wait')).not.toBeInTheDocument()
+        for (const node of below(container)) expect(node).toBeVisible()
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })

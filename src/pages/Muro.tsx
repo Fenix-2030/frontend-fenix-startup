@@ -68,7 +68,8 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const pendingMatches = useReceivedMatchesCount(accessToken)
   const unread = useUnreadCount(accessToken)
   // SCRUM-199: tarjeta "Falta el resultado" y resultado que llega desde el cartel.
-  const pendingResults = usePendingResults(accessToken)
+  // SCRUM-205: lo que va debajo de la tarjeta se muestra cuando ya se sabe si va (sin salto, CLS).
+  const { pending: pendingResults, settled: pendingSettled } = usePendingResults(accessToken)
   const [searchParams, setSearchParams] = useSearchParams()
   const resultMatchId = searchParams.get(RESULT_PARAM)
   const resultToPublish = useResultToPublish(accessToken, resultMatchId)
@@ -197,7 +198,18 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
             </h1>
           </header>
 
-          <div className="pzm-upnext">
+          {pendingSettled ? null : (
+            <div className="pzm-wait" aria-hidden="true" data-testid="muro-wait">
+              {[0, 1, 2].map((index) => (
+                <div key={index} className="pzm-card pzm-skeleton">
+                  <span className="pzm-skeleton__line" />
+                  <span className="pzm-skeleton__line pzm-skeleton__line--short" />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="pzm-upnext" hidden={!pendingSettled}>
             {pendingResults !== null ? <FaltaResultado pending={pendingResults} /> : null}
             <section className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
               <h2 id={nextHeadingId} className="pzm-h2">
@@ -234,7 +246,7 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
             </section>
           </div>
 
-          <div className="pzm-main">
+          <div className="pzm-main" hidden={!pendingSettled}>
             {resultToPublish.status === 'error' ? (
               <div className="pzm-card pzm-state" role="alert">
                 <p>{resultToPublish.message}</p>
@@ -353,7 +365,7 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
             </p>
           </div>
 
-          <aside className="pzm-aside" aria-label="Accesos y reglas">
+          <aside className="pzm-aside" aria-label="Accesos y reglas" hidden={!pendingSettled}>
             <nav aria-label="Accesos rápidos">
               <ul className="pzi-grid">
                 <li>
