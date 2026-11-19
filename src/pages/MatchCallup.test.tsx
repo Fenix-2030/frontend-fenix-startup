@@ -14,6 +14,13 @@ import type { VenueDetail } from '../services/venues'
 import { makeCallup, playerCallup } from '../test/callup-fixtures'
 import { makeMatchDetail } from '../test/matches-fixtures'
 
+/*
+ * Como NewVenue.test (SCRUM-210): el test del menú abre y cierra tres menús de Base UI dentro del
+ * router completo (~1–2 s de CPU). Con la CPU compartida pasa de los 5 s por defecto sin estar
+ * colgado; con 15 s un test colgado sigue fallando y uno lento por la máquina no.
+ */
+vi.setConfig({ testTimeout: 15_000 })
+
 vi.mock('../services/callup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/callup')>()),
   getCallup: vi.fn(),
