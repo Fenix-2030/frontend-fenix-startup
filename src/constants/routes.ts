@@ -16,6 +16,8 @@ export const ROUTES = {
   venuesNew: '/venues/new',
   venueDetail: '/venues/:venueId',
   venueEdit: '/venues/:venueId/edit',
+  /** SCRUM-223: precio de la cancha (solo el dueño). */
+  venuePrice: '/venues/:venueId/precio',
   matches: '/partidos',
   matchesNew: '/partidos/nuevo',
   matchDetail: '/partidos/:matchId',
@@ -50,6 +52,11 @@ export function venueDetailPath(venueId: string): string {
 /** Path concreto de la edición de una cancha. */
 export function venueEditPath(venueId: string): string {
   return `/venues/${encodeURIComponent(venueId)}/edit`
+}
+
+/** Path concreto del precio de una cancha (SCRUM-223). */
+export function venuePricePath(venueId: string): string {
+  return `/venues/${encodeURIComponent(venueId)}/precio`
 }
 
 /** Path concreto del detalle de un partido. */

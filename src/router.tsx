@@ -22,6 +22,7 @@ import { TeamInvite } from './pages/TeamInvite'
 import { TeamsList } from './pages/TeamsList'
 import { TeamsNew } from './pages/TeamsNew'
 import { VenueDetail } from './pages/VenueDetail'
+import { VenuePrice } from './pages/VenuePrice'
 import { Venues } from './pages/Venues'
 
 /** Ruta privada: pantalla detrás de `RequireAuth` y tono de su carga de sesión. */
@@ -50,6 +51,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
   { path: ROUTES.venueDetail, page: <VenueDetail />, tone: 'pizarra' },
   { path: ROUTES.venueEdit, page: <EditVenue />, tone: 'losa' },
+  { path: ROUTES.venuePrice, page: <VenuePrice />, tone: 'pizarra' },
   { path: ROUTES.matches, page: <Matches />, tone: 'pizarra' },
   { path: ROUTES.matchesNew, page: <NewMatch />, tone: 'pizarra' },
   { path: ROUTES.matchDetail, page: <MatchDetail />, tone: 'pizarra' },
