@@ -9,6 +9,8 @@ export const ROUTES = {
   login: '/login',
   register: '/registro',
   profile: '/profile',
+  /** SCRUM-225: "¿Cuándo puedes jugar?" (mi disponibilidad semanal; se entra desde Mi perfil). */
+  availability: '/disponibilidad',
   teams: '/teams',
   teamsNew: '/teams/new',
   teamDetail: '/teams/:teamId',
