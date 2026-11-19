@@ -10,6 +10,8 @@ import { ROUTES, venueDetailPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
+import { AsistenciaLink } from '../features/asistencia/AsistenciaLink'
+import { attendanceAvailable } from '../features/asistencia/asistencia'
 import { CartelPanel } from '../features/cartel/CartelPanel'
 import { cartelData } from '../features/cartel/cartelData'
 import { EstadoCierre } from '../features/cierre/EstadoCierre'
@@ -467,6 +469,8 @@ export function MatchDetail() {
               ) : null}
 
               {closure !== null && sides !== null ? <EstadoCierre matchId={shown.id} closure={closure} teams={sides} /> : null}
+              {/* SCRUM-229 (AC6): partido terminado (salvo "no se jugó") → "¿Quiénes llegaron?". */}
+              {sides !== null && attendanceAvailable(shown) ? <AsistenciaLink matchId={shown.id} /> : null}
 
               {cancellation ? (
                 <div className="pzd-notice pzd-notice--info">
