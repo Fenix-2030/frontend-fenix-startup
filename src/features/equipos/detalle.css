@@ -1,0 +1,749 @@
+/*
+ * SCRUM-230 · Detalle de equipo en Pizarra (D6): panel del capitán (`Gestion-Movil`, `B1 Gestion`)
+ * y vista del jugador (`Equipo-Jugador`). Solo tokens `--pz-*` (styles/pizarraTokens.css) y las
+ * piezas `pzc-*` de canchas.css y el escudo `pzb-escudo` de bandeja.css. Prefijo propio `pzt-`.
+ */
+
+.pzt-wrap {
+  max-width: 1240px;
+  margin: 0 auto;
+  /* Abajo: espacio para el botón azul fijo en móvil. */
+  padding: 12px 16px 120px;
+}
+
+.pzt-status {
+  margin-top: 24px;
+}
+
+/* ---------- Encabezado ---------- */
+
+.pzt-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 8px 0 20px;
+}
+
+.pzt-head__team {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+.pzt-head__team .pzb-escudo {
+  width: 60px;
+  height: 60px;
+  border: 3px solid var(--pz-amarillo);
+  background: var(--pz-hueso);
+}
+
+.pzt-head__team .pzb-escudo__initials {
+  font-size: 20px;
+}
+
+.pzt-h1 {
+  margin: 4px 0 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 110%;
+  font-size: clamp(28px, 4.6vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.pzt-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin: 6px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+}
+
+.pzt-archived {
+  padding: 2px 10px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 999px;
+  color: var(--pz-texto);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pzt-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Único botón azul de la vista: fijo abajo en móvil (como el dock de los artboards). */
+.pzt-primary {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--pz-gris);
+  background: var(--pz-carbon);
+}
+
+.pzt-primary .pzc-cta {
+  width: 100%;
+  box-shadow: 0 6px 16px var(--pz-sombra);
+}
+
+@media (min-width: 768px) {
+  .pzt-wrap {
+    padding: 24px 24px 72px;
+  }
+
+  .pzt-primary {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .pzt-primary .pzc-cta {
+    width: auto;
+    padding: 0 26px;
+  }
+}
+
+.pzt-banner {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--pz-peligro);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+}
+
+/* ---------- Grilla del panel (móvil: una columna en el orden del artboard) ---------- */
+
+.pzt-grid,
+.pzt-stack,
+.pzt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .pzt-col {
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Escritorio (artboard B1): "Listo para jugar" arriba a la derecha; debajo, la columna lateral. */
+  .pzt-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    grid-template-areas:
+      'main top'
+      'main side';
+    grid-template-rows: auto 1fr;
+    gap: 20px 24px;
+    align-items: start;
+  }
+
+  .pzt-area-listo { grid-area: top; }
+  .pzt-col--main { grid-area: main; }
+  .pzt-col--side { grid-area: side; }
+
+  /* Vista del jugador: una columna legible (el artboard es solo móvil). */
+  .pzt-stack {
+    max-width: 760px;
+    gap: 20px;
+  }
+}
+
+/* ---------- Tarjetas y textos ---------- */
+
+.pzt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzt-card--line {
+  border: 1.5px solid var(--pz-gris);
+  background: transparent;
+}
+
+.pzt-card--split {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pzt-row {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pzt-row--wrap {
+  flex-wrap: wrap;
+}
+
+.pzt-eyebrow {
+  margin: 0;
+  color: var(--pz-amarillo);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzt-eyebrow[data-tone='gris'] {
+  color: var(--pz-texto-2);
+}
+
+.pzt-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pzt-strong {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pzt-muted {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzt-empty {
+  margin: 0;
+  padding: 14px;
+  border: 2px dashed var(--pz-gris);
+  border-radius: 12px;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pzt-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--pz-carbon);
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- Botones y enlaces ---------- */
+
+.pzt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: 700 15px var(--pz-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pzt-btn:hover {
+  border-color: var(--pz-texto);
+  color: var(--pz-texto);
+}
+
+.pzt-btn--lg {
+  min-height: 52px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+
+.pzt-btn--danger {
+  min-height: 48px;
+  border: 0;
+  background: var(--pz-peligro);
+  color: var(--pz-blanco);
+}
+
+.pzt-btn--danger:hover {
+  color: var(--pz-blanco);
+  background: color-mix(in srgb, var(--pz-peligro) 88%, var(--pz-negro));
+}
+
+.pzt-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pz-amarillo);
+  font: 700 14px var(--pz-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pzt-link:hover {
+  color: var(--pz-texto);
+}
+
+.pzt-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.pzt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Listo para jugar ---------- */
+
+.pzt-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--pz-gris);
+}
+
+.pzt-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--pz-amarillo);
+}
+
+.pzt-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzt-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 36px;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+}
+
+.pzt-steps li[data-done='true'] {
+  color: var(--pz-texto);
+}
+
+.pzt-step-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px dashed var(--pz-tile);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.pzt-steps li[data-done='true'] .pzt-step-mark {
+  border: 0;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+/* ---------- Pizarra 2D ---------- */
+
+.pzt-field {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  aspect-ratio: 7 / 6;
+  border-radius: 12px;
+  background: var(--pz-carbon);
+}
+
+.pzt-field[data-format='f11'] {
+  aspect-ratio: 1 / 1;
+}
+
+.pzt-field__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--pz-amarillo);
+  stroke-opacity: 0.6;
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.pzt-field__lines * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+
+.pzt-ficha,
+.pzt-cupo {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+}
+
+.pzt-ficha {
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  font: 900 14px var(--pz-display);
+  font-stretch: 100%;
+  box-shadow: 0 4px 10px var(--pz-sombra);
+}
+
+.pzt-ficha[data-captain='true'] {
+  box-shadow: 0 0 0 3px var(--pz-amarillo), 0 4px 10px var(--pz-sombra);
+}
+
+.pzt-cupo {
+  border: 2px dashed var(--pz-tile);
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font: 700 22px var(--pz-body);
+  text-decoration: none;
+}
+
+a.pzt-cupo:hover {
+  border-color: var(--pz-amarillo);
+  color: var(--pz-texto);
+}
+
+/* ---------- Disponibilidad del equipo ---------- */
+
+.pzt-table-wrap {
+  overflow-x: auto;
+}
+
+.pzt-dispo {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: center;
+}
+
+.pzt-dispo th,
+.pzt-dispo td {
+  padding: 6px 2px;
+}
+
+.pzt-dispo thead th {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pzt-dispo abbr {
+  text-decoration: none;
+}
+
+.pzt-dispo tbody th {
+  padding-right: 8px;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pzt-dispo tbody td {
+  border: 2px solid var(--pz-carbon-claro);
+  border-radius: 6px;
+  background: var(--pz-carbon);
+  font-weight: 700;
+}
+
+.pzt-dispo tbody td[data-empty='true'] {
+  color: var(--pz-texto-2);
+  font-weight: 400;
+}
+
+/* ---------- Partidos ---------- */
+
+.pzt-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzt-match {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--pz-gris);
+  border-radius: 12px;
+  color: var(--pz-texto);
+  text-decoration: none;
+}
+
+.pzt-match:hover {
+  border-color: var(--pz-tile);
+  color: var(--pz-texto);
+}
+
+.pzt-match__vs,
+.pzt-next__vs {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.pzt-match__meta {
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzt-match__status {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 999px;
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pzt-match__status[data-status='confirmado'] {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pzt-next__answer {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pzt-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pzt-error p {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+/* ---------- Plantilla ---------- */
+
+.pzt-plantilla {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pzt-plantilla h2:focus-visible {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: 3px;
+}
+
+/* Papel (artboard de escritorio): las acciones por miembro usan los botones de siempre. */
+.pzt-paper {
+  border-radius: 14px;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  box-shadow: 0 6px 16px var(--pz-sombra);
+}
+
+/* Sobre papel el amarillo no alcanza 3:1: el foco pasa a tinta. */
+.pzt-paper :focus-visible {
+  outline-color: var(--pz-tinta);
+}
+
+.pzt-roster {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+}
+
+.pzt-roster li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--pz-hueso);
+}
+
+.pzt-roster li:last-child {
+  border-bottom: 0;
+}
+
+.pzt-roster__info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pzt-roster__name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pzt-roster__sub {
+  margin: 2px 0 0;
+  color: var(--pz-gris);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pzt-role {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--pz-hueso);
+  color: var(--pz-tinta);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pzt-role[data-role='capitan'] {
+  background: var(--pz-tinta);
+  color: var(--pz-texto);
+}
+
+.pzt-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--pz-hueso);
+  color: var(--pz-tinta);
+  font: 900 14px var(--pz-display);
+  font-stretch: 100%;
+}
+
+.pzt-avatar[data-captain='true'] {
+  box-shadow: 0 0 0 2px var(--pz-blanco), 0 0 0 4px var(--pz-amarillo);
+}
+
+.pzt-avatar[data-size='lg'] {
+  width: 52px;
+  height: 52px;
+  background: var(--pz-blanco);
+  font-size: 16px;
+  box-shadow: 0 4px 10px var(--pz-sombra);
+}
+
+.pzt-avatar[data-size='lg'][data-captain='true'] {
+  box-shadow: 0 0 0 3px var(--pz-amarillo), 0 4px 10px var(--pz-sombra);
+}
+
+.pzt-fichas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .pzt-fichas {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.pzt-fichas li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.pzt-fichas__name {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Juega en ---------- */
+
+.pzt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzt-chips li {
+  padding: 6px 12px;
+  border: 1px solid var(--pz-tile);
+  border-radius: 8px;
+  background: var(--pz-carbon);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .pzt-card,
+  .pzt-ficha,
+  .pzt-avatar {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzt * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

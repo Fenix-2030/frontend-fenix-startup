@@ -1,27 +1,30 @@
+import '@fontsource/instrument-sans/latin-400.css'
+import '@fontsource/instrument-sans/latin-600.css'
+import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AddMemberModal } from '../components/AddMemberModal'
-import { ComunaChips } from '../components/ComunaChips'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { EditTeamModal } from '../components/EditTeamModal'
-import { MemberActions } from '../components/MemberActions'
 import { Spinner } from '../components/Spinner'
-import { TeamAvatar } from '../components/TeamAvatar'
-import { Banner } from '../components/ui/Banner'
-import { Button } from '../components/ui/Button'
-import { CourtHeader, Page } from '../components/ui/CourtHeader'
-import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
-import type { ChipTone } from '../components/ui/styles'
-import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
-import { ROUTES, newMatchPath, teamInvitePath } from '../constants/routes'
+import { SPORT_LABELS } from '../constants/teams'
+import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { Escudo } from '../features/desafios/Escudo'
+import { PanelCapitan } from '../features/equipos/PanelCapitan'
+import { VistaJugador } from '../features/equipos/VistaJugador'
+import { FORMAT_LABELS, roleOf, teamFormat } from '../features/equipos/panel'
+import { useTeamPanelData } from '../features/equipos/useTeamPanelData'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { archiveTeam, changeRole, getTeam, removeMember } from '../services/teams'
 import type { MemberView, Role, TeamDetail } from '../services/teams'
-import { formatDate } from '../utils/format'
 import { decodeJwtSubject } from '../utils/jwt'
 import { errorMessage } from '../utils/errors'
+import '../styles/pizarraTokens.css'
+import '../features/canchas/canchas.css'
+import '../features/desafios/bandeja.css'
+import '../features/equipos/detalle.css'
 
 type DetailState =
   | { status: 'loading' }
@@ -37,12 +40,10 @@ type ConfirmState =
 const ACCESS_DENIED_MESSAGE = 'No tienes acceso a este equipo'
 const GENERIC_ERROR = 'No pudimos cargar el equipo. Intenta de nuevo en unos minutos.'
 
-const roleChipTone: Record<Role, ChipTone> = {
-  capitan: 'asfalto',
-  jugador: 'neutral',
-}
-
-/** Pantalla 3: "Detalle de equipo" — miembros, roles y acciones del capitán. */
+/**
+ * Pantalla 3: "Detalle de equipo". SCRUM-230: en Pizarra y según el rol — el capitán ve su panel
+ * (con todas las acciones de gestión de siempre) y el jugador su vista, sin acciones.
+ */
 export function TeamDetail() {
   const { teamId } = useParams<{ teamId: string }>()
   const navigate = useNavigate()
@@ -94,16 +95,19 @@ export function TeamDetail() {
     return () => controller.abort()
   }, [accessToken, teamId, logoutOn401, reloadKey])
 
+  const myRole: Role | null = state.status === 'ready' ? roleOf(state.detail.members, myUserId) : null
+  const isCaptain = myRole === 'capitan'
+  // Sin rol reconocible (p. ej. identidad aún no resuelta) se muestra la vista sin acciones.
+  const panelData = useTeamPanelData(
+    accessToken ?? '',
+    teamId ?? '',
+    state.status === 'ready' && accessToken !== null ? (isCaptain ? 'capitan' : 'jugador') : null,
+  )
+
   if (accessToken === null) {
     return null // RequireAuth redirige; defensivo.
   }
   const token = accessToken
-
-  const myRole: Role | null =
-    state.status === 'ready'
-      ? (state.detail.members.find((member) => member.user.id === myUserId)?.role ?? null)
-      : null
-  const isCaptain = myRole === 'capitan'
   const isArchived = state.status === 'ready' && state.detail.archived
 
   function runAction(action: () => Promise<void>): void {
@@ -205,122 +209,99 @@ export function TeamDetail() {
   })()
 
   const ready = state.status === 'ready' ? state.detail : null
+  const viewRole: Role = isCaptain ? 'capitan' : 'jugador'
+  const format = ready ? teamFormat(ready) : null
 
   return (
-    <Page
-      width="medium"
-      header={
-        <CourtHeader
-          width="medium"
-          back={{ to: ROUTES.teams, label: 'Mis equipos' }}
-          title={ready ? ready.name : undefined}
-        >
-          {ready ? (
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <TeamAvatar name={ready.name} sport={ready.sport} logoUrl={ready.logoUrl} />
-              <p className="text-base text-borde">
-                {SPORT_LABELS[ready.sport]} · {ready.members.length}{' '}
-                {ready.members.length === 1 ? 'miembro' : 'miembros'}
-              </p>
-              {myRole ? (
-                <span className={myRole === 'capitan' ? chipClass('linea') : chipClass('neutral')}>{ROLE_LABELS[myRole]}</span>
-              ) : null}
-              {isArchived ? <span className={chipClass('tiza')}>Equipo archivado</span> : null}
-            </div>
-          ) : null}
-        </CourtHeader>
-      }
-    >
-      {actionError ? <Banner className="mb-4">{actionError}</Banner> : null}
+    <main className="pz-app pzc pzt">
+      <div className="pzt-wrap">
+        <Link to={ROUTES.teams} className="pzc-back">
+          <span aria-hidden="true">←</span> Mis equipos
+        </Link>
 
-      {state.status === 'loading' ? <Spinner label="Cargando equipo" /> : null}
+        {state.status === 'loading' ? <Spinner label="Cargando equipo" tone="pizarra" /> : null}
 
-      {state.status === 'error' ? (
-        <section aria-label="Error al cargar el equipo" className={`p-6 text-center ${CARD_CLASS}`}>
-          <p className="text-t3 titulo text-cono-texto">{state.message}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' })
-              setReloadKey((key) => key + 1)
-            }}
-            className={`mt-5 ${buttonClass('danger')}`}
-          >
-            Reintentar
-          </button>
-        </section>
-      ) : null}
+        {state.status === 'error' ? (
+          <section aria-label="Error al cargar el equipo" className="pzc-box pzt-status">
+            <p className="pzc-h2">{state.message}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setState({ status: 'loading' })
+                setReloadKey((key) => key + 1)
+              }}
+              className="pzc-cta"
+            >
+              Reintentar
+            </button>
+          </section>
+        ) : null}
 
-      {state.status === 'ready' ? (
-        <section aria-label={`Equipo ${state.detail.name}`} className="space-y-4">
-          {isCaptain && !isArchived ? (
-            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-              <Link to={newMatchPath(state.detail.id)} className={buttonClass('primary')}>
-                Proponer partido
-              </Link>
-              <Link to={teamInvitePath(state.detail.id)} className={buttonClass('secondary')}>
-                Invitar por enlace
-              </Link>
-              <Button variant="secondary" onClick={() => setAddOpen(true)}>
-                Agregar jugador
-              </Button>
-              <div className="grid grid-cols-2 gap-2 sm:contents">
-                <Button variant="quiet" onClick={() => setEditOpen(true)}>
-                  Editar
-                </Button>
-                <Button variant="danger" onClick={() => setConfirm({ kind: 'archive' })}>
-                  Eliminar equipo
-                </Button>
+        {ready ? (
+          <>
+            <header className="pzt-head">
+              <div className="pzt-head__team">
+                <Escudo name={ready.name} logoUrl={ready.logoUrl} />
+                <div>
+                  <p className="pzc-eyebrow">
+                    {format ? FORMAT_LABELS[format] : SPORT_LABELS[ready.sport]}
+                    {(ready.comunas ?? []).length > 0 ? ` · ${ready.comunas.map((comuna) => comuna.nombre).join(', ')}` : ''}
+                  </p>
+                  <h1 className="pzt-h1">{ready.name}</h1>
+                  <p className="pzt-head__meta">
+                    {ready.members.length} {ready.members.length === 1 ? 'miembro' : 'miembros'}
+                    {myRole ? ` · Eres ${myRole === 'capitan' ? 'capitán' : 'jugador'}` : ''}
+                    {isArchived ? <span className="pzt-archived">Equipo archivado</span> : null}
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : null}
+              {isCaptain && !isArchived ? (
+                <div className="pzt-head__actions">
+                  <button type="button" className="pzt-btn pzt-btn--lg" onClick={() => setEditOpen(true)}>
+                    Editar equipo
+                  </button>
+                  <div className="pzt-primary">
+                    <Link to={newMatchPath(ready.id)} className="pzc-cta">
+                      Proponer partido
+                    </Link>
+                  </div>
+                </div>
+              ) : null}
+              {!isCaptain ? (
+                <div className="pzt-head__actions">
+                  <div className="pzt-primary">
+                    <Link to={ROUTES.muro} className="pzc-cta">
+                      Ver el muro
+                    </Link>
+                  </div>
+                </div>
+              ) : null}
+            </header>
 
-          {(state.detail.comunas ?? []).length > 0 ? (
-            <div className={`p-4 ${CARD_CLASS}`}>
-              <p className="mb-2 text-sm font-semibold text-tiza">Juega en</p>
-              <ComunaChips comunas={state.detail.comunas} />
-            </div>
-          ) : null}
-
-          <section aria-label="Miembros" className={`p-4 sm:p-6 ${CARD_CLASS}`}>
-            <h2 ref={membersHeadingRef} tabIndex={-1} className="mb-2 text-t3 titulo">
-              Miembros
-            </h2>
-            {state.detail.members.length <= 1 && isCaptain ? (
-              <p className="mb-2 text-base text-tiza">
-                Todavía no hay otros miembros. Agrega jugadores para armar tu equipo.
+            {actionError ? (
+              <p role="alert" className="pzt-banner">
+                {actionError}
               </p>
             ) : null}
-            <ul className="divide-y-2 divide-losa">
-              {state.detail.members.map((member) => {
-                const isSelf = myUserId !== null && member.user.id === myUserId
-                return (
-                  <li key={member.userId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-bold">{member.user.name}</p>
-                      {isCaptain && member.user.email ? (
-                        <p className="truncate text-sm text-tiza">{member.user.email}</p>
-                      ) : null}
-                      <p className="text-sm text-tiza">Se unió el {formatDate(member.joinedAt)}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={chipClass(roleChipTone[member.role])}>{ROLE_LABELS[member.role]}</span>
-                      {isCaptain && !isArchived ? (
-                        <MemberActions
-                          memberName={member.user.name}
-                          isSelf={isSelf}
-                          onPromote={() => setConfirm({ kind: 'promote', member })}
-                          onRemove={() => setConfirm({ kind: 'remove', member })}
-                        />
-                      ) : null}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        </section>
-      ) : null}
+
+            {viewRole === 'capitan' ? (
+              <PanelCapitan
+                detail={ready}
+                myUserId={myUserId}
+                data={panelData}
+                membersHeadingRef={membersHeadingRef}
+                onAdd={() => setAddOpen(true)}
+                onEdit={() => setEditOpen(true)}
+                onPromote={(member) => setConfirm({ kind: 'promote', member })}
+                onRemove={(member) => setConfirm({ kind: 'remove', member })}
+                onArchive={() => setConfirm({ kind: 'archive' })}
+              />
+            ) : (
+              <VistaJugador detail={ready} data={panelData} membersHeadingRef={membersHeadingRef} />
+            )}
+          </>
+        ) : null}
+      </div>
 
       {addOpen ? (
         <AddMemberModal
@@ -339,6 +320,6 @@ export function TeamDetail() {
         />
       ) : null}
       {confirmModal}
-    </Page>
+    </main>
   )
 }
