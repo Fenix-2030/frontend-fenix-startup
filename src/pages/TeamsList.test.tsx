@@ -62,7 +62,8 @@ describe('TeamsList (Mis equipos)', () => {
 
     await user.click(screen.getAllByRole('link', { name: 'Crear equipo' })[0])
 
-    expect(await screen.findByRole('heading', { name: 'Crear equipo' })).toBeInTheDocument()
+    // SCRUM-221: "Crear equipo" en Pizarra (artboard `Crear-Equipo`).
+    expect(await screen.findByRole('heading', { name: 'Arma tu equipo' })).toBeInTheDocument()
   })
 
   it('estado de error: banner con message del body + Reintentar re-consulta (AC-F3)', async () => {
@@ -113,6 +114,38 @@ describe('TeamsList (Mis equipos)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
     expect(logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('SCRUM-221 AC4: muestra el formato junto al deporte cuando existe ("Fútbol 7")', async () => {
+    vi.mocked(listTeams).mockResolvedValue([
+      { ...teamSummary, format: 'f7' },
+      { ...teamSummary, id: 'team-3', name: 'Once Ideal', format: 'f11', memberCount: 1 },
+      { ...teamSummary, id: 'team-4', name: 'Baby', format: 'f5', memberCount: 6 },
+    ])
+    renderTeamsList()
+
+    expect(await screen.findByText('Fútbol 7 · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Fútbol 11 · 1 miembro')).toBeInTheDocument()
+    expect(screen.getByText('Fútbol 5 · 6 miembros')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['sin la clave (backend anterior)', {}],
+    ['con format null', { format: null }],
+    ['con un token desconocido', { format: 'f9' }],
+  ])('SCRUM-221 AC5: equipo %s: solo el deporte, sin romper la tarjeta', async (_label, extra) => {
+    vi.mocked(listTeams).mockResolvedValue([{ ...teamSummary, ...extra } as typeof teamSummary])
+    renderTeamsList()
+
+    expect(await screen.findByText('Fútbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Los Pumas')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221: un formato en un equipo que no es de fútbol se ignora', async () => {
+    vi.mocked(listTeams).mockResolvedValue([{ ...secondTeamSummary, format: 'f7' }])
+    renderTeamsList()
+
+    expect(await screen.findByText('Básquetbol · 5 miembros')).toBeInTheDocument()
   })
 
   it('muestra las comunas del equipo de forma discreta en la tarjeta', async () => {

@@ -1,3 +1,4 @@
+import type { FootballFormat } from '../constants/formats'
 import { apiDelete, apiGet, apiPatch, apiPost } from './api'
 import type { Comuna } from './comunas'
 
@@ -13,6 +14,12 @@ import type { Comuna } from './comunas'
 /** Enums de serialización REAL (wire), exactos al contrato. */
 export type Sport = 'futbol' | 'basquetbol' | 'otro'
 export type Role = 'capitan' | 'jugador'
+/**
+ * SCRUM-221 · Formato del equipo (CONTRATO de gestión deportiva §1). Solo vale con `sport: 'futbol'`.
+ * En las vistas es opcional: un backend anterior a SCRUM-215 no envía la clave y los equipos
+ * existentes o de otros deportes vienen en `null`. Léelo siempre con `toFootballFormat`.
+ */
+export type TeamFormat = FootballFormat
 
 export interface TeamSummary {
   id: string
@@ -24,6 +31,8 @@ export interface TeamSummary {
   createdAt: string
   /** SCRUM-45: comunas del equipo (ordenadas por nombre). */
   comunas: Comuna[]
+  /** SCRUM-221: formato de fútbol; ausente o `null` = sin formato. */
+  format?: TeamFormat | null
 }
 
 export interface MemberUser {
@@ -51,6 +60,8 @@ export interface TeamDetail {
   members: MemberView[]
   /** SCRUM-45: comunas del equipo (ordenadas por nombre). */
   comunas: Comuna[]
+  /** SCRUM-221: formato de fútbol; ausente o `null` = sin formato. */
+  format?: TeamFormat | null
 }
 
 export interface CreateTeamPayload {
@@ -59,6 +70,8 @@ export interface CreateTeamPayload {
   logoUrl: string | null
   /** 1..5 ids. Si se omite, el BE copia las comunas del capitán. */
   comunaIds?: string[]
+  /** SCRUM-221: solo con `sport: 'futbol'` (con otro deporte el BE responde 400 en `format`). */
+  format?: TeamFormat
 }
 
 export interface UpdateTeamPayload {
@@ -67,6 +80,8 @@ export interface UpdateTeamPayload {
   logoUrl?: string | null
   /** Reemplaza las comunas del equipo (1..5). Solo se envía si cambiaron. */
   comunaIds?: string[]
+  /** SCRUM-221: token o `null`. Solo se envía con fútbol: si el deporte cambia, el BE lo deja en `null`. */
+  format?: TeamFormat | null
 }
 
 /** SCRUM-46: rival sugerido (solo datos públicos del equipo). */
