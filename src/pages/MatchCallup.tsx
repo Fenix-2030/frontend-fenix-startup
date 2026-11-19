@@ -48,6 +48,15 @@ type CallupState =
 
 const MATCH_ERROR = 'No pudimos cargar el partido. Intenta de nuevo en unos minutos.'
 
+/**
+ * Vista de capitán: `canEdit` o, con la convocatoria cerrada, `notConvened` presente (el backend
+ * de SCRUM-226 manda `canEdit: false` si está cerrada, pero `notConvened` solo va al capitán). Así el
+ * capitán ve sus secciones en solo lectura en vez de la vista del jugador.
+ */
+function isCaptainView(callup: Callup): boolean {
+  return callup.canEdit || (callup.closed && callup.notConvened !== null)
+}
+
 /** Copia las respuestas de `next` al borrador sin tocar los roles que el capitán aún no guarda. */
 function withResponses(draft: CallupDraft, next: Callup): CallupDraft {
   const responses = new Map(next.players.map((player) => [player.userId, player.response]))
@@ -318,7 +327,7 @@ export function MatchCallup() {
   return shell(
     <>
       {switchTeam}
-      {callup.canEdit ? (
+      {isCaptainView(callup) ? (
         <VistaCapitan
           match={match}
           callup={callup}

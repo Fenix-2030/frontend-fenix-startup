@@ -284,7 +284,7 @@ describe('/partidos/:matchId/convocatoria (SCRUM-227)', () => {
     })
 
     it('guardar contra una convocatoria cerrada (409) la deja en solo lectura', async () => {
-      vi.mocked(getCallup).mockResolvedValueOnce(makeCallup()).mockResolvedValue(makeCallup({ closed: true }))
+      vi.mocked(getCallup).mockResolvedValueOnce(makeCallup()).mockResolvedValue(makeCallup({ closed: true, canEdit: false }))
       vi.mocked(saveCallup).mockRejectedValue(new ApiError('cerrada', 409, [], 'http', 'CALLUP_CLOSED'))
       const { user } = renderCallup()
 
@@ -307,8 +307,8 @@ describe('/partidos/:matchId/convocatoria (SCRUM-227)', () => {
       expect(getCallup).toHaveBeenCalledTimes(1)
     })
 
-    it('cerrada: las secciones se ven sin menú ni botón de guardar', async () => {
-      vi.mocked(getCallup).mockResolvedValue(makeCallup({ closed: true }))
+    it('cerrada: las secciones se ven sin menú ni botón de guardar (backend: canEdit false, notConvened presente)', async () => {
+      vi.mocked(getCallup).mockResolvedValue(makeCallup({ closed: true, canEdit: false }))
       renderCallup()
 
       expect(await screen.findByText(CLOSED_TEXT)).toBeInTheDocument()
