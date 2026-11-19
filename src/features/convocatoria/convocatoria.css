@@ -1,0 +1,497 @@
+/*
+ * SCRUM-227 · Convocatoria del partido (SPEC gestión deportiva, dirección Pizarra D6). Tokens
+ * `--pz-*` de styles/pizarraTokens.css sobre la base `.pzc` (fondo carbón, foco amarillo 3 px).
+ * Un solo azul por vista (`.pzcv-btn--primary`); la selección va en amarillo. Objetivos táctiles
+ * ≥ 44 px. Sin animaciones: solo transiciones de color, apagadas con `prefers-reduced-motion`.
+ */
+
+.pzcv-wrap {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+}
+
+.pzcv-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--pz-amarillo);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.pzcv-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pzcv-back:hover {
+  color: var(--pz-blanco);
+}
+
+.pzcv-eyebrow {
+  margin: 8px 0 0;
+  color: var(--pz-amarillo);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzcv-title {
+  margin: 6px 0 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 110%;
+  font-size: clamp(28px, 7.6vw, 40px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.pzcv-title:focus-visible {
+  outline-offset: 6px;
+}
+
+.pzcv-title em {
+  color: var(--pz-amarillo);
+  font-style: normal;
+}
+
+.pzcv-lead {
+  margin: 10px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.pzcv-alert {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.pzcv-alert p {
+  margin: 0;
+}
+
+.pzcv-info {
+  margin: 16px 0 0;
+  padding: 14px;
+  border: 2px dashed var(--pz-tile);
+  border-radius: 12px;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pzcv-info p {
+  margin: 0;
+}
+
+.pzcv-info strong {
+  color: var(--pz-texto);
+}
+
+/* ---------- Encabezado del partido ---------- */
+
+.pzcv-card {
+  margin: 18px 0 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzcv-versus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 16px var(--pz-display);
+}
+
+.pzcv-versus__vs {
+  color: var(--pz-texto-2);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pzcv-versus__names {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pzcv-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 16px;
+  margin: 14px 0 0;
+}
+
+.pzcv-meta div {
+  min-width: 0;
+}
+
+.pzcv-meta dt {
+  color: var(--pz-texto-2);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzcv-meta dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Conteos ---------- */
+
+.pzcv-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzcv-stat {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzcv-stat strong {
+  display: block;
+  color: var(--pz-texto);
+  font: 900 22px var(--pz-display);
+}
+
+/* ---------- Secciones y fichas ---------- */
+
+.pzcv-section {
+  margin: 22px 0 0;
+}
+
+.pzcv-section h2 {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font: 600 14px var(--pz-body);
+}
+
+.pzcv-section__hint {
+  margin: 4px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+}
+
+.pzcv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 14px 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzcv-empty {
+  margin: 10px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzcv-ficha {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.pzcv-ficha[data-static='true'] {
+  cursor: default;
+}
+
+.pzcv-ficha__disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  font: 900 16px var(--pz-display);
+  box-shadow: 0 4px 10px var(--pz-sombra);
+}
+
+.pzcv-ficha__disc[data-role='banca'] {
+  background: var(--pz-hueso);
+}
+
+.pzcv-ficha__disc[data-role='fuera'] {
+  border: 2px dashed var(--pz-tile);
+  background: transparent;
+  color: var(--pz-texto);
+  box-shadow: none;
+}
+
+.pzcv-ficha__disc[data-captain='true'] {
+  box-shadow: 0 0 0 3px var(--pz-amarillo), 0 4px 10px var(--pz-sombra);
+}
+
+.pzcv-ficha__name {
+  max-width: 100%;
+  font-weight: 600;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pzcv-ficha__resp {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+}
+
+.pzcv-ficha__resp[data-response='voy'] {
+  color: var(--pz-amarillo);
+  font-weight: 700;
+}
+
+/* ---------- Menú "Titular / Banca / Quitar" ---------- */
+
+.pzcv-menu-pos {
+  z-index: 50;
+}
+
+.pzcv-menu {
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--pz-gris);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font-family: var(--pz-body);
+  box-shadow: 0 10px 24px var(--pz-sombra);
+}
+
+.pzcv-menu__title {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--pz-texto-2);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.pzcv-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  outline: none;
+}
+
+.pzcv-menu__item[data-highlighted] {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: -3px;
+}
+
+.pzcv-menu__item[data-disabled] {
+  color: var(--pz-texto-2);
+  cursor: default;
+}
+
+/* ---------- Botones ---------- */
+
+.pzcv-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding: 16px 0 calc(20px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--pz-gris);
+  background: var(--pz-carbon);
+}
+
+.pzcv-spacer {
+  min-height: 24px;
+}
+
+.pzcv-actions__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.pzcv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font: 700 16px var(--pz-body);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.pzcv-btn--primary {
+  border-color: var(--pz-azul);
+  background: var(--pz-azul);
+  color: var(--pz-blanco);
+}
+
+.pzcv-btn--primary:hover {
+  background: var(--pz-azul-hover);
+}
+
+.pzcv-btn--choice {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.pzcv-btn--choice[aria-pressed='true'] {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pzcv-btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.pzcv-answer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.pzcv-answer[data-response='voy'] {
+  box-shadow: inset 4px 0 0 var(--pz-amarillo);
+}
+
+.pzcv-own {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.pzcv-own legend {
+  padding: 0;
+  color: var(--pz-texto-2);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pzcv-own .pzcv-actions__pair {
+  margin-top: 8px;
+}
+
+/* ---------- Carga ---------- */
+
+.pzcv-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.pzcv-skeleton__line {
+  width: 70%;
+  height: 18px;
+  border-radius: 8px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzcv-skeleton__block {
+  height: 200px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+/* ---------- Escritorio ---------- */
+
+@media (min-width: 768px) {
+  .pzcv-wrap {
+    padding-top: 24px;
+  }
+
+  .pzcv-actions__pair {
+    max-width: 520px;
+  }
+
+  .pzcv-actions > .pzcv-btn--primary {
+    align-self: flex-start;
+    min-width: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzcv-btn,
+  .pzcv-ficha {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzcv-btn--choice[aria-pressed='true'],
+  .pzcv-ficha__disc[data-captain='true'] {
+    outline: 3px solid CanvasText;
+  }
+}

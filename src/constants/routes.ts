@@ -25,6 +25,8 @@ export const ROUTES = {
   invite: '/i/:token',
   /** SCRUM-198: cierre del partido (cargar resultado, espera, cartel y disputa). */
   matchResult: '/partidos/:matchId/resultado',
+  /** SCRUM-227: convocatoria (el capitán arma, el jugador responde). */
+  matchCallup: '/partidos/:matchId/convocatoria',
 } as const
 
 /** Path concreto del detalle de un equipo (para navigate/link). */
@@ -60,6 +62,11 @@ export function matchDetailPath(matchId: string): string {
 /** Path concreto del cierre de un partido (SCRUM-198). */
 export function matchResultPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}/resultado`
+}
+
+/** Path concreto de la convocatoria de un partido (SCRUM-227). */
+export function matchCallupPath(matchId: string): string {
+  return `/partidos/${encodeURIComponent(matchId)}/convocatoria`
 }
 
 /**
