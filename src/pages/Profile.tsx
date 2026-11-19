@@ -200,28 +200,31 @@ export function Profile() {
 
         {/*
           SCRUM-225 · Acceso a "¿Cuándo puedes jugar?". Es un enlace fijo: el perfil no consulta la
-          disponibilidad, así que una falla de ese endpoint no lo afecta.
+          disponibilidad, así que una falla de ese endpoint no lo afecta. No se pinta durante la
+          carga para que no salte de lugar cuando llegan los datos (CLS); con error sí queda.
         */}
-        <Link to={ROUTES.availability} className="pzp-link">
-          <span className="pzp-link__body">
-            <span className="pzp-link__title">Mi disponibilidad</span>
-            <span className="pzp-link__text">Marca cuándo puedes jugar. Solo la ven tus equipos.</span>
-          </span>
-          <svg
-            aria-hidden="true"
-            className="pzp-link__icon"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M9 5l7 7-7 7" />
-          </svg>
-        </Link>
+        {state.status === 'loading' ? null : (
+          <Link to={ROUTES.availability} className="pzp-link">
+            <span className="pzp-link__body">
+              <span className="pzp-link__title">Mi disponibilidad</span>
+              <span className="pzp-link__text">Marca cuándo puedes jugar. Solo la ven tus equipos.</span>
+            </span>
+            <svg
+              aria-hidden="true"
+              className="pzp-link__icon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        )}
 
         <div className="pzp-cookies">
           <CookieSettingsButton variant="pizarra" />

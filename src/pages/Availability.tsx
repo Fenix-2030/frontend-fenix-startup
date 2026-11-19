@@ -21,7 +21,7 @@ import {
   toSelection,
   toggleCell,
 } from '../features/disponibilidad/disponibilidad'
-import type { Selection } from '../features/disponibilidad/disponibilidad'
+import type { CellSelection } from '../features/disponibilidad/disponibilidad'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { getMyAvailability, saveMyAvailability } from '../services/availability'
@@ -44,7 +44,7 @@ type ScreenState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   /** `saved` = lo último que confirmó el servidor; `everSaved: false` = `updatedAt: null`. */
-  | { status: 'ready'; saved: Selection; everSaved: boolean }
+  | { status: 'ready'; saved: CellSelection; everSaved: boolean }
 
 const TITLE_ID = 'availability-title'
 const LEGEND_ID = 'availability-legend'
@@ -82,7 +82,7 @@ function AvailabilityScreen({ accessToken }: { accessToken: string }) {
   const logoutOn401 = useLogoutOn401()
   const [state, setState] = useState<ScreenState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
-  const [selection, setSelection] = useState<Selection>(() => new Set<string>())
+  const [selection, setSelection] = useState<CellSelection>(() => new Set<string>())
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
@@ -196,8 +196,8 @@ function AvailabilityScreen({ accessToken }: { accessToken: string }) {
           ¿Cuándo <span className="pzdisp-title__hl">puedes jugar?</span>
         </h1>
         <p className="pzdisp-lead">
-          Marca cuándo sueles poder. Vale para todas las semanas, y tu capitán la usa para proponer el mejor
-          horario.
+          Marca cuándo sueles poder jugar. Tu disponibilidad se repite todas las semanas y tu capitán la usa para
+          proponer el mejor horario.
         </p>
 
         {state.status === 'loading' ? <Spinner label="Cargando tu disponibilidad" tone="pizarra" /> : null}

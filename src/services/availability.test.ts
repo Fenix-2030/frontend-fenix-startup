@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, INVALID_RESPONSE_MESSAGE, NETWORK_ERROR_MESSAGE } from './api'
-import { AVAILABILITY_MAX_SLOTS, getMyAvailability, getTeamAvailability, saveMyAvailability } from './availability'
+import { getMyAvailability, getTeamAvailability, saveMyAvailability } from './availability'
 import type { AvailabilityCell, TeamAvailability, TeamAvailabilityCell } from './availability'
 
 const BASE = 'https://api.fenix.example'
@@ -184,10 +184,6 @@ describe('cliente de disponibilidad (CONTRATO §3)', () => {
     it('respuesta con otra forma tras guardar: ApiError de formato', async () => {
       stubFetch(okResponse({ status: 'success', data: { ok: true } }))
       expect((await caught(saveMyAvailability('at-1', []))).kind).toBe('parse')
-    })
-
-    it('el tope del contrato es 21 casillas (7 días × 3 franjas)', () => {
-      expect(AVAILABILITY_MAX_SLOTS).toBe(21)
     })
   })
 

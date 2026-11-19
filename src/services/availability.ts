@@ -48,9 +48,6 @@ export interface TeamAvailability {
   slots: TeamAvailabilityCell[]
 }
 
-/** Tope del contrato: 7 días × 3 franjas. */
-export const AVAILABILITY_MAX_SLOTS = 21
-
 interface ApiEnvelope {
   status: 'success'
   data: unknown

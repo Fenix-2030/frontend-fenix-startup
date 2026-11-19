@@ -296,4 +296,11 @@ describe('Profile (/profile)', () => {
     expect(await screen.findByText('Error interno del servidor')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Mi disponibilidad/ })).toHaveAttribute('href', '/disponibilidad')
   })
+
+  it('SCRUM-225: mientras el perfil carga el acceso no se pinta (no salta al llegar los datos)', async () => {
+    vi.mocked(getMe).mockResolvedValueOnce(me).mockImplementationOnce(() => new Promise<Me>(() => {}))
+    renderAt()
+    await screen.findByRole('status', { name: 'Cargando tu perfil' })
+    expect(screen.queryByRole('link', { name: /Mi disponibilidad/ })).not.toBeInTheDocument()
+  })
 })

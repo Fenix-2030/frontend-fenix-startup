@@ -235,7 +235,7 @@ describe('Availability (/disponibilidad) · SCRUM-225', () => {
       await findGrid()
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
       expect(screen.queryByText(/Repetir cada semana/)).not.toBeInTheDocument()
-      expect(screen.getByText(/Vale para todas las semanas/)).toBeInTheDocument()
+      expect(screen.getByText(/Tu disponibilidad se repite todas las semanas/)).toBeInTheDocument()
     })
   })
 

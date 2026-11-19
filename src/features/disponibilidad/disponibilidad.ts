@@ -43,7 +43,7 @@ export const TOTAL_CELLS = DAYS.length * SLOTS.length
 export const SLOTS_LEGEND = SLOTS.map(({ label, hours }) => `${label} ${hours}`).join(' · ')
 
 /** Selección de la grilla: claves `día-franja`. */
-export type Selection = ReadonlySet<string>
+export type CellSelection = ReadonlySet<string>
 
 export function cellKey(day: AvailabilityDay, slot: AvailabilitySlot): string {
   return `${day}-${slot}`
@@ -55,12 +55,12 @@ export function cellLabel(day: DayDef, slot: SlotDef): string {
 }
 
 /** Selección a partir de las casillas del servidor (los duplicados se funden). */
-export function toSelection(cells: readonly AvailabilityCell[]): Selection {
+export function toSelection(cells: readonly AvailabilityCell[]): CellSelection {
   return new Set(cells.map(({ day, slot }) => cellKey(day, slot)))
 }
 
 /** Copia de la selección con esa casilla cambiada de estado. */
-export function toggleCell(selection: Selection, day: AvailabilityDay, slot: AvailabilitySlot): Selection {
+export function toggleCell(selection: CellSelection, day: AvailabilityDay, slot: AvailabilitySlot): CellSelection {
   const next = new Set(selection)
   const key = cellKey(day, slot)
   if (!next.delete(key)) {
@@ -70,7 +70,7 @@ export function toggleCell(selection: Selection, day: AvailabilityDay, slot: Ava
 }
 
 /** Cuerpo del PUT: casillas en orden (lunes → domingo, mañana → noche), sin repetidos, máximo 21. */
-export function toCells(selection: Selection): AvailabilityCell[] {
+export function toCells(selection: CellSelection): AvailabilityCell[] {
   const cells: AvailabilityCell[] = []
   for (const { day } of DAYS) {
     for (const { slot } of SLOTS) {
@@ -82,7 +82,7 @@ export function toCells(selection: Selection): AvailabilityCell[] {
   return cells
 }
 
-export function sameSelection(a: Selection, b: Selection): boolean {
+export function sameSelection(a: CellSelection, b: CellSelection): boolean {
   if (a.size !== b.size) {
     return false
   }
