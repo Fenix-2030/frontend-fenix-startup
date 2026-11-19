@@ -90,7 +90,7 @@ export function VistaJugador({ match, callup, fee, busy, alert, titleRef, onResp
         </div>
       ) : null}
 
-      {!mine ? (
+      {!mine && !closed ? (
         <div className="pzcv-info">
           <p>
             <strong>Tu capitán todavía no te suma a este partido.</strong> Si te convoca, te llegará una notificación.

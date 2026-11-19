@@ -176,6 +176,26 @@ describe('/partidos/:matchId/convocatoria (SCRUM-227)', () => {
       expect(screen.queryAllByRole('button')).toHaveLength(0)
     })
 
+    it('no convocado con la convocatoria cerrada: solo el aviso de cerrada', async () => {
+      vi.mocked(getCallup).mockResolvedValue(playerCallup({ mine: null, closed: true }))
+      renderCallup()
+
+      expect(await screen.findByText(CLOSED_TEXT)).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'No estás en la convocatoria' })).toBeInTheDocument()
+      expect(screen.queryByText(/te llegará una notificación/)).not.toBeInTheDocument()
+      expect(screen.queryAllByRole('button')).toHaveLength(0)
+    })
+
+    it('canEdit false con la convocatoria abierta muestra la vista de jugador aunque llegue notConvened', async () => {
+      vi.mocked(getCallup).mockResolvedValue(playerCallup({ closed: false, notConvened: [{ userId: 'usr-5', name: 'Eli' }] }))
+      renderCallup()
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Te convocaron para el sábado' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Guardar convocatoria' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2, name: 'No convocados' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Voy' })).toBeInTheDocument()
+    })
+
     it('si responder choca con la convocatoria cerrada (409), pasa a solo lectura', async () => {
       vi.mocked(getCallup).mockResolvedValueOnce(playerCallup()).mockResolvedValue(playerCallup({ closed: true }))
       vi.mocked(respondCallup).mockRejectedValue(new ApiError('cerrada', 409, [], 'http', 'CALLUP_CLOSED'))
