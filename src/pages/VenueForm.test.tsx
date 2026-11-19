@@ -2,6 +2,14 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+/*
+ * SCRUM-210: misma causa que NewVenue.test.tsx (ver su comentario y docs/CI.md). La mayoría de estos
+ * tests recorre varios pasos del formulario: trabajo de CPU que en el runner self-hosted saturado
+ * pasó de 5 s (hasta 18 de 29 tests en el peor job del 17-11). Además de pegar los datos de preparación
+ * (`fillField`), el archivo usa el tope de 15 s de SCRUM-155: un test colgado sigue fallando.
+ */
+vi.setConfig({ testTimeout: 15_000 })
+
 vi.mock('../services/comunas', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/comunas')>()),
   getComunas: vi.fn(),
@@ -10,6 +18,7 @@ vi.mock('../services/comunas', async (importOriginal) => ({
 import { ApiError } from '../services/api'
 import { getComunas } from '../services/comunas'
 import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
+import { fillField } from '../test/fill-field'
 import { VenueForm } from './VenueForm'
 import type { VenueFormValues } from './VenueForm'
 
@@ -21,19 +30,22 @@ function renderForm(
   return { onSubmit }
 }
 
+// SCRUM-210: estos helpers preparan el formulario para llegar a un paso; pegan cada valor (un
+// `input` por campo) en vez de teclearlo letra a letra. Los tests que verifican el tecleo en sí
+// (contador, Enter, foco al escribir) siguen usando `user.type` en su cuerpo.
 async function fillStep1(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.type(screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles')
+  await fillField(user, screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles')
   await user.click(screen.getByRole('button', { name: 'Fútbol' }))
 }
 
 async function fillStep2(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.type(screen.getByLabelText('Ciudad'), 'Córdoba')
+  await fillField(user, screen.getByLabelText('Ciudad'), 'Córdoba')
   await pickComuna(user, 'Comuna', 'nunoa', 'Ñuñoa')
-  await user.type(screen.getByLabelText('Dirección'), 'Av. Siempre Viva 742')
+  await fillField(user, screen.getByLabelText('Dirección'), 'Av. Siempre Viva 742')
 }
 
 async function fillStep3(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
+  await fillField(user, screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
   await user.click(screen.getByRole('button', { name: 'Agregar' }))
 }
 
@@ -145,7 +157,7 @@ describe('VenueForm (multi-paso)', () => {
     await fillStep2(user)
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    await user.type(screen.getByLabelText('URL de la foto'), 'cdn.example.com/f1.jpg')
+    await fillField(user, screen.getByLabelText('URL de la foto'), 'cdn.example.com/f1.jpg')
     await user.click(screen.getByRole('button', { name: 'Agregar' }))
 
     expect(screen.getByText('La URL debe empezar con http:// o https://')).toBeInTheDocument()
@@ -173,7 +185,8 @@ describe('VenueForm (multi-paso)', () => {
     const user = userEvent.setup()
     const { onSubmit } = renderForm()
 
-    await user.type(screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles{Enter}')
+    await fillField(user, screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles')
+    await user.keyboard('{Enter}')
 
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Nombre de la cancha')).toBeInTheDocument()
@@ -187,7 +200,8 @@ describe('VenueForm (multi-paso)', () => {
     await fillStep2(user)
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg{Enter}')
+    await fillField(user, screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
+    await user.keyboard('{Enter}')
 
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.getByText('1 de 5 fotos')).toBeInTheDocument()
@@ -253,7 +267,7 @@ describe('VenueForm (multi-paso)', () => {
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
     for (let i = 1; i <= 5; i += 1) {
-      await user.type(screen.getByLabelText('URL de la foto'), `https://cdn.example.com/f${i}.jpg`)
+      await fillField(user, screen.getByLabelText('URL de la foto'), `https://cdn.example.com/f${i}.jpg`)
       await user.click(screen.getByRole('button', { name: 'Agregar' }))
     }
 
@@ -416,7 +430,7 @@ describe('VenueForm (multi-paso)', () => {
     await fillStep2(user)
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/pendiente.jpg')
+    await fillField(user, screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/pendiente.jpg')
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
     expect(screen.getByText('Paso 4 de 4: Confirmar')).toBeInTheDocument()
@@ -435,7 +449,7 @@ describe('VenueForm (multi-paso)', () => {
     await fillStep2(user)
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
-    await user.type(screen.getByLabelText('URL de la foto'), 'no-es-una-url')
+    await fillField(user, screen.getByLabelText('URL de la foto'), 'no-es-una-url')
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
     expect(screen.getByText('Paso 3 de 4: Fotos')).toBeInTheDocument()
@@ -453,7 +467,7 @@ describe('VenueForm (multi-paso)', () => {
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     await fillStep3(user)
 
-    await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
+    await fillField(user, screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 
     expect(screen.getByText('Esa foto ya está agregada')).toBeInTheDocument()
@@ -467,8 +481,8 @@ describe('VenueForm (multi-paso)', () => {
       renderForm()
       await fillStep1(user)
       await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-      await user.type(screen.getByLabelText('Ciudad'), 'Santiago')
-      await user.type(screen.getByLabelText('Dirección'), 'Av. Grecia 2001')
+      await fillField(user, screen.getByLabelText('Ciudad'), 'Santiago')
+      await fillField(user, screen.getByLabelText('Dirección'), 'Av. Grecia 2001')
       expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
 
       await pickComuna(user, 'Comuna', 'nunoa', 'Ñuñoa')
