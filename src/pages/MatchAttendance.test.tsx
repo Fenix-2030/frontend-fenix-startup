@@ -85,7 +85,7 @@ function renderAttendance(path = '/partidos/m-1/asistencia') {
   return { router, logout, user: userEvent.setup(), container: view.container }
 }
 
-const counts = () => document.querySelector('.pza-counts')
+const counts = () => document.querySelector('.pzas-counts')
 
 describe('/partidos/:matchId/asistencia ("¿Quiénes llegaron?", SCRUM-229)', () => {
   beforeEach(() => {
@@ -108,7 +108,7 @@ describe('/partidos/:matchId/asistencia ("¿Quiénes llegaron?", SCRUM-229)', ()
     expect(await screen.findByText('Cargando asistencia')).toBeInTheDocument()
     const list = await screen.findByRole('list')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('¿Quiénes llegaron?')
-    expect(screen.getByRole('main')).toHaveClass('pz-app', 'pza')
+    expect(screen.getByRole('main')).toHaveClass('pz-app', 'pzas')
     expect(await screen.findByText('Halcones 3 – 2 Leones · sábado 14 de noviembre')).toBeInTheDocument()
     expect(screen.getByText('Después del partido')).toBeInTheDocument()
     expect(screen.getByText(/Solo lo ve tu equipo\. Sirve para armar la próxima convocatoria; no se publica ni se califica a nadie\./)).toBeInTheDocument()
@@ -159,7 +159,7 @@ describe('/partidos/:matchId/asistencia ("¿Quiénes llegaron?", SCRUM-229)', ()
     const { user, container } = renderAttendance()
     await screen.findByRole('list')
 
-    const primaries = container.querySelectorAll('.pza-btn--primary')
+    const primaries = container.querySelectorAll('.pzas-btn--primary')
     expect(primaries).toHaveLength(1)
     expect(primaries[0]).toHaveTextContent('Guardar asistencia')
     expect(screen.getByText('Aún no se guarda. Quien quede sin marcar cuenta como que faltó.')).toBeInTheDocument()
@@ -213,7 +213,7 @@ describe('/partidos/:matchId/asistencia ("¿Quiénes llegaron?", SCRUM-229)', ()
 
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Guardar asistencia' })).not.toBeInTheDocument()
-    expect(container.querySelectorAll('.pza-btn--primary')).toHaveLength(0)
+    expect(container.querySelectorAll('.pzas-btn--primary')).toHaveLength(0)
     const rows = within(list).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Llegó')
     expect(rows[1]).toHaveTextContent('Faltó')
@@ -233,7 +233,7 @@ describe('/partidos/:matchId/asistencia ("¿Quiénes llegaron?", SCRUM-229)', ()
     expect(screen.getByRole('alert')).toHaveTextContent('confirmado y ya terminó')
     const links = screen.getAllByRole('link', { name: 'Volver al partido' })
     expect(links.every((link) => link.getAttribute('href') === '/partidos/m-1')).toBe(true)
-    expect(document.querySelector('.pza-btn--primary')).toHaveTextContent('Volver al partido')
+    expect(document.querySelector('.pzas-btn--primary')).toHaveTextContent('Volver al partido')
   })
 
   it('AC5 · un 409 al guardar también lleva al aviso con vuelta al partido', async () => {
@@ -293,7 +293,7 @@ describe('/partidos/:matchId/asistencia ("¿Quiénes llegaron?", SCRUM-229)', ()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar la asistencia')
     expect(screen.getByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE)
-    expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveClass('pza-btn--primary')
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveClass('pzas-btn--primary')
   })
 
   it('AC7 · respuesta con forma inesperada: error con reintento', async () => {

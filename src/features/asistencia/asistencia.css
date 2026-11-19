@@ -1,18 +1,18 @@
 /*
  * SCRUM-229 · "¿Quiénes llegaron?" (artboard Cierre-Asistencia, dirección Pizarra). Se apoya en la
  * base `.pzc` (fondo carbón, foco amarillo de 3 px) y en `.pzr-wrap`/`.pzr-actions` del cierre.
- * Solo tokens `--pz-*`. Un único botón azul por vista (`.pza-btn--primary`); la casilla marcada va
+ * Solo tokens `--pz-*`. Un único botón azul por vista (`.pzas-btn--primary`); la casilla marcada va
  * en amarillo. Objetivos táctiles ≥ 44 px. Sin animaciones propias.
  */
 
-.pza-head {
+.pzas-head {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 4px 0 12px;
 }
 
-.pza-back {
+.pzas-back {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -24,11 +24,11 @@
   color: var(--pz-texto);
 }
 
-.pza-back:hover {
+.pzas-back:hover {
   border-color: var(--pz-amarillo);
 }
 
-.pza-head__text {
+.pzas-head__text {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -36,7 +36,7 @@
   min-width: 0;
 }
 
-.pza-eyebrow {
+.pzas-eyebrow {
   margin: 0;
   color: var(--pz-amarillo);
   font-weight: 600;
@@ -45,14 +45,14 @@
   text-transform: uppercase;
 }
 
-.pza-line {
+.pzas-line {
   margin: 0;
   color: var(--pz-texto-2);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
 
-.pza-title {
+.pzas-title {
   margin: 4px 0 0;
   font-family: var(--pz-display);
   font-weight: 900;
@@ -62,28 +62,28 @@
   letter-spacing: -0.02em;
 }
 
-.pza-title:focus-visible {
+.pzas-title:focus-visible {
   outline-offset: 6px;
 }
 
-.pza-title__accent {
+.pzas-title__accent {
   color: var(--pz-amarillo);
 }
 
-.pza-lead {
+.pzas-lead {
   margin: 12px 0 0;
   color: var(--pz-texto-2);
   font-size: 15px;
   line-height: 1.4;
 }
 
-.pza-counts {
+.pzas-counts {
   display: flex;
   gap: 8px;
   margin-top: 12px;
 }
 
-.pza-count {
+.pzas-count {
   flex: 1;
   margin: 0;
   padding: 10px 12px;
@@ -93,31 +93,31 @@
   font-size: 14px;
 }
 
-.pza-count__value {
+.pzas-count__value {
   color: var(--pz-texto);
   font-weight: 700;
 }
 
-.pza-privacy {
+.pzas-privacy {
   margin: 12px 0 0;
   color: var(--pz-texto-2);
   font-size: 13px;
   line-height: 1.4;
 }
 
-.pza-form {
+.pzas-form {
   display: flex;
   flex: 1;
   flex-direction: column;
 }
 
-.pza-list {
+.pzas-list {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.pza-row {
+.pzas-row {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -125,7 +125,7 @@
   border-bottom: 1px solid var(--pz-gris);
 }
 
-.pza-ficha {
+.pzas-ficha {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -141,7 +141,7 @@
   font-size: 13px;
 }
 
-.pza-name {
+.pzas-name {
   flex: 1;
   min-width: 0;
   font-weight: 600;
@@ -149,14 +149,14 @@
   overflow-wrap: anywhere;
 }
 
-.pza-role {
+.pzas-role {
   display: block;
   color: var(--pz-texto-2);
   font-weight: 500;
   font-size: 12px;
 }
 
-.pza-check {
+.pzas-check {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -168,7 +168,7 @@
   cursor: pointer;
 }
 
-.pza-check input {
+.pzas-check input {
   width: 22px;
   height: 22px;
   margin: 0;
@@ -176,24 +176,24 @@
   cursor: pointer;
 }
 
-.pza-mark {
+.pzas-mark {
   color: var(--pz-texto-2);
   font-size: 14px;
 }
 
-.pza-mark[data-mark='true'] {
+.pzas-mark[data-mark='true'] {
   color: var(--pz-amarillo);
   font-weight: 700;
 }
 
-.pza-note {
+.pzas-note {
   margin: 12px 0 0;
   color: var(--pz-texto-2);
   font-size: 13px;
   line-height: 1.4;
 }
 
-.pza-panel {
+.pzas-panel {
   margin: 16px 0 0;
   padding: 14px;
   border: 2px dashed var(--pz-texto-2);
@@ -203,25 +203,25 @@
   line-height: 1.45;
 }
 
-.pza-panel p {
+.pzas-panel p {
   margin: 0;
 }
 
-.pza-panel .pza-panel__strong {
+.pzas-panel .pzas-panel__strong {
   margin-bottom: 4px;
   color: var(--pz-texto);
   font-weight: 700;
   font-size: 16px;
 }
 
-.pza-choices {
+.pzas-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
   margin-top: 16px;
 }
 
-.pza-btn {
+.pzas-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -241,7 +241,7 @@
 }
 
 /* Único azul de la vista: blanco sobre azul 6,4:1. */
-.pza-btn--primary {
+.pzas-btn--primary {
   min-height: 54px;
   border-color: var(--pz-azul);
   background: var(--pz-azul);
@@ -251,18 +251,18 @@
   text-transform: uppercase;
 }
 
-.pza-btn--primary:hover {
+.pzas-btn--primary:hover {
   border-color: var(--pz-azul-hover);
   background: var(--pz-azul-hover);
 }
 
-.pza-btn[aria-disabled='true'] {
+.pzas-btn[aria-disabled='true'] {
   opacity: 0.6;
   cursor: progress;
 }
 
 /* Acceso desde el cierre y el detalle del partido (AC6). */
-.pza-access {
+.pzas-access {
   margin-top: 12px;
   display: inline-flex;
   align-items: center;
@@ -275,25 +275,25 @@
   text-underline-offset: 3px;
 }
 
-.pza-access:hover {
+.pzas-access:hover {
   color: var(--pz-blanco);
 }
 
 @media (min-width: 768px) {
-  .pza-row {
+  .pzas-row {
     min-height: 56px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pza-btn {
+  .pzas-btn {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .pza-panel,
-  .pza-count {
+  .pzas-panel,
+  .pzas-count {
     border: 1px solid CanvasText;
   }
 }

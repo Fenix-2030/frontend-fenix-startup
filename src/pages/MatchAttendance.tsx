@@ -159,22 +159,22 @@ export function MatchAttendance() {
   }
 
   const header = (
-    <div className="pza-head">
-      <Link to={matchDetailPath(id)} className="pza-back" aria-label="Volver al partido">
+    <div className="pzas-head">
+      <Link to={matchDetailPath(id)} className="pzas-back" aria-label="Volver al partido">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M15 5l-7 7 7 7" />
         </svg>
       </Link>
-      <div className="pza-head__text">
-        <p className="pza-eyebrow">Después del partido</p>
-        {line ? <p className="pza-line">{line}</p> : null}
+      <div className="pzas-head__text">
+        <p className="pzas-eyebrow">Después del partido</p>
+        {line ? <p className="pzas-line">{line}</p> : null}
       </div>
     </div>
   )
 
   const title = (
-    <h1 ref={titleRef} tabIndex={-1} className="pza-title">
-      ¿Quiénes <span className="pza-title__accent">llegaron?</span>
+    <h1 ref={titleRef} tabIndex={-1} className="pzas-title">
+      ¿Quiénes <span className="pzas-title__accent">llegaron?</span>
     </h1>
   )
 
@@ -197,12 +197,12 @@ export function MatchAttendance() {
     body = (
       <>
         {title}
-        <div role="alert" className="pza-panel">
-          <p className="pza-panel__strong">Todavía no se puede marcar la asistencia</p>
+        <div role="alert" className="pzas-panel">
+          <p className="pzas-panel__strong">Todavía no se puede marcar la asistencia</p>
           <p>{NOT_AVAILABLE_TEXT}</p>
         </div>
         <div className="pzr-actions">
-          <Link to={matchDetailPath(id)} className="pza-btn pza-btn--primary">
+          <Link to={matchDetailPath(id)} className="pzas-btn pzas-btn--primary">
             Volver al partido
           </Link>
         </div>
@@ -213,26 +213,26 @@ export function MatchAttendance() {
     body = (
       <>
         {title}
-        <p className="pza-lead">Estás en los dos equipos de este partido. ¿De cuál quieres ver la asistencia?</p>
+        <p className="pzas-lead">Estás en los dos equipos de este partido. ¿De cuál quieres ver la asistencia?</p>
         {choices.length > 0 ? (
-          <div className="pza-choices" role="group" aria-label="Elige tu equipo">
+          <div className="pzas-choices" role="group" aria-label="Elige tu equipo">
             {choices.map((team) => (
-              <button key={team.id} type="button" className="pza-btn" onClick={() => chooseTeam(team.id)}>
+              <button key={team.id} type="button" className="pzas-btn" onClick={() => chooseTeam(team.id)}>
                 {team.name}
               </button>
             ))}
           </div>
         ) : matchState.status === 'loading' ? (
-          <p role="status" className="pza-lead">
+          <p role="status" className="pzas-lead">
             Cargando equipos…
           </p>
         ) : (
           <>
-            <div role="alert" className="pza-panel">
+            <div role="alert" className="pzas-panel">
               <p>No pudimos cargar los equipos del partido.</p>
             </div>
             <div className="pzr-actions">
-              <button type="button" className="pza-btn pza-btn--primary" onClick={reload}>
+              <button type="button" className="pzas-btn pzas-btn--primary" onClick={reload}>
                 Reintentar
               </button>
             </div>
@@ -244,15 +244,15 @@ export function MatchAttendance() {
     body = (
       <>
         {title}
-        <div role="alert" className="pza-panel">
-          <p className="pza-panel__strong">{state.notFound ? 'No encontramos la asistencia' : 'No pudimos cargar la asistencia'}</p>
+        <div role="alert" className="pzas-panel">
+          <p className="pzas-panel__strong">{state.notFound ? 'No encontramos la asistencia' : 'No pudimos cargar la asistencia'}</p>
           <p>{state.message}</p>
         </div>
         <div className="pzr-actions">
-          <button type="button" className="pza-btn pza-btn--primary" onClick={reload}>
+          <button type="button" className="pzas-btn pzas-btn--primary" onClick={reload}>
             Reintentar
           </button>
-          <Link to={matchDetailPath(id)} className="pza-btn">
+          <Link to={matchDetailPath(id)} className="pzas-btn">
             Volver al partido
           </Link>
         </div>
@@ -265,15 +265,15 @@ export function MatchAttendance() {
     body = (
       <>
         {title}
-        <div className="pza-counts" aria-live="polite">
-          <p className="pza-count">
-            <span className="pza-count__value">{counts.attended}</span> {counts.attended === 1 ? 'llegó' : 'llegaron'}
+        <div className="pzas-counts" aria-live="polite">
+          <p className="pzas-count">
+            <span className="pzas-count__value">{counts.attended}</span> {counts.attended === 1 ? 'llegó' : 'llegaron'}
           </p>
-          <p className="pza-count">
-            <span className="pza-count__value">{counts.missed}</span> {counts.missed === 1 ? 'faltó' : 'faltaron'}
+          <p className="pzas-count">
+            <span className="pzas-count__value">{counts.missed}</span> {counts.missed === 1 ? 'faltó' : 'faltaron'}
           </p>
         </div>
-        <p className="pza-privacy">{PRIVACY_TEXT}</p>
+        <p className="pzas-privacy">{PRIVACY_TEXT}</p>
         {notice ? (
           <div role="alert" className="pzr-alert">
             <p>{notice}</p>
@@ -281,26 +281,26 @@ export function MatchAttendance() {
         ) : null}
 
         {data.players.length === 0 ? (
-          <div className="pza-panel">
-            <p className="pza-panel__strong">Todavía no hay jugadores en la lista</p>
+          <div className="pzas-panel">
+            <p className="pzas-panel__strong">Todavía no hay jugadores en la lista</p>
             <p>Cuando tu equipo tenga jugadores o convocatoria, aparecerán aquí.</p>
           </div>
         ) : data.canEdit ? (
-          <form className="pza-form" onSubmit={(event) => void save(event)} aria-label="Asistencia del partido">
-            <ul className="pza-list">
+          <form className="pzas-form" onSubmit={(event) => void save(event)} aria-label="Asistencia del partido">
+            <ul className="pzas-list">
               {data.players.map((player) => {
                 const role = roleLabel(player.role)
-                const inputId = `pza-${player.userId}`
+                const inputId = `pzas-${player.userId}`
                 return (
-                  <li key={player.userId} className="pza-row">
-                    <span className="pza-ficha" aria-hidden="true">
+                  <li key={player.userId} className="pzas-row">
+                    <span className="pzas-ficha" aria-hidden="true">
                       {playerInitials(player.name)}
                     </span>
-                    <span className="pza-name">
+                    <span className="pzas-name">
                       {player.name}
-                      {role ? <span className="pza-role">{role}</span> : null}
+                      {role ? <span className="pzas-role">{role}</span> : null}
                     </span>
-                    <label className="pza-check" htmlFor={inputId}>
+                    <label className="pzas-check" htmlFor={inputId}>
                       <input
                         id={inputId}
                         type="checkbox"
@@ -316,37 +316,37 @@ export function MatchAttendance() {
                 )
               })}
             </ul>
-            <p className="pza-note">
+            <p className="pzas-note">
               {data.saved ? (pending ? 'Tienes cambios sin guardar.' : 'Guardada. Puedes corregirla cuando quieras.') : 'Aún no se guarda. Quien quede sin marcar cuenta como que faltó.'}
             </p>
             <div className="pzr-actions">
-              <button type="submit" className="pza-btn pza-btn--primary" aria-disabled={busy || undefined}>
+              <button type="submit" className="pzas-btn pzas-btn--primary" aria-disabled={busy || undefined}>
                 {busy ? 'Guardando…' : 'Guardar asistencia'}
               </button>
             </div>
           </form>
         ) : (
           <>
-            <ul className="pza-list" aria-label="Asistencia del partido">
+            <ul className="pzas-list" aria-label="Asistencia del partido">
               {data.players.map((player) => {
                 const role = roleLabel(player.role)
                 return (
-                  <li key={player.userId} className="pza-row">
-                    <span className="pza-ficha" aria-hidden="true">
+                  <li key={player.userId} className="pzas-row">
+                    <span className="pzas-ficha" aria-hidden="true">
                       {playerInitials(player.name)}
                     </span>
-                    <span className="pza-name">
+                    <span className="pzas-name">
                       {player.name}
-                      {role ? <span className="pza-role">{role}</span> : null}
+                      {role ? <span className="pzas-role">{role}</span> : null}
                     </span>
-                    <span className="pza-mark" data-mark={player.attended === null ? 'none' : String(player.attended)}>
+                    <span className="pzas-mark" data-mark={player.attended === null ? 'none' : String(player.attended)}>
                       {readOnlyMark(player.attended)}
                     </span>
                   </li>
                 )
               })}
             </ul>
-            <p className="pza-note">{data.saved ? 'La marca tu capitán.' : 'Tu capitán todavía no la marca.'}</p>
+            <p className="pzas-note">{data.saved ? 'La marca tu capitán.' : 'Tu capitán todavía no la marca.'}</p>
           </>
         )}
       </>
@@ -354,7 +354,7 @@ export function MatchAttendance() {
   }
 
   return (
-    <main className="pz-app pzc pzr pza">
+    <main className="pz-app pzc pzr pzas">
       <div className="pzr-wrap">
         {header}
         {body}

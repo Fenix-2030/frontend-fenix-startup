@@ -9,7 +9,7 @@ import './asistencia.css'
  */
 export function AsistenciaLink({ matchId }: { matchId: string }) {
   return (
-    <Link to={matchAttendancePath(matchId)} className="pza-access">
+    <Link to={matchAttendancePath(matchId)} className="pzas-access">
       ¿Quiénes llegaron? Ver asistencia
     </Link>
   )
