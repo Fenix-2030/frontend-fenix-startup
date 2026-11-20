@@ -27,6 +27,8 @@ export type NotificationType =
   | 'POST_COMMENT'
   | 'POST_CHEER'
   | 'TEAM_MEMBER_JOINED'
+  | 'MATCH_CALLUP'
+  | 'MATCH_CALLUP_DECLINED'
 
 export interface NotificationMatch {
   id: string

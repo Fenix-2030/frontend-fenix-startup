@@ -7,13 +7,13 @@ import { AddMemberModal } from '../components/AddMemberModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { EditTeamModal } from '../components/EditTeamModal'
 import { Spinner } from '../components/Spinner'
-import { SPORT_LABELS } from '../constants/teams'
+import { teamSportLabel } from '../constants/teams'
 import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { Escudo } from '../features/desafios/Escudo'
 import { PanelCapitan } from '../features/equipos/PanelCapitan'
 import { VistaJugador } from '../features/equipos/VistaJugador'
-import { FORMAT_LABELS, roleOf, teamFormat } from '../features/equipos/panel'
+import { roleOf } from '../features/equipos/panel'
 import { useTeamPanelData } from '../features/equipos/useTeamPanelData'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
@@ -210,7 +210,6 @@ export function TeamDetail() {
 
   const ready = state.status === 'ready' ? state.detail : null
   const viewRole: Role = isCaptain ? 'capitan' : 'jugador'
-  const format = ready ? teamFormat(ready) : null
 
   return (
     <main className="pz-app pzc pzt">
@@ -244,13 +243,19 @@ export function TeamDetail() {
                 <Escudo name={ready.name} logoUrl={ready.logoUrl} />
                 <div>
                   <p className="pzc-eyebrow">
-                    {format ? FORMAT_LABELS[format] : SPORT_LABELS[ready.sport]}
-                    {(ready.comunas ?? []).length > 0 ? ` · ${ready.comunas.map((comuna) => comuna.nombre).join(', ')}` : ''}
+                    {(ready.comunas ?? []).length > 0
+                      ? ready.comunas.map((comuna) => comuna.nombre).join(' · ')
+                      : isCaptain
+                        ? 'Panel del capitán'
+                        : 'Tu equipo'}
                   </p>
                   <h1 className="pzt-h1">{ready.name}</h1>
                   <p className="pzt-head__meta">
-                    {ready.members.length} {ready.members.length === 1 ? 'miembro' : 'miembros'}
-                    {myRole ? ` · Eres ${myRole === 'capitan' ? 'capitán' : 'jugador'}` : ''}
+                    {/* SCRUM-221: formato junto al deporte ("Fútbol 5 · 2 miembros"). */}
+                    <span>
+                      {teamSportLabel(ready)} · {ready.members.length} {ready.members.length === 1 ? 'miembro' : 'miembros'}
+                    </span>
+                    {myRole ? <span>Eres {myRole === 'capitan' ? 'capitán' : 'jugador'}</span> : null}
                     {isArchived ? <span className="pzt-archived">Equipo archivado</span> : null}
                   </p>
                 </div>

@@ -73,10 +73,11 @@ describe('RequireAuth', () => {
     ['/partidos/m-1', 'pizarra'],
     ['/profile', 'pizarra'],
     ['/teams', 'pizarra'],
-    ['/teams/new', 'losa'],
+    ['/teams/new', 'pizarra'],
     ['/teams/t-1', 'pizarra'],
     ['/venues/new', 'losa'],
     ['/venues/v-1/edit', 'losa'],
+    ['/venues/v-1/precio', 'pizarra'],
   ])('carga de sesión en %s: fondo %s, igual al de la pantalla', (path, tone) => {
     vi.mocked(refresh).mockReturnValue(new Promise(() => undefined))
     renderTeams(path)

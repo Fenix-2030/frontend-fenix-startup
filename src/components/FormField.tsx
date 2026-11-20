@@ -13,6 +13,8 @@ export interface FormFieldProps {
   autoComplete?: string
   placeholder?: string
   maxLength?: number
+  /** Teclado en pantalla (p. ej. `numeric` para montos). Solo en el input de una línea. */
+  inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url' | 'search'
   /** Mensaje de error por campo: se muestra bajo el input (cono, role=alert). */
   error?: string
   /** Hint visible solo cuando no hay error. */
@@ -39,6 +41,7 @@ export function FormField({
   autoComplete,
   placeholder,
   maxLength,
+  inputMode,
   error,
   hint,
   disabled = false,
@@ -82,6 +85,7 @@ export function FormField({
           autoComplete={autoComplete}
           placeholder={placeholder}
           maxLength={maxLength}
+          inputMode={inputMode}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}

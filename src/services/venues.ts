@@ -1,3 +1,4 @@
+import type { FootballFormat } from '../constants/formats'
 import type { SportToken } from '../constants/sports'
 import { apiDelete, apiGet, apiPatch, apiPost } from './api'
 import type { Comuna } from './comunas'
@@ -10,6 +11,24 @@ import type { OccupancyBlock } from '../constants/occupancy'
  * Todos los endpoints requieren autenticación: el accessToken viaja como
  * `Authorization: Bearer <token>` (vive SOLO en memoria, ver AuthContext).
  */
+
+/**
+ * SCRUM-223 · Precio de la cancha (CONTRATO de gestión deportiva §2). Montos en pesos chilenos.
+ * `format` y `note` solo existen si hay precio.
+ */
+export interface VenuePrice {
+  /** Entero CLP, de 1 a 1.000.000. */
+  perHour: number
+  format: FootballFormat | null
+  /** 1 a 80 caracteres. */
+  note: string | null
+}
+
+/**
+ * `price` en POST/PATCH: `null` quita el precio; en el objeto, `format` y `note` son opcionales
+ * (se omiten si no hay valor).
+ */
+export type VenuePricePayload = { perHour: number; format?: FootballFormat; note?: string } | null
 
 export interface VenueSummary {
   id: string
@@ -31,6 +50,11 @@ export interface VenueSummary {
    * comuna del equipo. Opcional: un BE sin SCRUM-47 no lo envía.
    */
   inTeamComunas?: boolean
+  /**
+   * SCRUM-223: precio de la cancha (`null` = sin precio). Opcional porque un backend anterior a
+   * SCRUM-216 no lo serializa. Léelo siempre con `toVenuePrice` (features/canchas/precio.ts).
+   */
+  price?: VenuePrice | null
 }
 
 /**
@@ -65,6 +89,8 @@ export interface VenueCreatePayload {
   photos?: string[]
   /** SCRUM-47: obligatoria en el alta (el BE previo la ignora). */
   comunaId?: string
+  /** SCRUM-223: precio (`null` lo quita). Solo el dueño, como el resto de la edición. */
+  price?: VenuePricePayload
 }
 
 /** PATCH parcial: solo campos cambiados; lat/lng aceptan null para limpiar. */

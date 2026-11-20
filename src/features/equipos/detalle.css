@@ -747,3 +747,9 @@ a.pzt-cupo:hover {
     animation: none !important;
   }
 }
+
+/* Cabecera: "Fútbol 7 · 5 miembros" · "Eres capitán" (separador visual entre los datos). */
+.pzt-head__meta > span:not(.pzt-archived) + span:not(.pzt-archived)::before {
+  content: '·';
+  margin-right: 10px;
+}

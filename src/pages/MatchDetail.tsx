@@ -6,10 +6,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { MATCH_STATUS_LABELS } from '../constants/matches'
-import { ROUTES, venueDetailPath } from '../constants/routes'
+import { ROUTES, matchCallupPath, venueDetailPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
+import { AsistenciaLink } from '../features/asistencia/AsistenciaLink'
+import { attendanceAvailable } from '../features/asistencia/asistencia'
 import { CartelPanel } from '../features/cartel/CartelPanel'
 import { cartelData } from '../features/cartel/cartelData'
 import { EstadoCierre } from '../features/cierre/EstadoCierre'
@@ -467,6 +469,8 @@ export function MatchDetail() {
               ) : null}
 
               {closure !== null && sides !== null ? <EstadoCierre matchId={shown.id} closure={closure} teams={sides} /> : null}
+              {/* SCRUM-229 (AC6): partido terminado (salvo "no se jugó") → "¿Quiénes llegaron?". */}
+              {sides !== null && attendanceAvailable(shown) ? <AsistenciaLink matchId={shown.id} /> : null}
 
               {cancellation ? (
                 <div className="pzd-notice pzd-notice--info">
@@ -492,6 +496,13 @@ export function MatchDetail() {
                   <dd>{shown.owner.name}</dd>
                 </div>
               </dl>
+
+              {/* SCRUM-227: acceso a la convocatoria (no llama a su endpoint: si falla, el detalle no se entera). */}
+              {shown.status === 'propuesto' || shown.status === 'confirmado' ? (
+                <Link to={matchCallupPath(shown.id)} className="pzc-secondary mt-5">
+                  Ver convocatoria
+                </Link>
+              ) : null}
 
               {cartel ? <CartelPanel key={JSON.stringify(cartel)} data={cartel} /> : null}
             </div>

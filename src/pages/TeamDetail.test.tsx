@@ -149,7 +149,8 @@ describe('TeamDetail (Detalle de equipo)', () => {
     renderDetail('capitan')
 
     expect(await screen.findByRole('heading', { name: 'Los Pumas' })).toBeInTheDocument()
-    expect(screen.getByText('2 miembros · Eres capitán')).toBeInTheDocument()
+    expect(screen.getByText('Fútbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Eres capitán')).toBeInTheDocument()
     // Rol de cada miembro en su fila de la plantilla.
     expect(within(memberRow('ana@example.com')).getByText('Capitán')).toBeInTheDocument()
     expect(within(memberRow('bob@example.com')).getByText('Jugador')).toBeInTheDocument()
@@ -174,7 +175,8 @@ describe('TeamDetail (Detalle de equipo)', () => {
     renderDetail('jugador', playerView())
 
     expect(await screen.findByText('Bob')).toBeInTheDocument()
-    expect(screen.getByText('2 miembros · Eres jugador')).toBeInTheDocument()
+    expect(screen.getByText('Fútbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Eres jugador')).toBeInTheDocument()
     expect(screen.getByText(', capitán')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Proponer partido' })).not.toBeInTheDocument()
@@ -339,7 +341,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     await user.click(screen.getByRole('button', { name: 'Transferir' }))
 
     expect(changeRole).toHaveBeenCalledWith(makeAccessToken(CAPTAIN_ID), 'team-1', PLAYER_ID, 'capitan')
-    expect(await screen.findByText('2 miembros · Eres jugador')).toBeInTheDocument()
+    expect(await screen.findByText('Eres jugador')).toBeInTheDocument()
     // Invariante UI: un solo capitán (el promovido): la marca va junto a Bob, no junto a Ana.
     expect(screen.getAllByText(', capitán')).toHaveLength(1)
     expect(screen.getByText('Bob').closest('li')).toHaveTextContent('Bob (C), capitán')
@@ -386,8 +388,46 @@ describe('TeamDetail (Detalle de equipo)', () => {
       logoUrl: null,
     })
     expect(await screen.findByRole('heading', { name: 'Nuevo nombre' })).toBeInTheDocument()
-    expect(screen.getByText('Básquetbol')).toBeInTheDocument()
-    expect(screen.getByText('2 miembros · Eres capitán')).toBeInTheDocument()
+    expect(screen.getByText('Básquetbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Eres capitán')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221: la cabecera muestra el formato junto al deporte cuando existe', async () => {
+    renderDetail('capitan', makeTeamDetail({ format: 'f5' }))
+
+    expect(await screen.findByText('Fútbol 5 · 2 miembros')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221 AC3: el capitán cambia el formato en "Editar equipo" y el detalle se actualiza', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ format: 'f11' }))
+    renderDetail('capitan', makeTeamDetail({ format: 'f7' }))
+
+    // SCRUM-230: en Pizarra el botón se llama "Editar equipo" (artboard Gestion-Movil).
+    await user.click(await screen.findByRole('button', { name: 'Editar equipo' }))
+    const group = screen.getByRole('radiogroup', { name: '¿Qué juegan?' })
+    expect(within(group).getByRole('radio', { name: 'F7 7 por lado' })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: 'F11 11 por lado' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateTeam).toHaveBeenCalledWith(makeAccessToken(CAPTAIN_ID), 'team-1', {
+      name: 'Los Pumas',
+      sport: 'futbol',
+      logoUrl: null,
+      format: 'f11',
+    })
+    expect(await screen.findByText('Fútbol 11 · 2 miembros')).toBeInTheDocument()
+    // SCRUM-230: el panel usa el formato guardado (pizarra y "Listo para jugar").
+    expect(screen.getByText('Pizarra Fútbol 11: 2 jugadores ubicados y 9 cupos libres.')).toBeInTheDocument()
+    expect(screen.getByText(/Plantilla completa · 2 de 11/)).toBeInTheDocument()
+  })
+
+  it('SCRUM-221 AC3: un jugador no tiene "Editar" (no puede cambiar el formato)', async () => {
+    renderDetail('jugador', { ...playerView(), format: 'f7' })
+
+    expect(await screen.findByText('Fútbol 7 · 2 miembros')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
   })
 
   it('AC-F8 eliminar: confirmación explícita, 204 y navega a /teams', async () => {

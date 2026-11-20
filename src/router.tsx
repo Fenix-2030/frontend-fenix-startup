@@ -3,10 +3,13 @@ import type { ReactElement } from 'react'
 import { AppShell } from './analytics/AppShell'
 import { RequireAuth, type RequireAuthTone } from './components/RequireAuth'
 import { ROUTES } from './constants/routes'
+import { Availability } from './pages/Availability'
 import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Invite } from './pages/Invite'
 import { Login } from './pages/Login'
+import { MatchAttendance } from './pages/MatchAttendance'
+import { MatchCallupRoute } from './pages/MatchCallupRoute'
 import { MatchClosure } from './pages/MatchClosure'
 import { MatchDetail } from './pages/MatchDetail'
 import { Matches } from './pages/Matches'
@@ -22,6 +25,7 @@ import { TeamInvite } from './pages/TeamInvite'
 import { TeamsList } from './pages/TeamsList'
 import { TeamsNew } from './pages/TeamsNew'
 import { VenueDetail } from './pages/VenueDetail'
+import { VenuePrice } from './pages/VenuePrice'
 import { Venues } from './pages/Venues'
 
 /** Ruta privada: pantalla detrás de `RequireAuth` y tono de su carga de sesión. */
@@ -42,18 +46,22 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.muroPost, page: <PostDetail />, tone: 'pizarra' },
   { path: ROUTES.notifications, page: <Notifications />, tone: 'pizarra' },
   { path: ROUTES.profile, page: <Profile />, tone: 'pizarra' },
+  { path: ROUTES.availability, page: <Availability />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
-  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
+  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'pizarra' },
   { path: ROUTES.teamDetail, page: <TeamDetailRoute />, tone: 'pizarra' },
   { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
   { path: ROUTES.venueDetail, page: <VenueDetail />, tone: 'pizarra' },
   { path: ROUTES.venueEdit, page: <EditVenue />, tone: 'losa' },
+  { path: ROUTES.venuePrice, page: <VenuePrice />, tone: 'pizarra' },
   { path: ROUTES.matches, page: <Matches />, tone: 'pizarra' },
   { path: ROUTES.matchesNew, page: <NewMatch />, tone: 'pizarra' },
   { path: ROUTES.matchDetail, page: <MatchDetail />, tone: 'pizarra' },
   { path: ROUTES.matchResult, page: <MatchClosure />, tone: 'pizarra' },
+  { path: ROUTES.matchAttendance, page: <MatchAttendance />, tone: 'pizarra' },
+  { path: ROUTES.matchCallup, page: <MatchCallupRoute />, tone: 'pizarra' },
 ]
 
 function protectedRoute({ path, page, tone }: ProtectedRouteDef) {
