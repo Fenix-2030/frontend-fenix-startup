@@ -9,6 +9,7 @@ import type { VenueCreatePayload } from '../services/venues'
 import { parseLatLng } from '../utils/venueValidation'
 import { VenueForm } from './VenueForm'
 import type { VenueFormValues } from './VenueForm'
+import { forgetSelectorList } from '../features/canchas/selectorMemory'
 
 export function NewVenue() {
   const { accessToken } = useAuth()
@@ -31,6 +32,7 @@ export function NewVenue() {
     }
     try {
       const venue = await createVenue(payload, accessToken)
+      forgetSelectorList()
       track({ name: 'create_venue', params: { sports: payload.sports.join(',') } })
       showToast('Cancha registrada')
       navigate(venueDetailPath(venue.id))

@@ -41,6 +41,9 @@ describe('eventos (SCRUM-54)', () => {
     ['/partidos/clx9a8b7c6d5e4f3g2h1', '/partidos/:id'],
     ['/venues/cm2abcdefghij12345/edit', '/venues/:id/edit'],
     ['/partidos/nuevo', '/partidos/nuevo'],
+    // SCRUM-194: el token de la invitación nunca sale, aunque sea corto.
+    ['/i/HB-7K2M', '/i/:token'],
+    ['/i/HB-7K2M/', '/i/:token'],
   ])('normaliza %s → %s (ids fuera, para agrupar en GA4)', (input, expected) => {
     expect(normalizePath(input)).toBe(expected)
   })
@@ -181,6 +184,35 @@ describe('banner de cookies', () => {
 
     await user.click(screen.getByRole('button', { name: 'Preferencias de cookies' }))
     expect(screen.getByRole('region', { name: 'Cookies' })).toBeInTheDocument()
+  })
+
+  it('SCRUM-86 (AC-4): mientras está abierto reserva su alto al final de la página y lo publica en --fx-consent-h', async () => {
+    vi.stubEnv('VITE_GTM_ID', GTM)
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 172 } as DOMRect)
+    const user = userEvent.setup()
+    const { container } = render(
+      <>
+        <ConsentBanner />
+        <CookieSettingsButton />
+      </>,
+    )
+    const root = document.documentElement
+    expect(root.style.getPropertyValue('--fx-consent-h')).toBe('172px')
+    const spacer = container.querySelector<HTMLElement>('[data-consent-spacer]')
+    expect(spacer).not.toBeNull()
+    expect(spacer).toHaveAttribute('aria-hidden', 'true')
+    expect(spacer?.style.height).toBe('var(--fx-consent-h, 0px)')
+
+    // Al elegir se libera el espacio; la lógica de consentimiento no cambia.
+    await user.click(screen.getByRole('button', { name: 'Rechazar' }))
+    expect(readConsent()).toBe('rejected')
+    expect(root.style.getPropertyValue('--fx-consent-h')).toBe('')
+    expect(container.querySelector('[data-consent-spacer]')).toBeNull()
+
+    // Si se vuelve a abrir, vuelve a reservarlo.
+    await user.click(screen.getByRole('button', { name: 'Preferencias de cookies' }))
+    expect(root.style.getPropertyValue('--fx-consent-h')).toBe('172px')
+    rect.mockRestore()
   })
 
   it('si ya eligió antes no vuelve a aparecer', () => {

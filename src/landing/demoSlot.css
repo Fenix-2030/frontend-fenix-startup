@@ -1,0 +1,39 @@
+/*
+ * SCRUM-72 · Hueco reservado para la demo "Arma tu equipo" (chunk diferido). El alto se reserva
+ * en el contenedor, no en la sección, y es ≥ al alto real medido en el estado inicial de la demo
+ * (Chrome, 320–1920 px). Así, cuando el chunk llega, nada de abajo se mueve (CLS ≈ 0), tampoco
+ * si el visitante saltó al cierre con "Saltar intro" justo antes.
+ * Medido: 320→940 · 390→940 · 600→968 · 768→1092 · 899→1191 · 900→729 · 1024→754 · 1100→821 ·
+ * 1199→902 · 1280→922 · 1920→934. Bajo 900 px la cancha ocupa todo el ancho y entre 900 y 1199 crece
+ * con la columna: por eso el alto sigue al viewport en esos tramos.
+ */
+.pz-demo-slot {
+  min-height: max(960px, calc(530px + 74vw));
+}
+
+/*
+ * SCRUM-117 · 768–899 px: el hueco superaba a la sección por solo 4–6 px y, con la fuente del sistema
+ * al 115 % (Chrome móvil, text-size-adjust), la sección crece ~25–30 px y empujaba el cierre. +70 px
+ * de reserva dejan ≥ 40 px de holgura también al 115 %.
+ * Medido (Chrome, demo en su estado inicial), sección / hueco / holgura:
+ *   768 → 100 %: 1092 / 1168 / 76 · 115 %: 1121 / 1168 / 47
+ *   899 → 100 %: 1191 / 1265 / 74 · 115 %: 1221 / 1265 / 45
+ * El cierre no se mueve al llegar el chunk (0 px) en esos cuatro casos.
+ */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .pz-demo-slot {
+    min-height: calc(600px + 74vw);
+  }
+}
+
+@media (min-width: 900px) {
+  .pz-demo-slot {
+    min-height: min(960px, calc(58vw + 240px));
+  }
+}
+
+@media (min-width: 1200px) {
+  .pz-demo-slot {
+    min-height: 960px;
+  }
+}

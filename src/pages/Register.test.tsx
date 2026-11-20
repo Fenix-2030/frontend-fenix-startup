@@ -9,6 +9,15 @@ import { register } from '../services/auth'
 import type { AuthData } from '../services/auth'
 import { getComunas } from '../services/comunas'
 import { COMUNAS_FIXTURE, findReadyCombobox, pickComuna } from '../test/comunas-fixtures'
+import { fillField } from '../test/fill-field'
+
+/*
+ * SCRUM-210: misma causa que NewVenue.test.tsx (ver su comentario y docs/CI.md). Estos tests llenan
+ * el registro dentro del router completo: trabajo de CPU que en el runner self-hosted saturado pasó
+ * de 5 s (hasta 6 tests en el peor job del 17-11). Además de pegar los datos de preparación
+ * (`fillField`), el archivo usa el tope de 15 s de SCRUM-155: un test colgado sigue fallando.
+ */
+vi.setConfig({ testTimeout: 15_000 })
 
 vi.mock('../services/comunas', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/comunas')>()),
@@ -41,10 +50,11 @@ function renderPage() {
   )
 }
 
+// SCRUM-210: datos de preparación pegados (un `input` por campo) en vez de tecleados letra a letra.
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Nombre'), 'Ana')
-  await user.type(screen.getByLabelText('Email'), 'ana@example.com')
-  await user.type(screen.getByLabelText('Contraseña'), 'password123')
+  await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
+  await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
+  await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
   await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 }
 
@@ -110,9 +120,9 @@ describe('Register', () => {
       resolveRegister({ user: anaUser, accessToken: 'at-1' })
     })
 
-    expect(await screen.findByText('Hola, Ana')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Fénix' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
   })
 
   it('409 muestra "El email ya está registrado" en el campo email y permanece en /registro (FE-02)', async () => {
@@ -149,14 +159,14 @@ describe('Register', () => {
     const user = userEvent.setup()
     vi.mocked(register).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
     renderPage()
-    await user.type(screen.getByLabelText('Nombre'), '  Ana  ')
-    await user.type(screen.getByLabelText('Email'), '  ANA@Example.COM ')
-    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Nombre'), '  Ana  ')
+    await fillField(user, screen.getByLabelText('Email'), '  ANA@Example.COM ')
+    await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
     await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    await screen.findByText('Hola, Ana')
+    await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })
     expect(register).toHaveBeenCalledWith({
       email: 'ana@example.com',
       password: 'password123',
@@ -174,26 +184,35 @@ describe('Register', () => {
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument()
   })
 
-  it('usa el layout responsive del spec: card max-w-sm/sm:max-w-md e inputs h-11 (FE-07)', async () => {
+  it('usa el layout Pizarra del spec: columna .pza-col en .pz-app.pzc e inputs pzl-input (FE-07, SCRUM-132)', async () => {
     renderPage()
     await act(async () => {
       await Promise.resolve()
     })
-    const card = document.querySelector('.max-w-sm')
-    expect(card).not.toBeNull()
-    expect(card?.className).toContain('sm:max-w-md')
-    expect(screen.getByLabelText('Nombre').className).toContain('h-11')
-    expect(screen.getByLabelText('Email').className).toContain('h-11')
-    expect(screen.getByLabelText('Contraseña').className).toContain('h-11')
+    const root = document.querySelector('main.pz-app.pzc')
+    expect(root).not.toBeNull()
+    const column = screen.getByRole('region', { name: 'Crear cuenta' })
+    expect(column.className).toContain('pza-col')
+    expect(root?.contains(column)).toBe(true)
+    expect(screen.getByLabelText('Nombre').className).toContain('pzl-input')
+    expect(screen.getByLabelText('Email').className).toContain('pzl-input')
+    expect(screen.getByLabelText('Contraseña').className).toContain('pzl-input')
+    expect(screen.getByRole('button', { name: 'Crear cuenta' }).className).toContain('pzc-cta')
+    expect(document.querySelector('.max-w-sm')).toBeNull()
+    // SCRUM-136: sin excepciones; ComunaPicker va en variante Pizarra (sin .pzl-paper ni clases Multicancha).
+    expect(document.querySelector('.pzl-paper')).toBeNull()
+    const legacy = /(^|[-:/ ])(tiza|losa|pasto|asfalto|superficie|cancha|cono-texto|shadow-pintada|rounded-cancha)(\b|$)/
+    const offenders = Array.from(root?.querySelectorAll('*') ?? []).filter((el) => legacy.test(el.getAttribute('class') ?? ''))
+    expect(offenders.map((el) => el.outerHTML.slice(0, 80))).toEqual([])
   })
 
   it('AC-D1: no se puede registrar sin comunas (error junto al campo y foco en el selector)', async () => {
     const user = userEvent.setup()
     renderPage()
     await findReadyCombobox('Comunas donde juegas')
-    await user.type(screen.getByLabelText('Nombre'), 'Ana')
-    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
-    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
+    await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
+    await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
@@ -218,7 +237,7 @@ describe('Register', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
-    await screen.findByText('Hola, Ana')
+    await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ comunaIds: ['nunoa', 'maipu'] }))
   })
 
@@ -273,13 +292,82 @@ describe('Register', () => {
     vi.mocked(getComunas).mockRejectedValue(new Error('red'))
     renderPage()
     const retry = await screen.findByRole('button', { name: 'Reintentar' })
-    await user.type(screen.getByLabelText('Nombre'), 'Ana')
-    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
-    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
+    await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
+    await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     expect(await screen.findByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
     await waitFor(() => expect(retry).toHaveFocus())
     expect(register).not.toHaveBeenCalled()
+  })
+
+  describe('Pizarra (SCRUM-132)', () => {
+    it('SCRUM-136 AC4: el selector de comunas es la variante Pizarra, sin tarjeta .pzl-paper, con su hint asociado', async () => {
+      renderPage()
+      const combobox = await findReadyCombobox('Comunas donde juegas')
+      expect(combobox.closest('.pzl-paper')).toBeNull()
+      expect(combobox.closest('[data-variant="pizarra"]')).not.toBeNull()
+      expect(combobox.closest('form')).not.toBeNull()
+      expect(combobox).toHaveClass('pzl-input')
+      expect(combobox).toHaveAccessibleDescription(/Elige hasta 5/)
+    })
+
+    it('errores por campo: pzl-error con aria-describedby y aria-invalid; el foco va al nombre', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await findReadyCombobox('Comunas donde juegas')
+
+      await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+      const nombreError = await screen.findByText('Ingresa tu nombre')
+      expect(nombreError.className).toBe('pzl-error')
+      const nombre = screen.getByLabelText('Nombre')
+      expect(nombre).toHaveAttribute('aria-invalid', 'true')
+      expect(nombre).toHaveAttribute('aria-describedby', nombreError.id)
+      await waitFor(() => expect(nombre).toHaveFocus())
+      // Con error, el hint de la contraseña deja su lugar al error.
+      const password = screen.getByLabelText('Contraseña')
+      expect(password).toHaveAttribute('aria-describedby', screen.getByText('Ingresa tu contraseña').id)
+      expect(screen.queryByText('Mínimo 8 caracteres')).toBeNull()
+    })
+
+    it('el hint de la contraseña queda asociado por aria-describedby', () => {
+      renderPage()
+      const hint = screen.getByText('Mínimo 8 caracteres')
+      expect(hint.className).toBe('pzc-muted')
+      expect(screen.getByLabelText('Contraseña')).toHaveAttribute('aria-describedby', hint.id)
+    })
+
+    it('429: el error general va en .pzl-alert sobre el formulario', async () => {
+      const user = userEvent.setup()
+      vi.mocked(register).mockRejectedValue(new ApiError('Demasiados intentos. Espera un minuto.', 429))
+      renderPage()
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+      const alert = await screen.findByText('Demasiados intentos. Espera un minuto.')
+      const box = alert.closest('[role="alert"]')
+      expect(box?.className).toBe('pzl-alert')
+      expect(within(box as HTMLElement).queryByRole('button')).toBeNull()
+    })
+
+    it('500 sin errors[]: el mensaje va en la alerta general', async () => {
+      const user = userEvent.setup()
+      vi.mocked(register).mockRejectedValue(new ApiError('', 500))
+      renderPage()
+      await fillValidForm(user)
+
+      await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+      const box = (await screen.findByText(/No pudimos crear tu cuenta|Intenta de nuevo/)).closest('[role="alert"]')
+      expect(box?.className).toBe('pzl-alert')
+    })
+
+    it('el enlace "Inicio" vuelve a la landing', () => {
+      renderPage()
+      expect(screen.getByRole('link', { name: /Inicio/ })).toHaveAttribute('href', '/')
+    })
   })
 })

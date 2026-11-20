@@ -1,0 +1,98 @@
+/*
+ * SCRUM-84 · Cierre y pie de la landing con la identidad "Pizarra" (UX #3).
+ * Los tokens `--pz-*`, la tipografía y `.pz-eyebrow/.pz-title/.pz-body/.pz-cta` vienen de
+ * `pizarra/heroPizarra.css` (clase `.pz`); acá solo va el layout propio de estas dos bandas.
+ */
+.pz-close {
+  /* Una línea de tiza separa el hero del cierre sin cambiar de color de fondo. */
+  border-top: 1px solid color-mix(in srgb, var(--pz-texto) 12%, transparent);
+  overflow: hidden;
+}
+
+/*
+ * SCRUM-86 (AC-4): con el banner de cookies abierto (publica su alto en --fx-consent-h), "Saltar
+ * intro" deja el cierre un poco más arriba, comiéndose parte del margen superior (como máximo
+ * 48 px, el título sigue entero), para que a 320 px los dos CTA queden sobre el banner.
+ */
+.pz-close {
+  scroll-margin-top: calc(-1 * min(var(--fx-consent-h, 0px), 48px));
+}
+
+.pz-close__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(64px, 12vw, 128px) var(--pz-gutter) clamp(72px, 12vw, 136px);
+}
+
+.pz-close__title {
+  max-width: 16ch;
+}
+
+.pz-close__court {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(60vw, 390px);
+  height: auto;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.pz-close__line--yellow {
+  stroke: var(--pz-amarillo);
+}
+
+.pz-close__line--chalk {
+  stroke: color-mix(in srgb, var(--pz-texto) 45%, transparent);
+}
+
+.pz-foot {
+  background: var(--pz-tinta);
+}
+
+.pz-foot__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px var(--pz-gutter) calc(28px + env(safe-area-inset-bottom, 0px));
+}
+
+.pz-foot__text {
+  margin: 0;
+  flex: 1 1 240px;
+  font-size: 14px;
+  color: var(--pz-texto-2);
+}
+
+.pz-foot__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
+.pz-foot__links a,
+.pz-foot__links .pz-foot__cookies {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pz-texto);
+  font: 600 14px var(--pz-body);
+  text-decoration: underline;
+  text-decoration-color: var(--pz-amarillo);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.pz-foot__links a:hover,
+.pz-foot__links .pz-foot__cookies:hover {
+  color: var(--pz-amarillo);
+}

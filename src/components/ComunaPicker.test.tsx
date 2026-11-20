@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,13 +40,17 @@ function Harness({
   )
 }
 
+/**
+ * Chips elegidos (por selector, no por rol): con la lista abierta Base UI deja `aria-hidden` lo que rodea al
+ * input y al listbox (patrón modal del combobox; la región aria-live queda fuera de eso).
+ */
 function chips(): string[] {
-  const list = screen.queryByRole('list', { name: 'Comunas elegidas' })
+  const list = document.querySelector<HTMLElement>('ul[aria-label="Comunas elegidas"]')
   if (!list) {
     return []
   }
   return within(list)
-    .getAllByRole('listitem')
+    .getAllByRole('listitem', { hidden: true })
     .map((item) => item.textContent?.replace('✕', '').trim() ?? '')
 }
 
@@ -181,6 +185,11 @@ describe('ComunaPicker', () => {
     await user.click(screen.getByRole('option', { name: 'Providencia' }))
     expect(chips()).toHaveLength(5)
     expect(liveRegion()).toHaveTextContent('Máximo 5 comunas')
+    // Un segundo intento idéntico se vuelve a anunciar (texto distinto para aria-live).
+    const first = liveRegion().textContent
+    await user.click(screen.getByRole('option', { name: 'Santiago' }))
+    expect(liveRegion().textContent).not.toBe(first)
+    expect(liveRegion()).toHaveTextContent('Máximo 5 comunas')
   })
 
   it('AC-D2: teclado — flechas recorren, Enter elige y NO envía el form, Escape cierra', async () => {
@@ -262,23 +271,33 @@ describe('ComunaPicker', () => {
 
   it('Tab y blur cierran la lista', async () => {
     const user = userEvent.setup()
-    render(<Harness />)
+    render(
+      <>
+        <Harness />
+        <button type="button">Siguiente</button>
+      </>,
+    )
     const input = await findReadyCombobox(LABEL)
     await user.click(input)
     expect(input).toHaveAttribute('aria-expanded', 'true')
     await user.tab()
     expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toHaveFocus()
   })
 
   it('a11y: combobox con aria-controls a un listbox y descripción con contador + error', async () => {
+    const user = userEvent.setup()
     render(<Harness error="Elige entre 1 y 5 comunas" />)
     const input = await findReadyCombobox(LABEL)
+    expect(input).toHaveAttribute('aria-haspopup', 'listbox')
+    expect(screen.getByRole('alert')).toHaveTextContent('Elige entre 1 y 5 comunas')
+    // Base UI pone aria-controls mientras la lista está desplegada (ARIA 1.2).
+    await user.click(input)
     const listboxId = input.getAttribute('aria-controls')
     expect(listboxId).toBeTruthy()
     expect(document.getElementById(listboxId ?? '')).toHaveAttribute('role', 'listbox')
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription(/0 de 5 comunas elegidas.*Elige entre 1 y 5 comunas/)
-    expect(screen.getByRole('alert')).toHaveTextContent('Elige entre 1 y 5 comunas')
   })
 
   it('usa knownComunas para nombrar chips antes de que cargue el catálogo', () => {
@@ -334,14 +353,16 @@ describe('ComunaPicker', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('review #3: mousedown en el listbox (padding/scrollbar) no roba el foco del input', async () => {
+  it('review #3: elegir con el mouse no roba el foco del input ni cierra la lista (multi)', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     const input = await findReadyCombobox(LABEL)
     await user.click(input)
-    const listbox = screen.getByRole('listbox')
-    // fireEvent devuelve false si el handler llamó preventDefault.
-    expect(fireEvent.mouseDown(listbox)).toBe(false)
+    await user.click(screen.getByRole('option', { name: 'Macul' }))
+    await user.click(screen.getByRole('option', { name: 'Maipú' }))
+    expect(input).toHaveFocus()
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+    expect(chips()).toEqual(['Macul', 'Maipú'])
   })
 
   it('review #5: con el catálogo caído, el id del campo pasa a "Reintentar" (los forms lo enfocan)', async () => {
@@ -351,6 +372,94 @@ describe('ComunaPicker', () => {
     expect(retry).toHaveAttribute('id', 'comunaIds')
     document.getElementById('comunaIds')?.focus()
     expect(retry).toHaveFocus()
+  })
+})
+
+/** Clases del sistema anterior (Multicancha) que la variante Pizarra no debe dejar (AC1). */
+const LEGACY = /(^|[-:/ ])(tiza|losa|pasto|asfalto|superficie|cancha|cono|cono-texto|shadow-pintada|rounded-cancha)(\b|$)/
+
+function legacyOffenders(root: Element): string[] {
+  return [root, ...Array.from(root.querySelectorAll('*'))]
+    .filter((el) => LEGACY.test(el.getAttribute('class') ?? ''))
+    .map((el) => el.outerHTML.slice(0, 80))
+}
+
+describe('ComunaPicker variante Pizarra (SCRUM-136)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getComunas).mockResolvedValue(COMUNAS_FIXTURE)
+    vi.mocked(getCachedComunas).mockReturnValue(null)
+  })
+
+  function PizarraHarness({ initial = [], error }: { initial?: string[]; error?: string }) {
+    const [value, setValue] = useState<string[]>(initial)
+    return (
+      <main className="pz-app">
+        <ComunaPicker id="comunaIds" label={LABEL} value={value} onChange={setValue} hint="Elige hasta 5" error={error} variant="pizarra" />
+      </main>
+    )
+  }
+
+  it('AC1: sin clases del sistema anterior (cerrado, abierto con chips y con error); input pzl-input', async () => {
+    const user = userEvent.setup()
+    render(<PizarraHarness initial={['nunoa']} error="Elige entre 1 y 5 comunas" />)
+    const input = await findReadyCombobox(LABEL)
+    const root = document.querySelector('[data-variant="pizarra"]')
+    expect(root).not.toBeNull()
+    expect(input).toHaveClass('pzl-input')
+    expect(screen.getByText(LABEL)).toHaveClass('pzc-label')
+    expect(screen.getByRole('alert')).toHaveClass('pzl-error')
+    expect(legacyOffenders(root as Element)).toEqual([])
+
+    await user.click(input)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(legacyOffenders(root as Element)).toEqual([])
+    expect(document.querySelector('[data-slot="combobox-content"]')).toHaveClass('bg-popover', 'rounded-pz')
+  })
+
+  it('AC1: sin la prop de variante queda el estilo de siempre (Multicancha)', async () => {
+    render(<Harness />)
+    const input = await findReadyCombobox(LABEL)
+    expect(input).toHaveClass('rounded-cancha', 'border-tiza', 'bg-superficie')
+    expect(input.closest('[data-variant="default"]')).not.toBeNull()
+  })
+
+  it('AC2: busca, elige varias con teclado (aria-activedescendant), llega al máximo y quita chips', async () => {
+    const user = userEvent.setup()
+    render(<PizarraHarness initial={['la-florida', 'las-condes', 'macul']} />)
+    const input = await findReadyCombobox(LABEL)
+
+    await user.type(input, 'nun')
+    const nunoa = screen.getByRole('option', { name: 'Ñuñoa' })
+    expect(input).toHaveAttribute('aria-activedescendant', nunoa.id)
+    await user.keyboard('{Enter}')
+    expect(chips()).toEqual(['La Florida', 'Las Condes', 'Macul', 'Ñuñoa'])
+
+    await user.type(input, 'maip{Enter}')
+    expect(chips()).toHaveLength(5)
+    expect(liveRegion()).toHaveTextContent('Maipú agregada. Máximo 5 comunas')
+    expect(screen.getByRole('option', { name: 'Santiago' })).toHaveAttribute('aria-disabled', 'true')
+
+    await user.keyboard('{Escape}')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    await user.click(screen.getByRole('button', { name: 'Quitar Macul' }))
+    expect(chips()).toEqual(['La Florida', 'Las Condes', 'Ñuñoa', 'Maipú'])
+    expect(input).toHaveFocus()
+  })
+
+  it('AC5: los controles propios tienen foco visible con el anillo del tema y objetivo 44 px', async () => {
+    render(<PizarraHarness initial={['nunoa']} />)
+    await findReadyCombobox(LABEL)
+    const remove = screen.getByRole('button', { name: 'Quitar Ñuñoa' })
+    expect(remove).toHaveClass('h-11', 'w-11', 'focus-visible:outline-ring')
+  })
+
+  it('catálogo caído: alerta y Reintentar con estilo Pizarra', async () => {
+    vi.mocked(getComunas).mockRejectedValueOnce(new Error('red'))
+    render(<PizarraHarness />)
+    const retry = await screen.findByRole('button', { name: 'Reintentar' })
+    expect(retry).toHaveClass('bg-primary', 'text-primary-foreground')
+    expect(legacyOffenders(document.querySelector('[data-variant="pizarra"]') as Element)).toEqual([])
   })
 })
 
@@ -396,5 +505,18 @@ describe('ComunaSelect (selección única)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Quitar Macul' }))
     await waitFor(() => expect(onChangeSpy).toHaveBeenLastCalledWith(''))
+  })
+
+  it('elegir otra vez la comuna actual la mantiene y cierra la lista', async () => {
+    const user = userEvent.setup()
+    const onChangeSpy = vi.fn()
+    render(<SelectHarness onChangeSpy={onChangeSpy} />)
+    const input = await findReadyCombobox('Comuna')
+    await user.type(input, 'macul{Enter}')
+    await user.click(input)
+    await user.click(screen.getByRole('option', { name: 'Macul' }))
+    expect(onChangeSpy).toHaveBeenLastCalledWith('macul')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('list', { name: 'Comuna elegida' })).toHaveTextContent('Macul')
   })
 })

@@ -32,3 +32,20 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
   }
   globalThis.IntersectionObserver = IntersectionObserverMock as unknown as typeof IntersectionObserver
 }
+
+/*
+ * SCRUM-118: jsdom no implementa window.scrollTo (avisa "Not implemented" en consola).
+ * El detalle de cancha lo usa al abrir; en tests es un no-op.
+ */
+window.scrollTo = (() => undefined) as typeof window.scrollTo
+
+/*
+ * SCRUM-81: jsdom no implementa Canvas 2D (avisa "Not implemented" en consola) ni
+ * URL.createObjectURL. Sin canvas, `getContext` devuelve null como un navegador sin 2D; los
+ * tests del cartel usan un canvas falso (src/test/fakeCanvas.ts).
+ */
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
+if (typeof URL.createObjectURL !== 'function') {
+  URL.createObjectURL = () => 'blob:test'
+  URL.revokeObjectURL = () => undefined
+}

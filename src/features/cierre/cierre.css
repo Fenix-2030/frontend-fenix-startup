@@ -1,0 +1,631 @@
+/*
+ * SCRUM-198 · Cierre del partido (SPEC SCRUM-192 fila 3, dirección Pizarra). Tokens `--pz-*` de
+ * styles/pizarraTokens.css sobre la base `.pzc` (fondo carbón, foco amarillo). Sin animaciones
+ * propias: lo único que se mueve es la transición de color de los botones, que se apaga con
+ * `prefers-reduced-motion`. Objetivos táctiles ≥ 44 px.
+ */
+
+.pzr-wrap {
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+}
+
+.pzr-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--pz-amarillo);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.pzr-back:hover {
+  color: var(--pz-blanco);
+}
+
+.pzr-title {
+  margin: 6px 0 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 108%;
+  font-size: clamp(30px, 8.4vw, 40px);
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.pzr-title:focus-visible {
+  outline-offset: 6px;
+}
+
+.pzr-lead {
+  margin: 8px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.pzr-note {
+  margin: 14px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* ---------- Avisos ---------- */
+
+.pzr-alert {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.pzr-alert p {
+  margin: 0;
+}
+
+.pzr-info {
+  margin: 16px 0 0;
+  padding: 14px;
+  border: 2px dashed var(--pz-texto-2);
+  border-radius: 12px;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ---------- Cargar el resultado ---------- */
+
+.pzr-board {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 24px 0 0;
+  padding: 20px 12px;
+  border: 2px dashed var(--pz-texto-2);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzr-board__sep {
+  height: 1px;
+  background: var(--pz-gris);
+}
+
+.pzr-counter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.pzr-counter__team {
+  padding: 0;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pzr-counter__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pzr-counter__value {
+  min-width: 2ch;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: 64px;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzr-step {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 2px solid var(--pz-texto);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pz-texto);
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.pzr-step--plus {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pzr-step[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Marcador con escudos (espera y cartel) ---------- */
+
+.pzr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 20px 14px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzr-versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.pzr-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pzr-team__name {
+  max-width: 100%;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.pzr .pzr-team .pzb-escudo {
+  width: 72px;
+  height: 72px;
+  border: 4px solid var(--pz-texto);
+  background: var(--pz-tile);
+}
+
+.pzr .pzr-team[data-side='home'] .pzb-escudo {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-hueso);
+}
+
+.pzr .pzr-team .pzb-escudo__initials {
+  font-size: 28px;
+}
+
+.pzr-score {
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: clamp(40px, 13vw, 56px);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzr-score--text {
+  font-size: 22px;
+  text-transform: uppercase;
+  white-space: normal;
+}
+
+.pzr-score__dash {
+  color: var(--pz-amarillo);
+}
+
+.pzr-pill {
+  align-self: center;
+  padding: 6px 14px;
+  border: 2px dashed var(--pz-amarillo);
+  border-radius: 999px;
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* ---------- Los 3 pasos ---------- */
+
+.pzr-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzr-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.pzr-steps li[data-done='true'] {
+  color: var(--pz-texto);
+  font-weight: 600;
+}
+
+.pzr-steps__num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px dashed var(--pz-texto-2);
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.pzr-steps li[data-done='true'] .pzr-steps__num {
+  border: 0;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+/* ---------- Cartel de resultado ---------- */
+
+.pzr-cartel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 22px 14px 18px;
+  border: 2px solid var(--pz-texto);
+  border-radius: 12px;
+  background: var(--pz-tinta);
+}
+
+.pzr-cartel__eyebrow {
+  margin: 0;
+  /* Deja libre la esquina del sello. */
+  padding: 0 4px;
+  color: var(--pz-texto-2);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.pzr-cartel__headline {
+  margin: 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: clamp(32px, 11vw, 44px);
+  line-height: 0.95;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.pzr-cartel__winner {
+  display: block;
+  color: var(--pz-amarillo);
+}
+
+.pzr .pzr-cartel .pzb-escudo {
+  width: 76px;
+  height: 76px;
+}
+
+.pzr-cartel__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--pz-gris);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pzr-cartel__venue {
+  font-weight: 700;
+}
+
+.pzr-cartel__sub {
+  color: var(--pz-texto-2);
+}
+
+.pzr-cartel__brand {
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pzr-stamp {
+  align-self: center;
+  padding: 4px 10px;
+  border: 3px solid var(--pz-amarillo);
+  border-radius: 6px;
+  color: var(--pz-amarillo);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+
+.pzr-h2h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzr-h2h__label {
+  color: var(--pz-texto-2);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pzr-h2h__value {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* ---------- Marcadores distintos ---------- */
+
+.pzr-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0 0;
+}
+
+.pzr-report {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 10px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  text-align: center;
+}
+
+.pzr-report[data-who='rival'] {
+  border-color: var(--pz-naranja);
+}
+
+.pzr-report__label {
+  margin: 0;
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* El naranja sobre carbón claro da 3,8:1: marca el borde, no el texto de 12 px. */
+.pzr-report[data-who='rival'] .pzr-report__label {
+  color: var(--pz-texto);
+}
+
+.pzr-report__score {
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-size: clamp(32px, 11vw, 44px);
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzr-report__score--text {
+  font-size: 20px;
+  text-transform: uppercase;
+  white-space: normal;
+}
+
+.pzr-report__teams {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Acciones ---------- */
+
+.pzr-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.pzr-actions__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.pzr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 50px;
+  padding: 8px 16px;
+  border: 2px solid var(--pz-texto);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: 700 15px var(--pz-body);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.pzr-btn--primary {
+  min-height: 54px;
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 800 16px var(--pz-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pzr-btn--link {
+  min-height: 44px;
+  border-color: transparent;
+  color: var(--pz-texto-2);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pzr-btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Foco visible también sobre el blanco del diálogo de confirmación. */
+.pzr [role='dialog'] :focus-visible {
+  outline-color: var(--pz-tinta);
+}
+
+/* ---------- Carga ---------- */
+
+.pzr-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.pzr-skeleton__block {
+  height: 220px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzr-skeleton__line {
+  width: 70%;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--pz-carbon-claro);
+}
+
+/* ---------- Estado del cierre en el detalle del partido (AC-5) ---------- */
+
+.pzr-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 2px dashed var(--pz-texto-2);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzr-state[data-action='true'] {
+  border-color: var(--pz-naranja);
+}
+
+.pzr-state__tag {
+  margin: 0;
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzr-state__text {
+  margin: 0;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.pzr-state .pzr-btn {
+  align-self: stretch;
+}
+
+/* 320 px: los escudos arriba y el marcador en su propia fila, para que quepan nombres largos. */
+@media (max-width: 359px) {
+  .pzr-versus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
+
+  .pzr-versus .pzr-score {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzr-btn,
+  .pzr-step {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzr-board,
+  .pzr-card,
+  .pzr-report,
+  .pzr-h2h,
+  .pzr-state,
+  .pzr-alert {
+    border: 1px solid CanvasText;
+  }
+}

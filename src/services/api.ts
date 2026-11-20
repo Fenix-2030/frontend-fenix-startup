@@ -2,6 +2,8 @@
 export interface ApiFieldError {
   field: string
   message: string
+  /** Código de máquina opcional (p. ej. `OFFENSIVE_CONTENT` del muro, SCRUM-169). */
+  code?: string
 }
 
 /**
@@ -28,18 +30,22 @@ export class ApiError extends Error {
   readonly status?: number
   readonly errors: readonly ApiFieldError[]
   readonly kind: ApiErrorKind
+  /** Código de máquina del error (p. ej. `MATCH_NOT_FINISHED`, SCRUM-198), si el BE lo envía. */
+  readonly code?: string
 
   constructor(
     message: string,
     status?: number,
     errors: readonly ApiFieldError[] = [],
     kind: ApiErrorKind = 'http',
+    code?: string,
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.errors = errors
     this.kind = kind
+    this.code = code
   }
 
   /** true si el error es un fallo de red (fetch rechazó), no una respuesta del servidor. */
@@ -51,6 +57,7 @@ export class ApiError extends Error {
 interface ApiErrorBody {
   message?: unknown
   errors?: unknown
+  code?: unknown
 }
 
 export function getApiBaseUrl(): string {
@@ -74,14 +81,19 @@ function isApiFieldError(value: unknown): value is ApiFieldError {
   )
 }
 
-async function parseErrorBody(response: Response): Promise<{ message: string; errors: ApiFieldError[] }> {
+async function parseErrorBody(
+  response: Response,
+): Promise<{ message: string; errors: ApiFieldError[]; code?: string }> {
   const fallback = httpErrorMessage(response.status)
   try {
     const body = (await response.json()) as ApiErrorBody
     const message =
       typeof body?.message === 'string' && body.message.trim() !== '' ? body.message : fallback
     const errors = Array.isArray(body?.errors) ? body.errors.filter(isApiFieldError) : []
-    return { message, errors }
+    // El código viaja en el body o, como en el muro (SCRUM-169), dentro de `errors[]`.
+    const code =
+      typeof body?.code === 'string' && body.code !== '' ? body.code : errors.find((item) => item.code)?.code
+    return { message, errors, code }
   } catch {
     // Cuerpo no JSON o vacío (p. ej. 502 HTML de un proxy): mensaje amigable con el código.
   }
@@ -154,8 +166,8 @@ async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    const { message, errors } = await parseErrorBody(response)
-    throw new ApiError(message, response.status, errors)
+    const { message, errors, code } = await parseErrorBody(response)
+    throw new ApiError(message, response.status, errors, 'http', code)
   }
 
   return parseSuccessBody<T>(response)

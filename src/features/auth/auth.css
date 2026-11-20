@@ -1,0 +1,79 @@
+/*
+ * SCRUM-132 · Entrar y crear cuenta en Pizarra (mini-spec del triage, §1–§10).
+ * Se monta en `.pz-app.pzc.pzl` sobre canchas.css + lanzar.css; aquí solo va lo que falta,
+ * con tokens `--pz-*`. Sin animaciones nuevas.
+ */
+
+/* §1 · Columna única de 440 px. Sin dock: no hace falta el padding inferior de 132 px. */
+.pza-col {
+  max-width: 440px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+
+.pza-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.pza-head .pzc-detail__eyebrow {
+  margin-top: 16px;
+}
+
+/* §3 · Campos (FormField variant="pizarra"): sus estados viven en styles/pizarraForm.css (SCRUM-137). */
+
+/* §6 · Enviar a todo el ancho. */
+.pza-submit {
+  width: 100%;
+}
+
+.pza-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* §2 · Google: contenedor del botón oficial y separador "o con tu email". */
+.pza-google {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pza-google__button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.pza-google__button[aria-busy='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.pza-divider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pza-divider__line {
+  flex: 1;
+  height: 1px;
+  background: var(--pz-tile);
+}
+
+/* §7 · Cambio de página. */
+.pza-switch {
+  max-width: none;
+  text-align: center;
+}
+
+.pza-switch .pzl-link {
+  display: inline-flex;
+  align-items: center;
+}

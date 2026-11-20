@@ -1,0 +1,407 @@
+/*
+ * SCRUM-72 · Demo "1 · Arma tu equipo" (spec SCRUM-69, dirección Pizarra).
+ * Consume los tokens `--pz-*` de `.pz` (heroPizarra.css). Solo se animan transform, opacity y
+ * stroke-dashoffset (pathLength). `[data-static]` = versión de movimiento reducido: mismo
+ * contenido, sin animaciones.
+ */
+.pz-demo {
+  /* El alto lo reserva el contenedor `.pz-demo-slot` de Landing (demoSlot.css). */
+  padding: clamp(48px, 8vw, 96px) var(--pz-gutter);
+  border-top: 1px solid color-mix(in srgb, var(--pz-amarillo) 18%, transparent);
+}
+
+.pz-demo__inner {
+  display: grid;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.pz-demo__head {
+  max-width: 640px;
+}
+
+.pz-demo__skip {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 10px 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pz-demo__play {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 900px) {
+  .pz-demo__play {
+    grid-template-columns: minmax(280px, 360px) 1fr;
+    align-items: start;
+  }
+}
+
+/* ---------- Controles ---------- */
+
+.pz-demo__controls {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pz-demo__label {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pz-texto-2);
+}
+
+.pz-demo__input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--pz-carbon-claro);
+  border-radius: 12px;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  font: 600 17px var(--pz-body);
+}
+
+.pz-demo__input::placeholder {
+  color: var(--pz-gris);
+}
+
+.pz-demo__sport {
+  justify-self: start;
+}
+
+.pz-demo__sport .pz-sport__btn {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+
+.pz-demo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.pz-demo__add,
+.pz-demo__example,
+.pz-demo__again {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font: 700 15px var(--pz-body);
+  cursor: pointer;
+}
+
+.pz-demo__add {
+  border: 0;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pz-demo__example,
+.pz-demo__again {
+  border: 2px solid color-mix(in srgb, var(--pz-texto) 85%, transparent);
+  background: transparent;
+  color: var(--pz-texto);
+}
+
+.pz-demo__again {
+  justify-self: start;
+}
+
+.pz-demo__meter {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--pz-texto-2);
+}
+
+.pz-demo__meter strong {
+  color: var(--pz-texto);
+}
+
+.pz-demo__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--pz-tile);
+}
+
+/* ---------- Cancha ---------- */
+
+.pz-demo__field {
+  position: relative;
+  aspect-ratio: 1000 / 600;
+  min-width: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pz-carbon-claro) 55%, var(--pz-carbon));
+}
+
+.pz-demo__court {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pz-demo__lines path {
+  fill: none;
+  stroke: var(--pz-amarillo);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.pz-demo[data-in] .pz-demo__lines path {
+  animation: pz-demo-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.pz-demo__lines path:nth-child(n + 3) {
+  animation-delay: 120ms;
+}
+
+@keyframes pz-demo-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.pz-demo__shield {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 12%, 88px);
+  aspect-ratio: 1;
+  border: 3px solid var(--pz-amarillo);
+  border-radius: 50% 50% 46% 46% / 40% 40% 60% 60%;
+  background: var(--pz-carbon);
+  color: var(--pz-amarillo);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 110%;
+  font-size: clamp(16px, 2.4vw, 28px);
+  transform: translate(-50%, -50%);
+}
+
+.pz-demo[data-done] .pz-demo__shield {
+  animation: pz-demo-stampin 650ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.pz-demo__chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pz-demo__chip,
+.pz-demo__slot {
+  position: absolute;
+  width: clamp(32px, 8%, 52px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* SCRUM-117 (QA): bajo 360 px de viewport la cancha mide < 308 px y las fichas de 32 px de JP y CR
+   (30 px entre centros a 320 px) se tocaban. Ahí la ficha baja a 28 px (CHIP_PX.compact, demo.ts). */
+@media (max-width: 359.98px) {
+  .pz-demo__chip,
+  .pz-demo__slot {
+    width: 28px;
+  }
+}
+
+.pz-demo__chip-in {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  font-family: var(--pz-display);
+  font-weight: 800;
+  font-size: clamp(11px, 1.4vw, 16px);
+  box-shadow: 0 8px 18px var(--pz-sombra);
+}
+
+.pz-demo[data-in] .pz-demo__chip-in {
+  /* Cada ficha "vuela" desde la banca a su puesto (spring con rebote, 650 ms). */
+  animation: pz-demo-fly 650ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.pz-demo__chip[data-captain] .pz-demo__chip-in {
+  box-shadow:
+    0 0 0 3px var(--pz-amarillo),
+    0 8px 18px var(--pz-sombra);
+}
+
+.pz-demo__ribbon {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.pz-demo[data-done] .pz-demo__ribbon {
+  animation: pz-demo-bounce 500ms 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.pz-demo__slot {
+  border: 2px dashed color-mix(in srgb, var(--pz-amarillo) 70%, transparent);
+  border-radius: 50%;
+}
+
+.pz-demo__stamp {
+  /* En la mitad rival (vacía): el sello nunca tapa fichas. */
+  left: auto;
+  right: 4%;
+  top: 7%;
+  opacity: 1;
+  font-size: clamp(11px, 2.2vw, 24px);
+  transform: rotate(-8deg);
+}
+
+.pz-demo[data-done] .pz-demo__stamp {
+  animation: pz-demo-stamp 600ms 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes pz-demo-fly {
+  from {
+    opacity: 0;
+    transform: translateY(140%) scale(0.4);
+  }
+}
+
+@keyframes pz-demo-bounce {
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes pz-demo-stampin {
+  from {
+    transform: translate(-50%, -50%) scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes pz-demo-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.8);
+  }
+}
+
+/* ---------- Final ---------- */
+
+.pz-demo__final {
+  display: grid;
+  gap: 4px;
+  max-width: 640px;
+}
+
+.pz-demo__card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  box-shadow: 0 18px 40px var(--pz-sombra);
+}
+
+.pz-demo[data-done]:not([data-static]) .pz-demo__card {
+  animation: pz-demo-fly 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pz-demo__card-shield {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--pz-carbon);
+  color: var(--pz-amarillo);
+  font-family: var(--pz-display);
+  font-weight: 900;
+}
+
+.pz-demo__card-name {
+  margin: 0;
+  font-family: var(--pz-display);
+  font-weight: 800;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.pz-demo__card-meta {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--pz-gris);
+}
+
+.pz-demo__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Versión estática (reducir movimiento, ?reduced=1, poca altura) ---------- */
+
+.pz-demo[data-static] .pz-demo__lines path {
+  stroke-dashoffset: 0;
+}
+
+.pz-demo[data-static] *,
+.pz-demo[data-static] *::before,
+.pz-demo[data-static] *::after {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pz-demo .pz-demo__lines path {
+    stroke-dashoffset: 0;
+  }
+
+  .pz-demo *,
+  .pz-demo *::before,
+  .pz-demo *::after {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .pz-demo__lines path {
+    stroke: CanvasText;
+  }
+}

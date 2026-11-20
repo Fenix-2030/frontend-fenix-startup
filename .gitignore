@@ -5,6 +5,10 @@ node_modules/
 dist/
 coverage/
 
+# Lighthouse CI (SCRUM-182): reportes locales y del job
+.lighthouseci/
+lhci-report/
+
 # Variables de entorno (nunca commitear)
 .env
 .env.local

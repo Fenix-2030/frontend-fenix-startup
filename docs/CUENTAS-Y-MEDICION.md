@@ -91,6 +91,17 @@ Cambiar una variable `VITE_…` obliga a volver a desplegar el frontend.
    - En ambas: **Configuración avanzada → Configuración de consentimiento → Requerir consentimiento
      adicional** → `ad_storage`. Así el Pixel solo corre si la persona aceptó cookies.
 
+**Eventos de la landing (contrato SCRUM-87, decisión del founder 2026-11-04):**
+- `hero_scroll`: un solo evento; la profundidad llega en el parámetro `percent` (25, 50, 75 o 100),
+  una vez por umbral y visita. El evento llega siempre al `dataLayer` (con o sin consentimiento); el
+  consentimiento lo aplican las etiquetas de GTM por Consent Mode, así que la etiqueta GA4/Pixel debe
+  seguir requiriéndolo. No existen `hero_scroll_25/50/75/100`. En GTM:
+  variable de capa de datos `percent`, activador de evento personalizado `hero_scroll` y, en GA4,
+  parámetro `percent` = `{{percent}}`.
+- `cta_crear_cuenta` y `cta_login`: parámetros `location` y `placement`. `location = landing` solo con
+  `placement = cierre`; el resto (`inicio`, `final`, `barra`, `cabecera`) lleva `location = hero`.
+  Revisa que ningún activador filtre `location = hero` si debe contar también los CTA del cierre.
+
 Las etiquetas de Google respetan el Consent Mode solas. Prueba con **Vista previa** (Tag
 Assistant): antes de aceptar el banner no debe aparecer ninguna cookie `_ga` ni `_fbp`; al
 aceptar, sí. Cuando todo cuadre → **Enviar → Publicar**.

@@ -1,10 +1,9 @@
 import { trackAuth } from '../analytics/events'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ROUTES } from '../constants/routes'
+import { postAuthPath } from '../features/invitacion/pendingInvite'
 import { useAuth } from '../context/auth-context'
 import { errorMessage } from '../utils/errors'
-import { Banner } from './ui/Banner'
 import { loadGoogleScript } from './googleScript'
 
 const GOOGLE_FALLBACK_ERROR = 'No pudimos entrar con Google. Intenta de nuevo o usa tu email.'
@@ -43,7 +42,8 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
         const result = await loginWithGoogle(response.credential)
         trackAuth('google', result.isNewUser)
         onSuccess?.(result)
-        navigate(ROUTES.home, { replace: true })
+        // SCRUM-194: con una invitación pendiente se vuelve a `/i/:token`; si no, al muro.
+        navigate(postAuthPath(), { replace: true })
       } catch (err) {
         setError(errorMessage(err, GOOGLE_FALLBACK_ERROR))
         setBusy(false)
@@ -95,21 +95,16 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
   }, [clientId, mode])
 
   return (
-    <div className="mb-6">
+    <div className="pza-google">
       {error ? (
-        <Banner className="mb-4" role="alert">
-          {error}
-        </Banner>
+        <div role="alert" className="pzl-alert">
+          <p className="pzl-alert__text">{error}</p>
+        </div>
       ) : null}
-      <div
-        ref={containerRef}
-        aria-busy={busy}
-        className={`flex min-h-11 w-full justify-center ${busy ? 'pointer-events-none opacity-60' : ''}`}
-        data-testid="google-signin"
-      />
-      <div className="mt-6 flex items-center gap-3 text-sm text-tiza" aria-hidden="true">
-        <span className="h-px flex-1 bg-borde" />o con tu email
-        <span className="h-px flex-1 bg-borde" />
+      <div ref={containerRef} aria-busy={busy} className="pza-google__button" data-testid="google-signin" />
+      <div className="pza-divider" aria-hidden="true">
+        <span className="pza-divider__line" />o con tu email
+        <span className="pza-divider__line" />
       </div>
     </div>
   )

@@ -1,0 +1,21 @@
+/*
+ * SCRUM-137 · Estados de `FormField variant="pizarra"` (antes en features/auth/auth.css, SCRUM-132 §3).
+ * Lo importa FormField.tsx, así que viaja con el componente a cualquier pantalla: no depende de
+ * AuthLayout ni de un ancestro `.pzl`. La base del campo (`.pzl-field`, `.pzl-input`, `.pzl-error`)
+ * sigue en features/desafios/lanzar.css (moverla cambiaría la cascada de `.pzl-field.pzl-panel`) y
+ * los tokens `--pz-*` en styles/pizarraTokens.css. Los selectores no dependen del orden de carga.
+ */
+.pzl-input[aria-invalid='true'] {
+  border: 2px solid var(--pz-amarillo);
+}
+
+.pzl-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Doble clase: no depende del orden en el bundle frente a `.pzl-input { padding }` de lanzar.css. */
+.pzl-input.pza-textarea {
+  min-height: 96px;
+  padding: 12px;
+}

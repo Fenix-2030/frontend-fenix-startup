@@ -6,10 +6,8 @@ import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { listVenues } from '../services/venues'
 import type { VenueSummary } from '../services/venues'
+import { noVenuesText } from '../features/desafios/lanzar'
 import { errorMessage } from '../utils/errors'
-import { Spinner } from './Spinner'
-import { VenueImage } from './VenueImage'
-import { FIELD_ERROR_CLASS, RADIO_CARD_CLASS, RADIO_INPUT_CLASS, buttonClass, chipClass } from './ui/styles'
 
 /** 10 por página: la lista va debajo del horario y no debe esconder el botón Siguiente. */
 export const MATCH_VENUES_PAGE_SIZE = 10
@@ -43,7 +41,7 @@ function isForTeamIdRejected(error: unknown): boolean {
 }
 
 /**
- * Selección de cancha para el partido (SCRUM-32): `listVenues({forTeamId, sport})`
+ * Selección de cancha para el partido (SCRUM-32, re-vestida en Pizarra por SCRUM-80): `listVenues({forTeamId, sport})`
  * (SCRUM-47 ordena primero las canchas en las comunas del equipo y marca
  * `inTeamComunas`). Tolera un BE sin SCRUM-47: sin `inTeamComunas` no hay badge
  * y, si `forTeamId` es rechazado, se reintenta sin él.
@@ -159,48 +157,41 @@ export function MatchVenuePicker({
   const visible = pinned ? [pinned, ...results] : results
 
   return (
-    <div className="space-y-3">
+    <div className="pzl-panel">
       {current?.error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-cancha border-l-4 border-cono bg-superficie px-3 py-2.5 text-sm font-semibold text-cono-texto shadow-pintada"
-        >
-          {current.error}
-          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className={buttonClass('danger', { size: 'sm' })}>
+        <div role="alert" className="pzl-alert">
+          <p className="pzl-alert__text">{current.error}</p>
+          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="pzl-alert__action">
             Reintentar
           </button>
         </div>
       ) : null}
 
-      {current === null ? <Spinner label="Cargando canchas" /> : null}
+      {current === null ? (
+        <p role="status" className="pzc-muted">
+          Cargando canchas…
+        </p>
+      ) : null}
 
       {current !== null && current.error === null && current.venues.length === 0 ? (
-        <div className="rounded-cancha border-2 border-dashed border-borde bg-superficie p-4 text-center text-base text-asfalto">
-          <p>No hay canchas de {sportLabel} registradas</p>
-          {/* En otra pestaña: no se pierde el avance de la propuesta. */}
-          <Link
-            to={ROUTES.venuesNew}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`mt-2 ${buttonClass('link')}`}
-          >
-            Registrar cancha <span className="text-sm font-normal text-tiza no-underline">(se abre en otra pestaña)</span>
+        <div className="pzc-box">
+          <p className="pzc-muted">{noVenuesText(sportLabel)}</p>
+          {/* En otra pestaña: no se pierde el cartel. */}
+          <Link to={ROUTES.venuesNew} target="_blank" rel="noopener noreferrer" className="pzc-secondary">
+            Registra una cancha <span className="pzc-sr">(se abre en otra pestaña)</span>
           </Link>
         </div>
       ) : null}
 
       {visible.length > 0 ? (
-        <fieldset aria-describedby={error ? errorId : undefined}>
-          <legend className="sr-only">Cancha</legend>
-          <ul className="space-y-2">
+        <fieldset className="pzl-field" aria-describedby={error ? errorId : undefined}>
+          <legend className="pzc-label">Canchas de {sportLabel}</legend>
+          <ul className="pzl-options">
             {visible.map((venue) => {
               const inputId = `venue-option-${venue.id}`
               const detailId = `venue-detail-${venue.id}`
               return (
-                <li
-                  key={venue.id}
-                  className={`items-start ${RADIO_CARD_CLASS}`}
-                >
+                <li key={venue.id} className="pzl-option">
                   <input
                     id={inputId}
                     type="radio"
@@ -210,31 +201,17 @@ export function MatchVenuePicker({
                     onChange={() => onSelect(venue)}
                     disabled={disabled}
                     aria-describedby={detailId}
-                    className={`mt-3 ${RADIO_INPUT_CLASS}`}
+                    className="pzc-sr"
                   />
-                  <span aria-hidden="true" className="shrink-0">
-                    <VenueImage src={venue.photos[0]} alt="" className="h-12 w-12 rounded-cancha" />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    {/* El ::after del label cubre toda la card: clic en cualquier parte elige la cancha. */}
-                    <label
-                      htmlFor={inputId}
-                      className="block cursor-pointer text-base font-bold break-words text-asfalto after:absolute after:inset-0 after:content-['']"
-                    >
+                  <div className="pzl-option__body">
+                    <label htmlFor={inputId} className="pzl-option__name">
                       {venue.name}
                     </label>
-                    <div id={detailId} className="space-y-1">
-                      {venue === pinned ? <p className="text-sm font-semibold text-cancha">Elegida</p> : null}
-                      {venue.inTeamComunas === true ? (
-                        <span className={chipClass('pasto')}>
-                          En tus comunas
-                        </span>
-                      ) : null}
-                      <p className="text-sm break-words text-tiza">
-                        {venue.comuna ? `${venue.comuna.nombre} · ${venue.city}` : venue.city}
-                      </p>
-                      <p className="text-sm break-words text-tiza">{venue.address}</p>
-                    </div>
+                    <p id={detailId} className="pzl-option__meta">
+                      {venue === pinned ? 'Elegida · ' : null}
+                      {venue.inTeamComunas === true ? <span className="pzl-option__shared">En tus comunas · </span> : null}
+                      {venue.comuna ? `${venue.comuna.nombre} · ${venue.city}` : venue.city} · {venue.address}
+                    </p>
                   </div>
                 </li>
               )
@@ -244,18 +221,18 @@ export function MatchVenuePicker({
       ) : null}
 
       {error ? (
-        <p id={errorId} role="alert" className={FIELD_ERROR_CLASS}>
+        <p id={errorId} role="alert" className="pzl-error">
           {error}
         </p>
       ) : null}
 
-      {current !== null && current.venues.length > 0 && hasMore ? (
-        <div className="flex justify-center">
+      {hasMore ? (
+        <div className="pzc-more">
           <button
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore || disabled}
-            className={buttonClass('secondary')}
+            className="pzc-secondary"
           >
             {loadingMore ? 'Cargando…' : 'Cargar más'}
           </button>

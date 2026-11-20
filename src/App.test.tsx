@@ -26,22 +26,20 @@ function renderRoutes(path: string) {
 describe('App', () => {
   it('renderiza la Home a través del router con la sesión restaurada por refresh', async () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Fénix' })).toBeInTheDocument()
-    expect(await screen.findByText('Hola, usuario')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Mis equipos' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola\./ })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Mis equipos' }).length).toBeGreaterThan(0)
   })
 })
 
 describe('router (createMemoryRouter por test)', () => {
   it('renderiza la Home en la ruta raíz', async () => {
     renderRoutes('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'Fénix' })).toBeInTheDocument()
-    expect(await screen.findByText('Hola, usuario')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola\./ })).toBeInTheDocument()
   })
 
   it('redirige rutas desconocidas a la Home', async () => {
     renderRoutes('/ruta-inexistente')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Fénix' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola\./ })).toBeInTheDocument()
   })
 
   it('renderiza la página de login en /login', async () => {

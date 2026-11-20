@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
+import { clearPendingInvite, rememberPendingInvite } from '../features/invitacion/pendingInvite'
 import { ApiError } from '../services/api'
 import { loginWithGoogle, refresh } from '../services/auth'
 import { GoogleSignIn } from './GoogleSignIn'
@@ -44,7 +45,8 @@ function renderAt(mode: 'signin' | 'signup' = 'signin', onSuccess = vi.fn()) {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<GoogleSignIn mode={mode} onSuccess={onSuccess} />} />
-          <Route path="/" element={<p>Inicio</p>} />
+          <Route path="/muro" element={<p>Inicio</p>} />
+          <Route path="/i/:token" element={<p>Invitación pendiente</p>} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -93,7 +95,7 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(gsi.renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ text: 'signup_with' }))
   })
 
-  it('al elegir la cuenta envía el ID token al backend, avisa el resultado y entra a la Home', async () => {
+  it('al elegir la cuenta envía el ID token al backend, avisa el resultado y entra al muro (SCRUM-172)', async () => {
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
     installFakeGsi()
     vi.mocked(loginWithGoogle).mockResolvedValue({ user: ana, accessToken: 'at', isNewUser: true })
@@ -107,6 +109,20 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(onSuccess).toHaveBeenCalledWith({ isNewUser: true })
     // SCRUM-54: alta con Google medida como sign_up, sin datos personales.
     expect(window.dataLayer).toContainEqual({ event: 'sign_up', method: 'google' })
+  })
+
+  it('SCRUM-194: con una invitación pendiente, tras entrar vuelve a /i/:token en vez del muro', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
+    installFakeGsi()
+    vi.mocked(loginWithGoogle).mockResolvedValue({ user: ana, accessToken: 'at', isNewUser: false })
+    rememberPendingInvite('HB-7K2M')
+    const user = userEvent.setup()
+    renderAt()
+
+    await user.click(await screen.findByRole('button', { name: 'Continuar con Google' }))
+
+    expect(await screen.findByText('Invitación pendiente')).toBeInTheDocument()
+    clearPendingInvite()
   })
 
   it('si el backend rechaza (p. ej. correo unido a otra cuenta) muestra su mensaje y no navega', async () => {
@@ -136,5 +152,25 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     })
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el botón de Google')
+  })
+
+  it('SCRUM-132: el error se muestra en la alerta Pizarra y el botón queda en su contenedor con el separador', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
+    installFakeGsi()
+    vi.mocked(loginWithGoogle).mockRejectedValue(new ApiError('Este correo ya está vinculado a otra cuenta de Google.', 409))
+    const user = userEvent.setup()
+    renderAt()
+
+    const button = await screen.findByRole('button', { name: 'Continuar con Google' })
+    const container = screen.getByTestId('google-signin')
+    expect(container.className).toBe('pza-google__button')
+    expect(container).toHaveAttribute('aria-busy', 'false')
+    expect(screen.getByText('o con tu email')).toHaveAttribute('aria-hidden', 'true')
+
+    await user.click(button)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.className).toBe('pzl-alert')
+    expect(container).toHaveAttribute('aria-busy', 'false')
   })
 })

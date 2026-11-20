@@ -1,0 +1,298 @@
+/*
+ * SCRUM-125 · Bandeja de El Desafío, dirección A "Pizarra" (SPEC SCRUM-78 §1 "Bandeja", §2, §5–§7).
+ * Se monta dentro de `.pz-app.pzc` (tokens `--pz-*` y base de canchas.css). Sin animaciones salvo
+ * el pulso del esqueleto (3 ciclos); con "reducir movimiento" o versión 2D, nada se mueve.
+ * Contraste (SPEC §6): texto #F4F1EA/#D5D0C6 sobre carbón y carbón claro, tinta sobre amarillo.
+ */
+
+.pzb-section {
+  max-width: 880px;
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+
+.pzb-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 8px 0 24px;
+}
+
+.pzb-head .pzc-secondary {
+  white-space: normal;
+  text-align: center;
+}
+
+/* ---------- Pestañas (§7) ---------- */
+
+.pzb-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1.5px solid var(--pz-tile);
+}
+
+.pzb-tab {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  margin-bottom: -1.5px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--pz-texto-2);
+  font: 600 15px var(--pz-body);
+  cursor: pointer;
+}
+
+.pzb-tab:hover {
+  color: var(--pz-texto);
+}
+
+.pzb-tab[aria-selected='true'] {
+  border-bottom-color: var(--pz-amarillo);
+  color: var(--pz-texto);
+  font-weight: 700;
+}
+
+/* 320 px: las tres pestañas (con contador) caben sin scroll horizontal. */
+@media (max-width: 399px) {
+  .pzb-tabs {
+    gap: 0;
+  }
+
+  .pzb-tab {
+    flex: 1 1 auto;
+    gap: 6px;
+    padding: 0 4px;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 640px) {
+  .pzb-tab {
+    flex: 0 0 auto;
+    padding: 0 20px;
+    font-size: 16px;
+  }
+}
+
+.pzb-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 800 13px var(--pz-body);
+}
+
+.pzb-panel {
+  padding-top: 20px;
+}
+
+.pzb-panel:focus-visible {
+  outline-offset: 6px;
+}
+
+/* ---------- Filas ---------- */
+
+.pzb-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzb-row {
+  display: block;
+  padding: 14px 16px 16px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 16px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  text-decoration: none;
+}
+
+.pzb-row:hover {
+  border-color: var(--pz-texto-2);
+}
+
+.pzb-row[data-tone='desafio'] {
+  border: 2px solid var(--pz-amarillo);
+}
+
+.pzb-row__visual {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pzb-row__top {
+  display: flex;
+}
+
+.pzb-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 999px;
+  color: var(--pz-texto-2);
+  font: 700 13px var(--pz-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pzb-tag[data-tone='desafio'] {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pzb-row__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+}
+
+.pzb-versus {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.pzb-vs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 900 13px var(--pz-display);
+  font-stretch: 108%;
+}
+
+.pzb-escudo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border: 2px solid var(--pz-tinta);
+  border-radius: 50%;
+  background: var(--pz-blanco);
+}
+
+.pzb-escudo__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pzb-escudo__initials {
+  color: var(--pz-tinta);
+  font: 900 15px var(--pz-display);
+  font-stretch: 100%;
+}
+
+.pzb-row__info {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pzb-row__teams {
+  font: 800 17px var(--pz-display);
+  font-stretch: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pzb-row__vs-text {
+  color: var(--pz-texto-2);
+  font-weight: 600;
+}
+
+.pzb-row__meta {
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.pzb-row__note {
+  margin-top: 4px;
+  color: var(--pz-texto);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.pzb-row[data-tone='desafio'] .pzb-row__note {
+  color: var(--pz-amarillo);
+}
+
+/* ---------- Carga: esqueleto de filas, pulso de 3 ciclos (§2, §3) ---------- */
+
+.pzb-skeleton {
+  display: grid;
+  gap: 12px;
+}
+
+.pzb-skel {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  height: 104px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--pz-carbon-claro);
+  animation: pzb-pulse 1.1s ease-in-out 3;
+}
+
+.pzb-skel__shields {
+  flex: none;
+  width: 110px;
+  height: 46px;
+  border-radius: 23px;
+  background: var(--pz-carbon);
+}
+
+.pzb-skel__lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pzb-skel__line--short {
+  width: 35%;
+}
+
+@keyframes pzb-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzb-skel {
+    animation: none;
+  }
+}

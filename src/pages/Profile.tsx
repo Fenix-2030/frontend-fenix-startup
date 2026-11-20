@@ -1,13 +1,15 @@
+import '../styles/pizarraTokens.css'
+import '../features/canchas/canchas.css'
+import '../features/desafios/lanzar.css'
+import '../features/perfil/perfil.css'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
 import { Spinner } from '../components/Spinner'
-import { Banner } from '../components/ui/Banner'
-import { Button } from '../components/ui/Button'
-import { CourtHeader, Page } from '../components/ui/CourtHeader'
-import { CARD_CLASS } from '../components/ui/styles'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { useMotionMode } from '../features/canchas/useMotionMode'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX, sameComunaIds } from '../services/comunas'
@@ -22,6 +24,7 @@ type ProfileState =
   | { status: 'error'; message: string }
   | { status: 'ready'; me: Me }
 
+const HEADING_ID = 'profile-heading'
 const LOAD_ERROR = 'No pudimos cargar tu perfil. Intenta de nuevo en unos minutos.'
 const SAVE_ERROR = 'No pudimos guardar tus comunas. Intenta de nuevo en unos minutos.'
 export const NO_COMUNAS_NOTICE = 'Agrega tus comunas para recibir sugerencias de rivales'
@@ -31,6 +34,7 @@ export const SAVE_SUCCESS = 'Guardamos tus comunas'
 export function Profile() {
   const { accessToken, updateUser } = useAuth()
   const logoutOn401 = useLogoutOn401()
+  const mode = useMotionMode()
   const [state, setState] = useState<ProfileState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
   const [comunaIds, setComunaIds] = useState<string[]>([])
@@ -116,47 +120,59 @@ export function Profile() {
   }
 
   return (
-    <Page
-      width="form"
-      overlap
-      header={<CourtHeader width="form" overlap back={{ to: ROUTES.home, label: 'Inicio' }} title="Mi perfil" />}
-    >
-      <div className={`p-5 sm:p-6 ${CARD_CLASS}`}>
-        {state.status === 'loading' ? <Spinner label="Cargando tu perfil" /> : null}
+    <main className="pz-app pzc pzl" data-mode={mode}>
+      <section className="pzc-detail pzp-col" aria-labelledby={HEADING_ID}>
+        <Link to={ROUTES.home} className="pzc-back">
+          <span aria-hidden="true">←</span> Inicio
+        </Link>
+        <div className="pzp-head">
+          <p className="pzc-eyebrow pzc-detail__eyebrow">Fénix</p>
+          <h1 id={HEADING_ID} className="pzl-title">
+            Mi perfil
+          </h1>
+        </div>
+
+        {state.status === 'loading' ? <Spinner label="Cargando tu perfil" tone="pizarra" /> : null}
 
         {state.status === 'error' ? (
-          <Banner
-            onRetry={() => {
-              setState({ status: 'loading' })
-              setReloadKey((key) => key + 1)
-            }}
-          >
-            {state.message}
-          </Banner>
+          <div role="alert" className="pzl-alert">
+            <p className="pzl-alert__text">{state.message}</p>
+            <button
+              type="button"
+              className="pzl-alert__action"
+              onClick={() => {
+                setState({ status: 'loading' })
+                setReloadKey((key) => key + 1)
+              }}
+            >
+              Reintentar
+            </button>
+          </div>
         ) : null}
 
         {state.status === 'ready' ? (
-          <>
-            <dl className="mb-6 divide-y-2 divide-losa">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-3">
-                <dt className="text-base text-tiza">Nombre</dt>
-                <dd className="min-w-0 text-base font-bold break-words">{state.me.nombre}</dd>
+          <div className="pzl-panel">
+            <dl className="pzp-data">
+              <div className="pzp-data__row">
+                <dt>Nombre</dt>
+                <dd>{state.me.nombre}</dd>
               </div>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-3">
-                <dt className="text-base text-tiza">Email</dt>
-                <dd className="min-w-0 text-base font-bold break-all">{state.me.email}</dd>
+              <div className="pzp-data__row">
+                <dt>Email</dt>
+                <dd>{state.me.email}</dd>
               </div>
             </dl>
 
-            {state.me.comunas.length === 0 ? (
-              <Banner tone="warning" role={null} className="mb-4">
-                {NO_COMUNAS_NOTICE}
-              </Banner>
+            {state.me.comunas.length === 0 ? <p className="pzp-notice">{NO_COMUNAS_NOTICE}</p> : null}
+
+            {saveError ? (
+              <div role="alert" className="pzl-alert">
+                <p className="pzl-alert__text">{saveError}</p>
+              </div>
             ) : null}
 
-            {saveError ? <Banner className="mb-4">{saveError}</Banner> : null}
-
-            <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
+            <form ref={formRef} onSubmit={handleSubmit} noValidate className="pzl-panel">
+              {/* SCRUM-136 · ComunaPicker en variante Pizarra (Combobox de Base UI): sin la tarjeta hueso. */}
               <ComunaPicker
                 id="comunaIds"
                 label="Comunas donde juegas"
@@ -170,20 +186,50 @@ export function Profile() {
                 hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
                 error={fieldError ?? undefined}
                 disabled={saving}
+                variant="pizarra"
               />
-              <p role="status" className="min-h-6 text-base font-bold text-pasto">
+              <p role="status" className="pzp-success">
                 {success ? SAVE_SUCCESS : ''}
               </p>
-              <Button type="submit" disabled={!dirty || saving} size="lg" block>
+              <button type="submit" disabled={!dirty || saving} className="pzc-cta pzp-submit">
                 {saving ? 'Guardando…' : 'Guardar'}
-              </Button>
+              </button>
             </form>
-          </>
+          </div>
         ) : null}
-      </div>
-      <div className="mt-4 flex justify-center">
-        <CookieSettingsButton />
-      </div>
-    </Page>
+
+        {/*
+          SCRUM-225 · Acceso a "¿Cuándo puedes jugar?". Es un enlace fijo: el perfil no consulta la
+          disponibilidad, así que una falla de ese endpoint no lo afecta. No se pinta durante la
+          carga para que no salte de lugar cuando llegan los datos (CLS); con error sí queda.
+        */}
+        {state.status === 'loading' ? null : (
+          <Link to={ROUTES.availability} className="pzp-link">
+            <span className="pzp-link__body">
+              <span className="pzp-link__title">Mi disponibilidad</span>
+              <span className="pzp-link__text">Marca cuándo puedes jugar. Solo la ven tus equipos.</span>
+            </span>
+            <svg
+              aria-hidden="true"
+              className="pzp-link__icon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        )}
+
+        <div className="pzp-cookies">
+          <CookieSettingsButton variant="pizarra" />
+        </div>
+      </section>
+    </main>
   )
 }

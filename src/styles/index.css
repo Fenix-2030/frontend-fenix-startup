@@ -20,6 +20,8 @@
   --color-tiza: #5a6169;
   --color-borde: #d5d9dd;
   --color-sombra: #c9ced3;
+  /* SCRUM-137 (D6): fondo base de la app en Pizarra; mismo valor que --pz-carbon (pizarraTokens.css). */
+  --color-pizarra: #2b2f33;
 
   --font-sans: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -39,9 +41,43 @@
   --text-sm--line-height: 1.45;
 }
 
+/*
+ * SCRUM-179 · Puente shadcn/ui → Tailwind. Los valores viven en pizarraTokens.css dentro de
+ * `.pz-app` (tema Pizarra); aquí solo se nombran las utilidades. Nombres propios para el radio
+ * (`rounded-pz`) y la tipografía (`font-pz-heading`, `font-pz-body`) para no tocar la escala
+ * de Tailwind que ya usa la app.
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --radius-pz: var(--radius);
+  --font-pz-heading: var(--font-heading);
+  --font-pz-body: var(--font-body);
+}
+
 @layer base {
+  /* SCRUM-137: carbón antes de que monte React (sin destello claro); las pantallas
+     Multicancha pintan su propio fondo losa en su <main>. */
   html {
-    background-color: var(--color-losa);
+    background-color: var(--color-pizarra);
     color: var(--color-asfalto);
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;

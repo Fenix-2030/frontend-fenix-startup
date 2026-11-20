@@ -7,6 +7,8 @@ export default mergeConfig(
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // SCRUM-137: el resto del CSS sigue sin procesarse; solo `?raw` llega con su texto (tests de contrato CSS).
+      css: { include: [/\.css\?raw$/] },
       include: ['src/**/*.test.{ts,tsx}'],
       coverage: {
         provider: 'v8',

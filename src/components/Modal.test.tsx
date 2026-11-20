@@ -195,11 +195,14 @@ describe('Modal', () => {
 
     const input = screen.getByLabelText('campo')
     input.focus()
-    await user.click(screen.getByRole('button', { name: 'Re-render' }))
+    // SCRUM-179: con el Dialog de Base UI el resto de la página queda aria-hidden mientras el
+    // modal está abierto (aria-modal real); el botón exterior se busca por su texto.
+    const rerender = screen.getByText('Re-render')
+    await user.click(rerender)
 
     // El click mueve el foco al botón exterior; el re-render del padre NO debe
     // devolver el foco al botón Cerrar del modal (regresión S4).
-    expect(screen.getByRole('button', { name: 'Re-render' })).toHaveFocus()
+    expect(rerender).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Cerrar' })).not.toHaveFocus()
   })
 

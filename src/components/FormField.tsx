@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import '../styles/pizarraForm.css'
 import { FieldError, Hint, Label } from './ui/Field'
 import { INPUT_CLASS, TEXTAREA_CLASS } from './ui/styles'
 
@@ -12,6 +13,8 @@ export interface FormFieldProps {
   autoComplete?: string
   placeholder?: string
   maxLength?: number
+  /** Teclado en pantalla (p. ej. `numeric` para montos). Solo en el input de una línea. */
+  inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url' | 'search'
   /** Mensaje de error por campo: se muestra bajo el input (cono, role=alert). */
   error?: string
   /** Hint visible solo cuando no hay error. */
@@ -19,8 +22,14 @@ export interface FormFieldProps {
   disabled?: boolean
   /** Textarea en lugar de input (p. ej. dirección). */
   multiline?: boolean
+  /**
+   * SCRUM-132 (D-a) · Variante opt-in con clases Pizarra (`pzl-*`, `pzc-*`). Solo cambia clases: ids,
+   * aria-* y role del error quedan iguales. Requiere montarse en `.pz-app.pzc` (tokens `--pz-*`) con
+   * lanzar.css (base `.pzl-field`/`.pzl-input`/`.pzl-error`). Sus estados (error, disabled, textarea)
+   * vienen de styles/pizarraForm.css, que importa este archivo (SCRUM-137): no dependen de AuthLayout.
+   */
+  variant?: 'pizarra'
 }
-
 
 export function FormField({
   id,
@@ -32,18 +41,27 @@ export function FormField({
   autoComplete,
   placeholder,
   maxLength,
+  inputMode,
   error,
   hint,
   disabled = false,
   multiline = false,
+  variant,
 }: FormFieldProps) {
   const errorId = useId()
   const hintId = useId()
   const describedBy = error ? errorId : hint ? hintId : undefined
+  const pizarra = variant === 'pizarra'
 
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className={pizarra ? 'pzl-field' : 'space-y-1.5'}>
+      {pizarra ? (
+        <label htmlFor={id} className="pzc-label">
+          {label}
+        </label>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       {multiline ? (
         <textarea
           id={id}
@@ -55,7 +73,7 @@ export function FormField({
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={TEXTAREA_CLASS}
+          className={pizarra ? 'pzl-input pza-textarea' : TEXTAREA_CLASS}
         />
       ) : (
         <input
@@ -67,14 +85,31 @@ export function FormField({
           autoComplete={autoComplete}
           placeholder={placeholder}
           maxLength={maxLength}
+          inputMode={inputMode}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={INPUT_CLASS}
+          className={pizarra ? 'pzl-input' : INPUT_CLASS}
         />
       )}
-      {hint && !error ? <Hint id={hintId}>{hint}</Hint> : null}
-      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
+      {hint && !error ? (
+        pizarra ? (
+          <p id={hintId} className="pzc-muted">
+            {hint}
+          </p>
+        ) : (
+          <Hint id={hintId}>{hint}</Hint>
+        )
+      ) : null}
+      {error ? (
+        pizarra ? (
+          <p id={errorId} role="alert" className="pzl-error">
+            {error}
+          </p>
+        ) : (
+          <FieldError id={errorId}>{error}</FieldError>
+        )
+      ) : null}
     </div>
   )
 }

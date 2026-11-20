@@ -1,0 +1,223 @@
+/*
+ * SCRUM-225 · "¿Cuándo puedes jugar?" (SPEC gestión deportiva, artboard `Jugador-Disponibilidad`).
+ * Se monta en `.pz-app.pzc` sobre canchas.css y lanzar.css; aquí solo va lo que falta, con tokens
+ * `--pz-*`. Sin animaciones ni transiciones. Todo control declara un alto mínimo ≥ 44 px.
+ */
+
+/* Columna única: 390 px en el teléfono, centrada y con aire en escritorio. */
+.pzdisp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  max-width: 480px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 16px 20px 20px;
+}
+
+.pzdisp-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.pzdisp-back {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--pz-tile);
+  border-radius: 12px;
+  color: var(--pz-texto);
+}
+
+.pzdisp-back:hover {
+  background: var(--pz-carbon-claro);
+}
+
+.pzdisp-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pzdisp-head__sub {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzdisp-title {
+  margin: 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 110%;
+  font-size: clamp(30px, 4vw, 40px);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.pzdisp-title:focus {
+  outline: none;
+}
+
+.pzdisp-title:focus-visible {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: 3px;
+}
+
+.pzdisp-title__hl {
+  color: var(--pz-amarillo);
+}
+
+.pzdisp-lead {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Invitación a marcarla por primera vez (informativa, no es un error). */
+.pzdisp-invite {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--pz-amarillo);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* ---------- Grilla: 7 días × mañana, tarde, noche ---------- */
+
+.pzdisp-grid {
+  display: grid;
+  grid-template-columns: 44px repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.pzdisp-colhead {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.pzdisp-day {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/*
+ * Casilla sin marcar: borde punteado en --pz-tile (6,8:1 sobre carbón). El artboard usa --pz-gris,
+ * que da 2,15:1 y no alcanza el 3:1 de un control (WCAG 1.4.11). El estado no depende solo del
+ * color: la marcada además se rellena y lleva el check.
+ */
+.pzdisp-cell {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1.5px dashed var(--pz-tile);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pz-tinta);
+  cursor: pointer;
+}
+
+.pzdisp-cell:hover {
+  background: var(--pz-carbon-claro);
+}
+
+.pzdisp-cell[aria-pressed='true'] {
+  border: 1.5px solid var(--pz-amarillo);
+  background: var(--pz-amarillo);
+}
+
+.pzdisp-cell[aria-pressed='true']:hover {
+  border-color: var(--pz-blanco);
+  background: var(--pz-blanco);
+}
+
+/* El anillo queda a 2 px de la casilla y a 3 px de la vecina: no se funde con una vecina amarilla. */
+.pzc .pzdisp-cell:focus-visible {
+  outline-offset: 2px;
+}
+
+.pzdisp-legend,
+.pzdisp-summary,
+.pzdisp-privacy {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pzdisp-privacy {
+  color: var(--pz-texto);
+  font-weight: 600;
+}
+
+/* ---------- Pie: aviso de privacidad, estado y la única acción azul ---------- */
+
+.pzdisp-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--pz-gris);
+}
+
+/* Confirmación de guardado: la región vive siempre en el DOM y reserva su alto. */
+.pzdisp-status {
+  min-height: 21px;
+  margin: 0;
+  color: var(--pz-texto);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pzdisp-status:not(:empty)::before {
+  content: '✓';
+  margin-right: 8px;
+  color: var(--pz-amarillo);
+}
+
+.pzdisp-save {
+  width: 100%;
+  min-height: 52px;
+  box-shadow: 0 6px 16px var(--pz-sombra);
+}
+
+.pzdisp-save[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+/* Escritorio: la columna respira y el pie no se va al fondo de la ventana. */
+@media (min-width: 720px) {
+  .pzdisp-col {
+    min-height: 0;
+    padding-top: 40px;
+    padding-bottom: 48px;
+  }
+
+  .pzdisp-foot {
+    margin-top: 10px;
+  }
+}

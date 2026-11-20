@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api'
@@ -97,6 +97,98 @@ describe('EditTeamModal', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(updateTeam).toHaveBeenCalledWith('t', team.id, expect.objectContaining({ comunaIds: ['providencia'] }))
+  })
+
+  describe('SCRUM-221 · formato del equipo', () => {
+    const group = () => screen.getByRole('radiogroup', { name: '¿Qué juegan?' })
+    const radio = (name: string) => within(group()).getByRole('radio', { name })
+
+    it('AC3: abre con el formato guardado y, sin tocarlo, el PATCH no lleva `format`', async () => {
+      const team = makeTeamDetail({ format: 'f7' })
+      vi.mocked(updateTeam).mockResolvedValue(team)
+      const { user, onClose } = setup(team)
+      expect(radio('F7 7 por lado')).toBeChecked()
+
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(updateTeam).toHaveBeenCalledWith('t', team.id, { name: 'Los Pumas', sport: 'futbol', logoUrl: null })
+    })
+
+    it('AC3: el capitán cambia el formato y el PATCH lo lleva (cuerpo exacto)', async () => {
+      const team = makeTeamDetail({ format: 'f7' })
+      const saved = makeTeamDetail({ format: 'f11' })
+      vi.mocked(updateTeam).mockResolvedValue(saved)
+      const { user, onSaved, onClose } = setup(team)
+
+      await user.click(radio('F11 11 por lado'))
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(updateTeam).toHaveBeenCalledWith('t', team.id, {
+        name: 'Los Pumas',
+        sport: 'futbol',
+        logoUrl: null,
+        format: 'f11',
+      })
+      expect(onSaved).toHaveBeenCalledWith(saved)
+    })
+
+    it.each([
+      ['sin la clave (backend anterior)', makeTeamDetail()],
+      ['con format null', makeTeamDetail({ format: null })],
+      ['con un token desconocido', makeTeamDetail({ format: 'f9' as never })],
+    ])('AC5: equipo %s: ninguna tarjeta elegida y editar el nombre no inventa un formato', async (_label, team) => {
+      vi.mocked(updateTeam).mockResolvedValue(team)
+      const { user, onClose } = setup(team)
+      for (const input of within(group()).getAllByRole('radio')) expect(input).not.toBeChecked()
+
+      await user.clear(screen.getByLabelText('Nombre del equipo'))
+      await user.type(screen.getByLabelText('Nombre del equipo'), 'Pumas FC')
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(updateTeam).toHaveBeenCalledWith('t', team.id, { name: 'Pumas FC', sport: 'futbol', logoUrl: null })
+    })
+
+    it('un equipo sin formato puede elegir uno', async () => {
+      const team = makeTeamDetail({ format: null })
+      vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ format: 'f5' }))
+      const { user, onClose } = setup(team)
+
+      await user.click(radio('F5 5 por lado'))
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(vi.mocked(updateTeam).mock.calls[0][2]).toEqual({
+        name: 'Los Pumas',
+        sport: 'futbol',
+        logoUrl: null,
+        format: 'f5',
+      })
+    })
+
+    it('si el deporte deja de ser fútbol no se envía `format` (el backend lo deja en null)', async () => {
+      const team = makeTeamDetail({ format: 'f7' })
+      vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ sport: 'basquetbol', format: null }))
+      const { user, onClose } = setup(team)
+
+      await user.click(radio('F5 5 por lado'))
+      await user.selectOptions(screen.getByLabelText('Deporte'), 'basquetbol')
+      expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(updateTeam).toHaveBeenCalledWith('t', team.id, { name: 'Los Pumas', sport: 'basquetbol', logoUrl: null })
+    })
+
+    it('un equipo de otro deporte no muestra las tarjetas; al pasarlo a fútbol aparecen sin elegir', async () => {
+      const team = makeTeamDetail({ sport: 'basquetbol', format: 'f7' as never })
+      const { user } = setup(team)
+      expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
+
+      await user.selectOptions(screen.getByLabelText('Deporte'), 'futbol')
+      for (const input of within(group()).getAllByRole('radio')) expect(input).not.toBeChecked()
+    })
   })
 
   it('Escape con la lista de comunas abierta la cierra sin cerrar el modal', async () => {

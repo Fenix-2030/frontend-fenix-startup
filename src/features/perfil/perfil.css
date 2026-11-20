@@ -1,0 +1,138 @@
+/*
+ * SCRUM-134 · Mi perfil en Pizarra. Se monta en `.pz-app.pzc.pzl` (canchas.css + lanzar.css);
+ * aquí solo va lo que falta, con tokens `--pz-*`. Sin animaciones.
+ */
+
+/* Columna única, como Entrar / Crear cuenta. */
+.pzp-col {
+  max-width: 440px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+
+.pzp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.pzp-head .pzc-detail__eyebrow {
+  margin-top: 16px;
+}
+
+/* Nombre y email: lista de datos sobre carbón claro. */
+.pzp-data {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: 16px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzp-data__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+
+.pzp-data__row + .pzp-data__row {
+  border-top: 1.5px solid var(--pz-gris);
+}
+
+.pzp-data dt {
+  color: var(--pz-texto-2);
+  font-weight: 600;
+}
+
+.pzp-data dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--pz-texto);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Aviso sin comunas (informativo, no es error). */
+.pzp-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--pz-amarillo);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+}
+
+/* Confirmación de guardado (role=status siempre presente; reserva su alto para no mover el botón). */
+.pzp-success {
+  min-height: 24px;
+  margin: 0;
+  color: var(--pz-texto);
+  font-weight: 700;
+}
+
+.pzp-success:not(:empty)::before {
+  content: '✓';
+  margin-right: 8px;
+  color: var(--pz-amarillo);
+}
+
+.pzp-submit {
+  width: 100%;
+}
+
+.pzp-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* SCRUM-225 · Acceso a "Mi disponibilidad": fila enlazada, secundaria (el azul es de "Guardar"). */
+.pzp-link {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 16px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  text-decoration: none;
+}
+
+.pzp-link:hover {
+  border-color: var(--pz-texto);
+}
+
+.pzp-link__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pzp-link__title {
+  font-weight: 700;
+}
+
+.pzp-link__text {
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzp-link__icon {
+  flex: none;
+  color: var(--pz-texto-2);
+}
+
+.pzp-cookies {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}

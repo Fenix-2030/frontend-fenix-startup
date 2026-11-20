@@ -65,6 +65,15 @@ function memberRow(email: string): HTMLElement {
   return row as HTMLElement
 }
 
+/** Forma real del BE (SCRUM-96) para un jugador: miembros sin la clave `email`. */
+function playerView(): TeamDetailType {
+  const strip = (m: (typeof captainMember)): typeof captainMember => ({
+    ...m,
+    user: { id: m.user.id, name: m.user.name },
+  })
+  return makeTeamDetail({ members: [strip(captainMember), strip(playerMember)] })
+}
+
 describe('TeamDetail (Detalle de equipo)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -126,6 +135,8 @@ describe('TeamDetail (Detalle de equipo)', () => {
       'href',
       '/partidos/nuevo?teamId=team-1',
     )
+    // SCRUM-194: el capitán entra a "Suma a tu gente" (invitar por enlace).
+    expect(screen.getByRole('link', { name: 'Invitar por enlace' })).toHaveAttribute('href', '/teams/team-1/invitar')
     expect(screen.getByText('ana@example.com')).toBeInTheDocument()
     expect(screen.getByText('bob@example.com')).toBeInTheDocument()
     // Acciones por miembro (desktop inline): Hacer capitán y Quitar por cada miembro.
@@ -134,18 +145,44 @@ describe('TeamDetail (Detalle de equipo)', () => {
   })
 
   it('AC-F4 jugador: ve miembros y roles pero NINGUNA acción del capitán', async () => {
-    renderDetail('jugador')
+    renderDetail('jugador', playerView())
 
-    expect(await screen.findByText('bob@example.com')).toBeInTheDocument()
+    expect(await screen.findByText('Bob')).toBeInTheDocument()
     expect(screen.getByText('Capitán')).toBeInTheDocument()
     // Badge de rol propio en el header + badge del jugador en su fila.
     expect(screen.getAllByText('Jugador')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Proponer partido' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Invitar por enlace' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
+  })
+
+  it('SCRUM-110 AC-1: jugador sin email en miembros ve nombre, rol y fecha, sin email ni "undefined"', async () => {
+    renderDetail('jugador', playerView())
+
+    expect(await screen.findByText('Bob')).toBeInTheDocument()
+    expect(screen.getByText('Ana')).toBeInTheDocument()
+    expect(screen.getAllByText(/Se unió el/)).toHaveLength(2)
+    expect(screen.queryByText(/@example\.com/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
+  })
+
+  it('SCRUM-110 AC-2: capitán con email ve el email de cada miembro', async () => {
+    renderDetail('capitan')
+
+    expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
+    expect(screen.getByText('bob@example.com')).toBeInTheDocument()
+  })
+
+  it('SCRUM-110 AC-3: jugador con email enviado por error del servidor NO lo ve', async () => {
+    renderDetail('jugador')
+
+    expect(await screen.findByText('Bob')).toBeInTheDocument()
+    expect(screen.queryByText('ana@example.com')).not.toBeInTheDocument()
+    expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
   })
 
   it('AC-F6/F7: el capitán NO puede quitarse ni degradarse (controles deshabilitados + tooltip)', async () => {
@@ -280,7 +317,9 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(await screen.findByText('Bob')).toBeInTheDocument()
     // Invariante UI: un solo badge "Capitán" (el promovido); el anterior es "Jugador".
     expect(screen.getAllByText('Capitán')).toHaveLength(1)
-    expect(within(memberRow('ana@example.com')).getByText('Jugador')).toBeInTheDocument()
+    expect(within(memberRow('Ana')).getByText('Jugador')).toBeInTheDocument()
+    // Tras ceder la capitanía el viewer pasa a jugador: ya no ve emails (SCRUM-110).
+    expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
   })
 
   it('AC-F7 quitar: confirmación y tras 204 el miembro desaparece', async () => {
@@ -322,6 +361,40 @@ describe('TeamDetail (Detalle de equipo)', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Nuevo nombre' })).toBeInTheDocument()
     expect(screen.getByText('Básquetbol · 2 miembros')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221: la cabecera muestra el formato junto al deporte cuando existe', async () => {
+    renderDetail('capitan', makeTeamDetail({ format: 'f5' }))
+
+    expect(await screen.findByText('Fútbol 5 · 2 miembros')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221 AC3: el capitán cambia el formato en "Editar equipo" y el detalle se actualiza', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ format: 'f11' }))
+    renderDetail('capitan', makeTeamDetail({ format: 'f7' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    const group = screen.getByRole('radiogroup', { name: '¿Qué juegan?' })
+    expect(within(group).getByRole('radio', { name: 'F7 7 por lado' })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: 'F11 11 por lado' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateTeam).toHaveBeenCalledWith(makeAccessToken(CAPTAIN_ID), 'team-1', {
+      name: 'Los Pumas',
+      sport: 'futbol',
+      logoUrl: null,
+      format: 'f11',
+    })
+    expect(await screen.findByText('Fútbol 11 · 2 miembros')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221 AC3: un jugador no tiene "Editar" (no puede cambiar el formato)', async () => {
+    renderDetail('jugador', { ...playerView(), format: 'f7' })
+
+    expect(await screen.findByText('Fútbol 7 · 2 miembros')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
   })
 
   it('AC-F8 eliminar: confirmación explícita, 204 y navega a /teams', async () => {

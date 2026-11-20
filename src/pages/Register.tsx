@@ -5,12 +5,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
 import { FormField } from '../components/FormField'
 import { GoogleSignIn } from '../components/GoogleSignIn'
-import { Banner } from '../components/ui/Banner'
-import { Button } from '../components/ui/Button'
-import { CourtHeader, Page } from '../components/ui/CourtHeader'
-import { CARD_CLASS } from '../components/ui/styles'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { AuthGeneralError, AuthLayout } from '../features/auth/AuthLayout'
+import { postAuthPath } from '../features/invitacion/pendingInvite'
 import { ApiError } from '../services/api'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { normalizeEmail, toFieldErrors, validateEmail, validateName, validatePassword } from '../utils/validation'
@@ -86,7 +84,8 @@ export function Register() {
     try {
       await register({ email: normalizeEmail(email), password, nombre: nombre.trim(), comunaIds })
       trackAuth('email', true)
-      navigate(ROUTES.home, { replace: true })
+      // SCRUM-194: con una invitación pendiente se vuelve a `/i/:token`; si no, al muro.
+      navigate(postAuthPath(), { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 409) {
@@ -111,70 +110,76 @@ export function Register() {
   }
 
   return (
-    <Page width="auth" overlap header={<CourtHeader width="auth" overlap subtitle="Equipos, canchas y partidos amistosos." />}>
-      <div className={`mx-auto w-full max-w-sm p-6 sm:max-w-md sm:p-8 ${CARD_CLASS}`}>
-        <h1 className="mb-6 text-t2 titulo">Crear cuenta</h1>
-        <GoogleSignIn mode="signup" />
-        {generalError ? <Banner className="mb-4">{generalError}</Banner> : null}
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <FormField
-            id="nombre"
-            name="nombre"
-            label="Nombre"
-            value={nombre}
-            onChange={setNombre}
-            autoComplete="name"
-            error={fieldErrors.nombre}
-            disabled={submitting}
-          />
-          <FormField
-            id="email"
-            name="email"
-            label="Email"
-            type="email"
-            value={email}
-            onChange={setEmail}
-            autoComplete="email"
-            error={fieldErrors.email}
-            disabled={submitting}
-          />
-          <FormField
-            id="password"
-            name="password"
-            label="Contraseña"
-            type="password"
-            value={password}
-            onChange={setPassword}
-            autoComplete="new-password"
-            hint="Mínimo 8 caracteres"
-            error={fieldErrors.password}
-            disabled={submitting}
-          />
-          <ComunaPicker
-            id="comunaIds"
-            label="Comunas donde juegas"
-            value={comunaIds}
-            onChange={(ids) => {
-              setComunaIds(ids)
-              if (fieldErrors.comunaIds && ids.length > 0) {
-                setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
-              }
-            }}
-            hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
-            error={fieldErrors.comunaIds}
-            disabled={submitting}
-          />
-          <Button type="submit" disabled={submitting} size="lg" block>
-            {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
-          </Button>
-        </form>
-        <p className="mt-5 text-center text-base text-tiza">
+    <AuthLayout
+      title="Crear cuenta"
+      footer={
+        <>
           ¿Ya tienes cuenta?{' '}
-          <Link to={ROUTES.login} className="font-bold text-cancha underline decoration-2 underline-offset-4 hover:text-cancha-oscuro">
+          <Link to={ROUTES.login} className="pzl-link">
             Inicia sesión
           </Link>
-        </p>
-      </div>
-    </Page>
+        </>
+      }
+    >
+      <GoogleSignIn mode="signup" />
+      <AuthGeneralError message={generalError} />
+      <form onSubmit={handleSubmit} noValidate className="pzl-panel">
+        <FormField
+          id="nombre"
+          name="nombre"
+          label="Nombre"
+          value={nombre}
+          onChange={setNombre}
+          autoComplete="name"
+          error={fieldErrors.nombre}
+          disabled={submitting}
+          variant="pizarra"
+        />
+        <FormField
+          id="email"
+          name="email"
+          label="Email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          autoComplete="email"
+          error={fieldErrors.email}
+          disabled={submitting}
+          variant="pizarra"
+        />
+        <FormField
+          id="password"
+          name="password"
+          label="Contraseña"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+          hint="Mínimo 8 caracteres"
+          error={fieldErrors.password}
+          disabled={submitting}
+          variant="pizarra"
+        />
+        {/* SCRUM-136 · ComunaPicker en variante Pizarra (Combobox de Base UI): sin la tarjeta hueso. */}
+        <ComunaPicker
+          id="comunaIds"
+          label="Comunas donde juegas"
+          value={comunaIds}
+          onChange={(ids) => {
+            setComunaIds(ids)
+            if (fieldErrors.comunaIds && ids.length > 0) {
+              setFieldErrors((current) => ({ ...current, comunaIds: undefined }))
+            }
+          }}
+          hint="Elige hasta 5. Las usamos para sugerirte rivales cerca."
+          error={fieldErrors.comunaIds}
+          disabled={submitting}
+          variant="pizarra"
+        />
+        <button type="submit" disabled={submitting} className="pzc-cta pza-submit">
+          {submitting ? 'Creando cuenta…' : 'Crear cuenta'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }

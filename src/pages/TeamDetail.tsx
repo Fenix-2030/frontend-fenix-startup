@@ -12,8 +12,8 @@ import { Button } from '../components/ui/Button'
 import { CourtHeader, Page } from '../components/ui/CourtHeader'
 import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
 import type { ChipTone } from '../components/ui/styles'
-import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
-import { ROUTES, newMatchPath } from '../constants/routes'
+import { ROLE_LABELS, teamSportLabel } from '../constants/teams'
+import { ROUTES, newMatchPath, teamInvitePath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { ApiError } from '../services/api'
@@ -219,7 +219,7 @@ export function TeamDetail() {
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
               <TeamAvatar name={ready.name} sport={ready.sport} logoUrl={ready.logoUrl} />
               <p className="text-base text-borde">
-                {SPORT_LABELS[ready.sport]} · {ready.members.length}{' '}
+                {teamSportLabel(ready)} · {ready.members.length}{' '}
                 {ready.members.length === 1 ? 'miembro' : 'miembros'}
               </p>
               {myRole ? (
@@ -258,6 +258,9 @@ export function TeamDetail() {
               <Link to={newMatchPath(state.detail.id)} className={buttonClass('primary')}>
                 Proponer partido
               </Link>
+              <Link to={teamInvitePath(state.detail.id)} className={buttonClass('secondary')}>
+                Invitar por enlace
+              </Link>
               <Button variant="secondary" onClick={() => setAddOpen(true)}>
                 Agregar jugador
               </Button>
@@ -295,7 +298,9 @@ export function TeamDetail() {
                   <li key={member.userId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-bold">{member.user.name}</p>
-                      <p className="truncate text-sm text-tiza">{member.user.email}</p>
+                      {isCaptain && member.user.email ? (
+                        <p className="truncate text-sm text-tiza">{member.user.email}</p>
+                      ) : null}
                       <p className="text-sm text-tiza">Se unió el {formatDate(member.joinedAt)}</p>
                     </div>
                     <div className="flex items-center gap-2">

@@ -1,4 +1,4 @@
-import type { MatchSide, MatchStatus } from '../services/matches'
+import type { MatchStatus } from '../services/matches'
 
 export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
   propuesto: 'Propuesto',
@@ -18,23 +18,4 @@ export const MATCH_STATUS_CLASSES: Record<MatchStatus, string> = {
   confirmado: 'bg-pasto text-white',
   rechazado: 'bg-tiza text-white',
   cancelado: 'bg-cono text-white',
-}
-
-export const MATCH_SIDE_LABELS: Record<MatchSide, string> = {
-  proponente: 'Propone',
-  rival: 'Rival',
-}
-
-/** Pestañas de /partidos (`?tab=`). */
-export const MATCH_TABS = ['recibidos', 'proximos', 'enviados'] as const
-export type MatchTab = (typeof MATCH_TABS)[number]
-
-export const MATCH_TAB_LABELS: Record<MatchTab, string> = {
-  recibidos: 'Recibidos',
-  proximos: 'Próximos',
-  enviados: 'Enviados',
-}
-
-export function isMatchTab(value: string | null): value is MatchTab {
-  return value !== null && (MATCH_TABS as readonly string[]).includes(value)
 }

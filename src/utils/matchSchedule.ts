@@ -1,26 +1,43 @@
 /**
- * Fechas de partidos (SCRUM-32): formato local es-CL y validación del horario
- * en el cliente. El wire usa ISO 8601 UTC; los inputs `datetime-local` usan
- * hora local sin zona ("2026-10-25T18:00").
+ * Fechas de partidos (SCRUM-32): formato es-CL. El wire usa ISO 8601 UTC y todo se
+ * muestra en la hora de Chile (SCRUM-127), igual que el selector de SCRUM-63: no
+ * depende de la zona del navegador.
  */
+
+import { SANTIAGO_TIME_ZONE, santiagoDayKey } from './matchSlots'
 
 const LOCALE = 'es-CL'
 
-/** Duración permitida en el cliente (el BE solo exige fin > inicio). */
-export const MATCH_MIN_DURATION_MINUTES = 15
-export const MATCH_MAX_DURATION_MINUTES = 6 * 60
-/** Duración sugerida al elegir el inicio con el fin vacío. */
+/** Duración sugerida al entrar al paso de horario. */
 export const MATCH_DEFAULT_DURATION_MINUTES = 90
 
-export const START_REQUIRED_ERROR = 'Elige la fecha y hora de inicio'
+/** Horizonte máximo del inicio (SCRUM-93 en el BE: `startAt <= now + 365 d`, inclusivo). */
+export const MATCH_MAX_START_DAYS = 365
 export const START_PAST_ERROR = 'El inicio debe ser en el futuro'
-export const END_REQUIRED_ERROR = 'Elige la fecha y hora de fin'
+export const START_HORIZON_ERROR = 'El partido debe ser dentro del próximo año'
+/** Mensaje del BE (SCRUM-93) para el tope de 1 año; se mapea a `START_HORIZON_ERROR`. */
+export const BACKEND_START_HORIZON_MESSAGE = 'startAt no puede superar 1 año desde hoy'
+/**
+ * Mensaje exacto del BE (SCRUM-166, `START_AT_WINDOW_ERROR`) cuando el inicio cae fuera de 08:00–23:00
+ * en Chile. El cliente no ofrece esos inicios; si llega (reloj o zona desfasados) se muestra tal cual.
+ */
+export const BACKEND_START_WINDOW_MESSAGE = 'El partido debe empezar entre las 08:00 y las 23:00 (hora de Chile)'
 export const END_BEFORE_START_ERROR = 'El fin debe ser posterior al inicio'
-export const DURATION_ERROR = 'La duración debe ser entre 15 minutos y 6 horas'
 
-const dayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })
-const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const dayFormat = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: SANTIAGO_TIME_ZONE,
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
+const timeFormat = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: SANTIAGO_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 const longDayFormat = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: SANTIAGO_TIME_ZONE,
   weekday: 'long',
   day: 'numeric',
   month: 'long',
@@ -41,17 +58,17 @@ export function formatShortDay(date: Date): string {
     .join(' ')
 }
 
-/** "18:00" (24 h, hora local). */
+/** "18:00" (24 h, hora de Chile). */
 export function formatTime(date: Date): string {
   return timeFormat.format(date)
 }
 
-function sameLocalDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+function sameSantiagoDay(a: Date, b: Date): boolean {
+  return santiagoDayKey(a) === santiagoDayKey(b)
 }
 
 /**
- * Rango local compacto para cards: "sáb 25 oct · 18:00–19:30". Si termina otro
+ * Rango compacto (hora de Chile) para cards: "sáb 25 oct · 18:00–19:30". Si termina otro
  * día: "sáb 25 oct · 23:00 – dom 26 oct · 01:00". '—' si alguna fecha es inválida.
  */
 export function formatMatchRange(startIso: string, endIso: string): string {
@@ -60,7 +77,7 @@ export function formatMatchRange(startIso: string, endIso: string): string {
   if (start === null || end === null) {
     return '—'
   }
-  if (sameLocalDay(start, end)) {
+  if (sameSantiagoDay(start, end)) {
     return `${formatShortDay(start)} · ${formatTime(start)}–${formatTime(end)}`
   }
   return `${formatShortDay(start)} · ${formatTime(start)} – ${formatShortDay(end)} · ${formatTime(end)}`
@@ -73,7 +90,7 @@ export function formatTimeRange(startIso: string, endIso: string): string {
   if (start === null || end === null) {
     return '—'
   }
-  if (sameLocalDay(start, end)) {
+  if (sameSantiagoDay(start, end)) {
     return `${formatTime(start)}–${formatTime(end)}`
   }
   return `${formatTime(start)} – ${formatShortDay(end)} · ${formatTime(end)}`
@@ -83,68 +100,4 @@ export function formatTimeRange(startIso: string, endIso: string): string {
 export function formatLongDay(iso: string): string {
   const date = parse(iso)
   return date === null ? '—' : longDayFormat.format(date)
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
-/** Date → valor de `datetime-local` en hora local ("2026-10-25T18:00"). */
-export function toLocalInputValue(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(
-    date.getMinutes(),
-  )}`
-}
-
-/** Valor de `datetime-local` → Date local (null si vacío/inválido). */
-export function parseLocalInput(value: string): Date | null {
-  if (value.trim() === '') {
-    return null
-  }
-  return parse(value)
-}
-
-/** Valor de `datetime-local` → ISO UTC para el wire (`new Date(local).toISOString()`). */
-export function localInputToIso(value: string): string {
-  return new Date(value).toISOString()
-}
-
-/** Suma minutos a un valor `datetime-local` (para sugerir el fin). '' si el valor es inválido. */
-export function addMinutesToLocalInput(value: string, minutes: number): string {
-  const date = parseLocalInput(value)
-  if (date === null) {
-    return ''
-  }
-  return toLocalInputValue(new Date(date.getTime() + minutes * 60_000))
-}
-
-export interface ScheduleErrors {
-  startAt?: string
-  endAt?: string
-}
-
-/**
- * Validación del horario: inicio requerido y futuro, fin requerido y posterior,
- * duración de 15 min a 6 h. `now` inyectable para tests deterministas.
- */
-export function validateSchedule(startValue: string, endValue: string, now: Date = new Date()): ScheduleErrors {
-  const errors: ScheduleErrors = {}
-  const start = parseLocalInput(startValue)
-  const end = parseLocalInput(endValue)
-  if (start === null) {
-    errors.startAt = START_REQUIRED_ERROR
-  } else if (start.getTime() <= now.getTime()) {
-    errors.startAt = START_PAST_ERROR
-  }
-  if (end === null) {
-    errors.endAt = END_REQUIRED_ERROR
-  } else if (start !== null) {
-    const minutes = (end.getTime() - start.getTime()) / 60_000
-    if (minutes <= 0) {
-      errors.endAt = END_BEFORE_START_ERROR
-    } else if (minutes < MATCH_MIN_DURATION_MINUTES || minutes > MATCH_MAX_DURATION_MINUTES) {
-      errors.endAt = DURATION_ERROR
-    }
-  }
-  return errors
 }

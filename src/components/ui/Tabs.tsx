@@ -10,6 +10,12 @@ export interface TabsProps<T extends string> {
   tabId: (item: T) => string
   panelId: (item: T) => string
   renderTab: (item: T) => ReactNode
+  /**
+   * Piel alternativa (p. ej. Pizarra en la bandeja, SCRUM-125): si se pasan, reemplazan
+   * las clases por defecto del tablist y de cada pestaña. El comportamiento no cambia.
+   */
+  className?: string
+  tabClassName?: string
 }
 
 /**
@@ -17,7 +23,17 @@ export interface TabsProps<T extends string> {
  * la selección y el foco). Estilo de línea de cancha: la pestaña activa se
  * marca con una franja pintada de 3px.
  */
-export function Tabs<T extends string>({ label, items, selected, onSelect, tabId, panelId, renderTab }: TabsProps<T>) {
+export function Tabs<T extends string>({
+  label,
+  items,
+  selected,
+  onSelect,
+  tabId,
+  panelId,
+  renderTab,
+  className,
+  tabClassName,
+}: TabsProps<T>) {
   const refs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({})
 
   function select(next: T, focus: boolean): void {
@@ -48,7 +64,7 @@ export function Tabs<T extends string>({ label, items, selected, onSelect, tabId
   }
 
   return (
-    <div role="tablist" aria-label={label} className="flex border-b-2 border-borde">
+    <div role="tablist" aria-label={label} className={className ?? 'flex border-b-2 border-borde'}>
       {items.map((item) => {
         const isSelected = item === selected
         return (
@@ -65,11 +81,14 @@ export function Tabs<T extends string>({ label, items, selected, onSelect, tabId
             tabIndex={isSelected ? 0 : -1}
             onClick={() => select(item, false)}
             onKeyDown={onKeyDown}
-            className={`-mb-0.5 inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 border-b-3 px-2 text-base sm:flex-none sm:px-5 ${
-              isSelected
-                ? 'border-cancha font-bold text-asfalto'
-                : 'border-transparent font-semibold text-tiza hover:border-tiza hover:text-asfalto'
-            }`}
+            className={
+              tabClassName ??
+              `-mb-0.5 inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 border-b-3 px-2 text-base sm:flex-none sm:px-5 ${
+                isSelected
+                  ? 'border-cancha font-bold text-asfalto'
+                  : 'border-transparent font-semibold text-tiza hover:border-tiza hover:text-asfalto'
+              }`
+            }
           >
             {renderTab(item)}
           </button>
