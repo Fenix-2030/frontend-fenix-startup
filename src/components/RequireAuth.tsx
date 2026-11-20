@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
-import { Spinner } from './Spinner'
+import { RouteLoading, type RouteTone } from './RouteLoading'
 
 /**
  * SCRUM-137 · Fondo de la carga de sesión: el mismo que pinta la pantalla de destino, para que
@@ -10,12 +10,7 @@ import { Spinner } from './Spinner'
  * (--color-pizarra = --pz-carbon); `losa` = pantallas Multicancha (Teams, Profile, VenueForm),
  * que siguen pintando losa en su <main>.
  */
-export type RequireAuthTone = 'pizarra' | 'losa'
-
-const LOADING_BG: Record<RequireAuthTone, string> = {
-  pizarra: 'bg-pizarra',
-  losa: 'bg-losa',
-}
+export type RequireAuthTone = RouteTone
 
 /**
  * Guard de rutas privadas (equipos): mientras corre el refresh silencioso del
@@ -27,11 +22,7 @@ export function RequireAuth({ children, tone = 'losa' }: { children: ReactNode; 
   const { accessToken, status } = useAuth()
 
   if (status === 'loading') {
-    return (
-      <main className={`flex min-h-screen items-center justify-center ${LOADING_BG[tone]} p-4`} data-tone={tone}>
-        <Spinner label="Cargando sesión" tone={tone} />
-      </main>
-    )
+    return <RouteLoading tone={tone} label="Cargando sesión" />
   }
   if (accessToken === null) {
     return <Navigate to={ROUTES.login} replace />
