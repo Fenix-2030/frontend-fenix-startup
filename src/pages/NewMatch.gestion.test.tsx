@@ -34,6 +34,8 @@ vi.mock('../services/comunas', async (importOriginal) => ({
 vi.mock('../services/teams', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/teams')>()),
   listTeams: vi.fn(),
+  // SCRUM-237: sin plantel cargado el flujo no tiene paso de convocatoria (vista normal).
+  getTeam: vi.fn(() => new Promise(() => {})),
   listRivals: vi.fn(),
 }))
 vi.mock('../services/venues', async (importOriginal) => ({

@@ -26,6 +26,8 @@ vi.mock('../services/comunas', async (importOriginal) => ({
 vi.mock('../services/teams', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/teams')>()),
   listTeams: vi.fn(),
+  // SCRUM-237: sin plantel cargado el flujo no tiene paso de convocatoria (vista normal).
+  getTeam: vi.fn(() => new Promise(() => {})),
   updateTeam: vi.fn(),
   listRivals: vi.fn(),
 }))
@@ -154,7 +156,7 @@ async function launchChallenge(user: User) {
   await user.click(slot)
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
   await screen.findByRole('heading', { level: 1, name: 'Tu desafío está listo' })
-  await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+  await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
   await screen.findByRole('heading', { level: 1, name: 'Desafío enviado a Leones.' })
 }
 

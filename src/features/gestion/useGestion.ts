@@ -4,6 +4,8 @@ import { getTeamAvailability } from '../../services/availability'
 import type { TeamAvailability } from '../../services/availability'
 import { getHeadToHead, listMatches } from '../../services/matches'
 import type { HeadToHead, MatchSummary } from '../../services/matches'
+import { getTeam } from '../../services/teams'
+import type { TeamDetail } from '../../services/teams'
 
 /** Tope del contrato de `GET /api/matches`. */
 const RECEIVED_LIMIT = 50
@@ -80,6 +82,31 @@ export function useHeadToHead(accessToken: string | null, teamId: string | null,
       })
     return () => controller.abort()
   }, [accessToken, teamId, rivalId, key, logoutOn401])
+
+  return loaded !== null && loaded.key === key ? loaded.value : null
+}
+
+/**
+ * SCRUM-237 · Plantel del equipo que desafía (`GET /api/teams/:teamId`), para armar la convocatoria
+ * antes de enviar. `null` mientras carga, si falla o sin equipo: el flujo sigue sin ese paso.
+ */
+export function useRoster(accessToken: string | null, teamId: string | null): TeamDetail | null {
+  const logoutOn401 = useLogoutOn401()
+  const [loaded, setLoaded] = useState<{ key: string; value: TeamDetail } | null>(null)
+  const key = accessToken !== null && teamId !== null ? `${accessToken}|${teamId}` : null
+
+  useEffect(() => {
+    if (accessToken === null || teamId === null || key === null) return undefined
+    const controller = new AbortController()
+    getTeam(accessToken, teamId, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setLoaded({ key, value })
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) logoutOn401(error)
+      })
+    return () => controller.abort()
+  }, [accessToken, teamId, key, logoutOn401])
 
   return loaded !== null && loaded.key === key ? loaded.value : null
 }
