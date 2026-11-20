@@ -15,8 +15,23 @@ const RECEIVED_LIMIT = 50
  * falla o sin equipo: en esos casos el flujo se pinta sin conteos (vista normal).
  */
 export function useTeamAvailability(accessToken: string | null, teamId: string | null): TeamAvailability | null {
+  return useTeamAvailabilityState(accessToken, teamId).value
+}
+
+/** Un dato de gestión y si su lectura ya terminó (con dato o sin él). */
+export interface Settled<T> {
+  value: T | null
+  /** `true` cuando ya no hay nada que esperar: llegó, falló o no había qué pedir. */
+  settled: boolean
+}
+
+/**
+ * SCRUM-240 · La disponibilidad con su estado de carga: la página única de escritorio espera a que
+ * esté resuelta antes de pintar las secciones que cambian de alto con ella.
+ */
+export function useTeamAvailabilityState(accessToken: string | null, teamId: string | null): Settled<TeamAvailability> {
   const logoutOn401 = useLogoutOn401()
-  const [loaded, setLoaded] = useState<{ key: string; value: TeamAvailability } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; value: TeamAvailability | null } | null>(null)
   const key = accessToken !== null && teamId !== null ? `${accessToken}|${teamId}` : null
 
   useEffect(() => {
@@ -27,12 +42,15 @@ export function useTeamAvailability(accessToken: string | null, teamId: string |
         if (!controller.signal.aborted) setLoaded({ key, value })
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) logoutOn401(error)
+        if (controller.signal.aborted) return
+        logoutOn401(error)
+        setLoaded({ key, value: null })
       })
     return () => controller.abort()
   }, [accessToken, teamId, key, logoutOn401])
 
-  return loaded !== null && loaded.key === key ? loaded.value : null
+  const current = loaded !== null && loaded.key === key ? loaded : null
+  return { value: current?.value ?? null, settled: key === null || current !== null }
 }
 
 /**
@@ -91,8 +109,13 @@ export function useHeadToHead(accessToken: string | null, teamId: string | null,
  * antes de enviar. `null` mientras carga, si falla o sin equipo: el flujo sigue sin ese paso.
  */
 export function useRoster(accessToken: string | null, teamId: string | null): TeamDetail | null {
+  return useRosterState(accessToken, teamId).value
+}
+
+/** SCRUM-240 · El plantel con su estado de carga (ver {@link useTeamAvailabilityState}). */
+export function useRosterState(accessToken: string | null, teamId: string | null): Settled<TeamDetail> {
   const logoutOn401 = useLogoutOn401()
-  const [loaded, setLoaded] = useState<{ key: string; value: TeamDetail } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; value: TeamDetail | null } | null>(null)
   const key = accessToken !== null && teamId !== null ? `${accessToken}|${teamId}` : null
 
   useEffect(() => {
@@ -103,10 +126,13 @@ export function useRoster(accessToken: string | null, teamId: string | null): Te
         if (!controller.signal.aborted) setLoaded({ key, value })
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) logoutOn401(error)
+        if (controller.signal.aborted) return
+        logoutOn401(error)
+        setLoaded({ key, value: null })
       })
     return () => controller.abort()
   }, [accessToken, teamId, key, logoutOn401])
 
-  return loaded !== null && loaded.key === key ? loaded.value : null
+  const current = loaded !== null && loaded.key === key ? loaded : null
+  return { value: current?.value ?? null, settled: key === null || current !== null }
 }

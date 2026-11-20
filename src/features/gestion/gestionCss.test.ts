@@ -53,7 +53,7 @@ describe('gestion.css · marca Pizarra (épica SCRUM-213)', () => {
     const media = '@media (prefers-reduced-motion: no-preference) and (min-height: 480px) {'
     const start = clean.indexOf(media)
     const motion = clean.slice(start, clean.indexOf('@keyframes', start))
-    const keyframes = clean.slice(clean.indexOf('@keyframes pzg-izq'), clean.indexOf('@media (min-width: 1024px)'))
+    const keyframes = (clean.match(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g) ?? []).join('\n')
 
     it('solo corre con movimiento completo: sin "reducir movimiento", con 480 px de alto y data-motion="full"', () => {
       expect(start).toBeGreaterThan(-1)
@@ -89,6 +89,26 @@ describe('gestion.css · marca Pizarra (épica SCRUM-213)', () => {
       expect(ruleBody('.pzg-sent__stamp')).toMatch(/transform:\s*rotate\(-6deg\)/)
       expect(keyframes).toMatch(/100% \{\s*transform: scale\(1\) rotate\(-6deg\)/)
       expect(ruleBody(".pzg-sent__step[data-state='pending'] .pzg-sent__mark")).toMatch(/border-style:\s*dashed/)
+    })
+  })
+
+  describe('escritorio en una sola página (SCRUM-240)', () => {
+    const wide = clean.slice(clean.lastIndexOf('@media (min-width: 1024px)'), clean.indexOf('@media (forced-colors: active)'))
+
+    it('desde 1024 px: dos columnas y el plan fijo al costado, con desplazamiento propio si no cabe', () => {
+      expect(wide).toMatch(/\.pzl-layout\.pzg-desk \{\s*grid-template-columns:/)
+      const aside = wide.slice(wide.indexOf('.pzg-desk__aside {'))
+      expect(aside).toMatch(/position:\s*sticky/)
+      expect(aside).toMatch(/max-height:\s*calc\(100dvh - 48px\)/)
+      expect(aside).toMatch(/overflow-y:\s*auto/)
+    })
+
+    it('dentro del costado el cartel no se fija por su cuenta', () => {
+      expect(wide).toMatch(/\.pzg-desk__aside \.pzl-cartel-wrap \{\s*position:\s*static/)
+    })
+
+    it('el botón de enviar ocupa el ancho de la columna', () => {
+      expect(ruleBody('.pzg-desk__send')).toMatch(/width:\s*100%/)
     })
   })
 })

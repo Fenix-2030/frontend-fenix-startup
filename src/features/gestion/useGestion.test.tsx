@@ -10,7 +10,14 @@ import { getTeam } from '../../services/teams'
 import { makeTeamAvailability } from '../../test/availability-fixtures'
 import { makeMatch } from '../../test/matches-fixtures'
 import { makeTeamDetail } from '../../test/teams-fixtures'
-import { useHeadToHead, useReceivedChallenges, useRoster, useTeamAvailability } from './useGestion'
+import {
+  useHeadToHead,
+  useReceivedChallenges,
+  useRoster,
+  useRosterState,
+  useTeamAvailability,
+  useTeamAvailabilityState,
+} from './useGestion'
 
 vi.mock('../../services/availability', () => ({ getTeamAvailability: vi.fn() }))
 vi.mock('../../services/matches', async (importOriginal) => ({
@@ -249,5 +256,52 @@ describe('useRoster (SCRUM-237)', () => {
     pending.resolve(makeTeamDetail())
     await Promise.resolve()
     expect(gone.result.current).toBeNull()
+  })
+})
+
+describe('estado de carga para la página única (SCRUM-240)', () => {
+  it('sin sesión o sin equipo no hay nada que esperar', () => {
+    const { result } = renderHook(() => [useTeamAvailabilityState(null, 'team-1'), useRosterState('at-1', null)], {
+      wrapper,
+    })
+    expect(result.current).toEqual([
+      { value: null, settled: true },
+      { value: null, settled: true },
+    ])
+  })
+
+  it('la disponibilidad queda resuelta al llegar y vuelve a pendiente al cambiar de equipo', async () => {
+    const first = deferred<typeof AVAILABILITY>()
+    vi.mocked(getTeamAvailability).mockReturnValue(first.promise)
+    const { result, rerender } = renderHook(
+      ({ teamId }: { teamId: string }) => useTeamAvailabilityState('at-1', teamId),
+      { wrapper, initialProps: { teamId: 'team-1' } },
+    )
+    expect(result.current).toEqual({ value: null, settled: false })
+    first.resolve(AVAILABILITY)
+    await waitFor(() => expect(result.current).toEqual({ value: AVAILABILITY, settled: true }))
+
+    vi.mocked(getTeamAvailability).mockReturnValue(new Promise(() => {}))
+    rerender({ teamId: 'team-9' })
+    expect(result.current).toEqual({ value: null, settled: false })
+  })
+
+  it('si la disponibilidad falla queda resuelta sin dato', async () => {
+    vi.mocked(getTeamAvailability).mockRejectedValue(new ApiError('caído', 500))
+    const { result } = renderHook(() => useTeamAvailabilityState('at-1', 'team-1'), { wrapper })
+    await waitFor(() => expect(result.current).toEqual({ value: null, settled: true }))
+    expect(logout).not.toHaveBeenCalled()
+  })
+
+  it('el plantel queda resuelto con el equipo o, si falla, sin él', async () => {
+    const team = makeTeamDetail()
+    vi.mocked(getTeam).mockResolvedValueOnce(team)
+    const ok = renderHook(() => useRosterState('at-1', 'team-1'), { wrapper })
+    expect(ok.result.current).toEqual({ value: null, settled: false })
+    await waitFor(() => expect(ok.result.current).toEqual({ value: team, settled: true }))
+
+    vi.mocked(getTeam).mockRejectedValueOnce(new ApiError('caído', 500))
+    const failed = renderHook(() => useRosterState('at-1', 'team-2'), { wrapper })
+    await waitFor(() => expect(failed.result.current).toEqual({ value: null, settled: true }))
   })
 })

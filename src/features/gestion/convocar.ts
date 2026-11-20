@@ -29,11 +29,18 @@ export const CALLUP_FALLBACK_TITLE = '¿Quiénes van?'
 export const CALLUP_HINT = 'Toca una ficha para cambiarla: titular, banca o fuera.'
 export const NO_PRESELECTION_TEXT = 'Tu plantel todavía no marca cuándo puede, así que no preelegimos a nadie.'
 export const CALLUP_LATER_LABEL = 'Convocar después'
+export const CALLUP_NOW_LABEL = 'Convocar ahora'
+export const CALLUP_PICK_HOUR_TEXT = 'Elige la hora para ver quiénes pueden.'
+/** SCRUM-240 · Página única de escritorio. */
+export const DESK_TITLE = 'Lanza tu desafío'
+export const DESK_MESSAGE_TITLE = '¿Le dices algo al rival?'
 export const CALLUP_NEXT_LABEL = 'Revisar el desafío'
 export const CALLUP_LIMIT_TEXT = `Llegaste al máximo de ${CALLUP_MAX_PLAYERS} convocados.`
 
 export const PLAN_TITLE = 'Plan del partido'
 export const PLAN_LATER_TEXT = 'La armas después, en la página del partido'
+/** Página única: la convocatoria está a la vista pero aún sin nadie (p. ej. falta elegir la hora). */
+export const PLAN_EMPTY_TEXT = 'Todavía sin convocados'
 export const PLAN_BOOKING_TEXT = 'La coordinas con la cancha cuando acepten'
 export const PLAN_NOTE = 'Nadie paga ni se reserva nada hasta que acepten.'
 

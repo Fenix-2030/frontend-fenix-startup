@@ -22,6 +22,8 @@ export interface ConvocarPasoProps {
   needed: number | null
   /** La app sabe quién puede a esa hora (hay preselección). */
   hasAvailability: boolean
+  /** Reemplaza al aviso de "sin preselección" cuando el motivo es otro (p. ej. falta elegir la hora). */
+  hint?: string
   /** "No marcaron que pueden el sábado: …" o `null`. */
   missing: string | null
   onLater: () => void
@@ -39,6 +41,7 @@ export function ConvocarPaso({
   onToggle,
   needed,
   hasAvailability,
+  hint,
   missing,
   onLater,
   disabled = false,
@@ -50,7 +53,9 @@ export function ConvocarPaso({
       <p className="pzg-squad__counts" aria-live="polite">
         {countsLine(counts, needed)}
       </p>
-      <p className="pzg-squad__hint">{hasAvailability ? CALLUP_HINT : `${NO_PRESELECTION_TEXT} ${CALLUP_HINT}`}</p>
+      <p className="pzg-squad__hint">
+        {hasAvailability ? CALLUP_HINT : `${hint ?? NO_PRESELECTION_TEXT} ${CALLUP_HINT}`}
+      </p>
       <ul className="pzg-squad__grid">
         {roster.map((player) => {
           const role = picks[player.userId]

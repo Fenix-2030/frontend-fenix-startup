@@ -26,6 +26,8 @@ export interface MatchVenuePickerProps {
   disabled?: boolean
   /** SCRUM-236: costo de la cancha para este partido (total y cuota); `null` si no tiene precio. */
   costOf?: (venue: VenueSummary) => ReactNode
+  /** SCRUM-240: la primera carga terminó (con canchas o con error). */
+  onSettled?: () => void
 }
 
 interface VenuesResult {
@@ -59,6 +61,7 @@ export function MatchVenuePicker({
   error,
   disabled = false,
   costOf,
+  onSettled,
 }: MatchVenuePickerProps) {
   const logoutOn401 = useLogoutOn401()
   const [retryKey, setRetryKey] = useState(0)
@@ -106,6 +109,12 @@ export function MatchVenuePicker({
   }, [accessToken, teamId, sport, withTeam, key, logoutOn401])
 
   const current = result !== null && result.key === key ? result : null
+  // SCRUM-240: la página única espera a que la lista esté resuelta (con datos o con error) para
+  // pintar lo que va debajo, así nada se corre al llegar la respuesta.
+  const settled = current !== null
+  useEffect(() => {
+    if (settled) onSettled?.()
+  }, [settled, onSettled])
 
   async function loadMore(): Promise<void> {
     if (current === null || loadingMore) {
