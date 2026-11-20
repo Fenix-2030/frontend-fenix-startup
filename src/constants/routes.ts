@@ -25,6 +25,8 @@ export const ROUTES = {
   matchDetail: '/partidos/:matchId',
   /** SCRUM-194: capitán, "Suma a tu gente". */
   teamInvite: '/teams/:teamId/invitar',
+  /** SCRUM-203: pizarra táctica 3D (formación del equipo; el capitán la edita). */
+  teamFormation: '/teams/:teamId/formacion',
   /** SCRUM-194: invitación por enlace (pública, noindex). */
   invite: '/i/:token',
   /** SCRUM-198: cierre del partido (cargar resultado, espera, cartel y disputa). */
@@ -43,6 +45,11 @@ export function teamDetailPath(teamId: string): string {
 /** Path concreto de "Suma a tu gente" (invitar por enlace, SCRUM-194). */
 export function teamInvitePath(teamId: string): string {
   return `/teams/${encodeURIComponent(teamId)}/invitar`
+}
+
+/** Path concreto de la pizarra táctica del equipo (SCRUM-203). */
+export function teamFormationPath(teamId: string): string {
+  return `/teams/${encodeURIComponent(teamId)}/formacion`
 }
 
 /** Path concreto de una invitación por enlace (SCRUM-194). */

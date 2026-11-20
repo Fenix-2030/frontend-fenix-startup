@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { Spinner } from '../../components/Spinner'
-import { matchDetailPath, teamInvitePath } from '../../constants/routes'
+import { matchDetailPath, teamFormationPath, teamInvitePath } from '../../constants/routes'
 import type { MatchSummary } from '../../services/matches'
 import type { Comuna } from '../../services/comunas'
 import type { MemberView } from '../../services/teams'
@@ -145,6 +145,9 @@ export function Pizarra2D({
         </p>
       ) : null}
       {canInvite && model.free > 0 ? <p className="pzt-muted">Toca un cupo libre para invitar a un jugador.</p> : null}
+      <Link to={teamFormationPath(teamId)} className="pzt-btn">
+        Táctica y formación
+      </Link>
     </section>
   )
 }

@@ -34,6 +34,8 @@ const PostDetail = lazyPage(() => import('./pages/PostDetail').then((m) => m.Pos
 const Notifications = lazyPage(() => import('./pages/Notifications').then((m) => m.Notifications))
 const TeamInvite = lazyPage(() => import('./pages/TeamInvite').then((m) => m.TeamInvite))
 const Invite = lazyPage(() => import('./pages/Invite').then((m) => m.Invite))
+// SCRUM-203: la pizarra táctica; Three.js baja aparte, con import() dentro de Cancha3D.
+const TeamFormation = lazyPage(() => import('./pages/TeamFormation').then((m) => m.TeamFormation))
 const Availability = lazyPage(() => import('./pages/Availability').then((m) => m.Availability))
 const VenuePrice = lazyPage(() => import('./pages/VenuePrice').then((m) => m.VenuePrice))
 const MatchAttendance = lazyPage(() =>
@@ -66,6 +68,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'pizarra' },
   { path: ROUTES.teamDetail, page: <TeamDetailRoute />, tone: 'pizarra' },
   { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
+  { path: ROUTES.teamFormation, page: <TeamFormation />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
   { path: ROUTES.venueDetail, page: <VenueDetail />, tone: 'pizarra' },
@@ -104,6 +107,7 @@ export function preloadAllRoutes(): Promise<unknown[]> {
     PostDetail,
     Notifications,
     TeamInvite,
+    TeamFormation,
     Invite,
     Availability,
     VenuePrice,
