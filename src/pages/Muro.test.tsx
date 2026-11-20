@@ -6,6 +6,7 @@ import { AuthContext } from '../context/auth-context'
 import type { AuthContextValue } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { ApiError } from '../services/api'
+import { getTeamAvailability } from '../services/availability'
 import { listMatches } from '../services/matches'
 import { getUnreadCount } from '../services/notifications'
 import type { MatchListParams } from '../services/matches'
@@ -22,6 +23,7 @@ import {
 import type { CommentPage, CommentView, PostPage, PostView } from '../services/posts'
 import { listTeams } from '../services/teams'
 import { getMe } from '../services/users'
+import { NO_ANSWERS } from '../test/availability-fixtures'
 import { makeMatch } from '../test/matches-fixtures'
 import { makePost, makePostMatch } from '../test/posts-fixtures'
 import { teamSummary } from '../test/teams-fixtures'
@@ -41,6 +43,8 @@ vi.mock('../services/posts', async (importOriginal) => ({
 vi.mock('../services/users', () => ({ getMe: vi.fn() }))
 vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
 vi.mock('../services/matches', () => ({ listMatches: vi.fn() }))
+// SCRUM-234: el panel del capitán se prueba en Muro.panel.test.tsx; aquí nadie marcó sus días.
+vi.mock('../services/availability', () => ({ getTeamAvailability: vi.fn() }))
 // SCRUM-196: la campana y el aviso se prueban en Muro.notificaciones.test.tsx; aquí el contador
 // responde 404 (backend sin notificaciones) y el muro funciona igual.
 vi.mock('../services/notifications', () => ({
@@ -130,6 +134,7 @@ describe('Muro (SCRUM-172)', () => {
     vi.mocked(getMe).mockResolvedValue(me)
     vi.mocked(listTeams).mockResolvedValue([teamSummary])
     mockMatches()
+    vi.mocked(getTeamAvailability).mockResolvedValue(NO_ANSWERS)
     vi.mocked(listPosts).mockResolvedValue(page([makePost()]))
     vi.mocked(getUnreadCount).mockRejectedValue(new ApiError('Not found', 404))
   })
@@ -210,12 +215,17 @@ describe('Muro (SCRUM-172)', () => {
       expect(call?.[1]).toEqual({ scope: 'all', from: NOW, limit: 50 })
     })
 
-    it('sin partidos agendados: texto y enlace a lanzar desafío; si falla, lo dice', async () => {
+    it('sin partidos agendados: texto y línea de apoyo, sin enlace duplicado (SCRUM-211); si falla, lo dice', async () => {
       mockMatches([makeMatch({ status: 'propuesto' })])
       const view = renderMuro()
       const next = screen.getByRole('region', { name: 'Tu próximo partido' })
       expect(await within(next).findByText('Sin partidos agendados')).toBeInTheDocument()
-      expect(within(next).getByRole('link', { name: 'Lanza un desafío' })).toHaveAttribute('href', '/partidos/nuevo')
+      expect(within(next).getByText('Desafía a un equipo de tus comunas y juega esta semana.')).toHaveClass(
+        'pzm-next__hint',
+      )
+      // Un solo "Lanzar desafío" por vista: el de la barra fija (móvil).
+      expect(within(next).queryByRole('link')).toBeNull()
+      expect(screen.getAllByRole('link', { name: /^Lanzar desafío/ })).toHaveLength(1)
       view.unmount()
 
       vi.mocked(listMatches).mockRejectedValue(new Error('caído'))
@@ -281,7 +291,7 @@ describe('Muro (SCRUM-172)', () => {
         expect(within(next).getByTestId('proximo-esqueleto-enlace')).toHaveClass('pzm-link')
 
         all.resolve({ matches: [], total: 0, limit: 50, offset: 0 })
-        expect(await within(next).findByRole('link', { name: 'Lanza un desafío' })).toBeInTheDocument()
+        expect(await within(next).findByText('Desafía a un equipo de tus comunas y juega esta semana.')).toBeInTheDocument()
         expect(within(next).queryByTestId('proximo-esqueleto-enlace')).toBeNull()
       })
 
@@ -343,7 +353,9 @@ describe('Muro (SCRUM-172)', () => {
 
       const cta = screen.getByRole('link', { name: 'Lanzar desafío' })
       expect(cta).toHaveAttribute('href', '/partidos/nuevo')
-      expect(cta).toHaveClass('pzc-cta')
+      // SCRUM-211: el botón del lienzo, dentro de la barra fija.
+      expect(cta).toHaveClass('pzd-launch', 'pzc-dock__primary')
+      expect(cta.closest('.pzc-dock')).not.toBeNull()
       await user.click(cta)
       expect(await screen.findByText('Pantalla El Desafío')).toBeInTheDocument()
     })

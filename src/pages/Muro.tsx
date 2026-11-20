@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ROUTES, matchDetailPath, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
+import { LanzarDesafioLink } from '../features/desafios/LanzarDesafioLink'
 import { Composer } from '../features/muro/Composer'
 import { FaltaResultado } from '../features/muro/FaltaResultado'
 import { usePendingResults } from '../features/muro/usePendingResults'
@@ -29,9 +30,14 @@ import { useFeed } from '../features/muro/useFeed'
 import { RESULT_PARAM, useResultToPublish } from '../features/muro/useResultToPublish'
 import { useMuroContext } from '../features/muro/useMuroContext'
 import { ChallengeToast } from '../features/notificaciones/ChallengeToast'
+import { PanelCapitan } from '../features/panel/PanelCapitan'
+import { bestDay, launchLabelFor, weekAhead } from '../features/panel/panel'
+import { readPanelShape, writePanelShape } from '../features/panel/panelMemory'
+import { usePanelCapitan } from '../features/panel/usePanelCapitan'
 import { NotificationBell } from '../features/notificaciones/NotificationBell'
 import { useUnreadCount } from '../features/notificaciones/useUnreadCount'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
+import { useMediaQuery } from '../landing/pizarra/useMediaQuery'
 import { useReceivedMatchesCount } from '../hooks/useReceivedMatchesCount'
 import { ApiError } from '../services/api'
 import { POST_FILTERS, deletePost } from '../services/posts'
@@ -47,6 +53,15 @@ import '../features/muro/muro.css'
 export const DELETE_ERROR = 'No pudimos borrar la publicación. Intenta de nuevo.'
 export const EMPTY_TITLE = 'Muro tranquilo por ahora.'
 export const EMPTY_TEXT = 'Publica algo y que tu equipo se entere primero.'
+/** SCRUM-211: "Tu próximo partido" sin partido (el botón va aparte: un solo azul por vista). */
+export const NO_MATCH_TEXT = 'Sin partidos agendados'
+export const NO_MATCH_HINT = 'Desafía a un equipo de tus comunas y juega esta semana.'
+export const LAUNCH_SUPPORT = 'Rival, cancha y hora. 3 pasos.'
+/** SCRUM-234: con disponibilidad del equipo, el desafío parte del día con más gente. */
+export const LAUNCH_SUPPORT_BEST_DAY = 'Parte con el día en que más gente tienes.'
+export const LAUNCH_SUPPORT_NO_TEAM = 'Con equipo armado ya puedes desafiar.'
+/** Desde este ancho el muro es de dos columnas y el botón vive en "Tu próximo partido" (SCRUM-211). */
+export const DESKTOP_QUERY = '(min-width: 900px)'
 
 /** Relojes de "hace N min": se refrescan cada minuto. */
 const CLOCK_MS = 60_000
@@ -90,6 +105,8 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   const stripRef = useRef<HTMLElement>(null)
   const challengeRef = useRef<HTMLAnchorElement>(null)
   const bottomBar = useBottomBar(dockRef, stripRef)
+  // SCRUM-211: en escritorio no hay barra inferior; el botón va dentro de "Tu próximo partido".
+  const desktop = useMediaQuery(DESKTOP_QUERY)
   const nextHeadingId = useId()
   const feedHeadingId = useId()
 
@@ -116,6 +133,38 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
   // Review S1: si GET /matches falla, el error conserva el alto del esqueleto (no sube el muro).
   const nextRef = useRef<HTMLElement>(null)
   useKeepLoadingHeight(nextRef, context.matches.status)
+
+  // SCRUM-234 · Panel del capitán: del primer equipo que capitaneo. Mientras cargan los equipos se
+  // reserva su alto si la última vez lo hubo (o no hay dato), para que no empuje el muro al llegar.
+  const [expectedPanel] = useState(() => readPanelShape(shapeUserId))
+  const captainTeam =
+    context.teams.status === 'ready' ? (context.teams.value.find((team) => team.myRole === 'capitan') ?? null) : null
+  const panelShape = context.teams.status === 'loading' ? null : captainTeam ? 'panel' : 'sin'
+  useEffect(() => {
+    if (panelShape !== null) writePanelShape(shapeUserId, panelShape)
+  }, [panelShape, shapeUserId])
+  const panel = usePanelCapitan(accessToken, captainTeam?.id ?? null)
+  const showPanel = context.teams.status === 'loading' ? expectedPanel === 'panel' : captainTeam !== null
+  const bestPanelDay =
+    captainTeam !== null && panel.availability.status === 'ready'
+      ? bestDay(weekAhead(panel.availability.value, new Date(now)))
+      : null
+  // SCRUM-211 · Un solo botón azul por vista: en móvil va en la barra fija; en escritorio, dentro de
+  // "Tu próximo partido". Sin equipo no abre el flujo: lleva a armar equipo.
+  const noTeam = context.teams.status === 'ready' && context.teams.value.length === 0
+  const launch = (
+    <LanzarDesafioLink
+      ref={challengeRef}
+      to={
+        bestPanelDay !== null && captainTeam !== null
+          ? newMatchPath(captainTeam.id, undefined, { day: bestPanelDay.dayKey, slot: bestPanelDay.slot })
+          : newMatchPath()
+      }
+      label={launchLabelFor(bestPanelDay?.name ?? null)}
+      noTeam={noTeam}
+      className={desktop ? undefined : 'pzc-dock__primary'}
+    />
+  )
 
   const clearResult = useCallback(() => {
     setSearchParams(
@@ -225,6 +274,9 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
           </header>
 
           <div className="pzm-upnext">
+            {showPanel ? (
+              <PanelCapitan team={captainTeam} data={panel} hasNextMatch={nextMatch !== null} now={now} />
+            ) : null}
             <section ref={nextRef} className="pzm-card pzm-next" aria-labelledby={nextHeadingId}>
               <h2 id={nextHeadingId} className="pzm-h2">
                 Tu próximo partido
@@ -249,12 +301,18 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
                 </>
               ) : (
                 <>
-                  <p className="pzm-muted">Sin partidos agendados</p>
-                  <Link to={newMatchPath()} className="pzm-link">
-                    Lanza un desafío
-                  </Link>
+                  <p className="pzm-muted">{NO_MATCH_TEXT}</p>
+                  <p className="pzm-next__hint">{NO_MATCH_HINT}</p>
                 </>
               )}
+              {desktop ? (
+                <div className="pzm-next__cta">
+                  {launch}
+                  <p className="pzm-next__support">
+                    {noTeam ? LAUNCH_SUPPORT_NO_TEAM : bestPanelDay !== null ? LAUNCH_SUPPORT_BEST_DAY : LAUNCH_SUPPORT}
+                  </p>
+                </div>
+              ) : null}
             </section>
           </div>
 
@@ -423,12 +481,9 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
         returnFocusRef={challengeRef}
         stripRef={stripRef}
       />
-      <div className="pzc-dock" ref={dockRef}>
-        <div className="pzc-dock__inner pzc-dock__inner--narrow">
-          <Link ref={challengeRef} to={newMatchPath()} className="pzc-cta pzc-dock__primary">
-            Lanzar desafío
-          </Link>
-        </div>
+      {/* SCRUM-211: la barra fija es solo de móvil; en escritorio queda oculta (alto 0 para la franja). */}
+      <div className="pzc-dock" ref={dockRef} hidden={desktop}>
+        <div className="pzc-dock__inner pzc-dock__inner--narrow">{desktop ? null : launch}</div>
       </div>
     </main>
   )

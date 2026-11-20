@@ -205,7 +205,7 @@ describe('Home', () => {
 
       const cta = screen.getByRole('link', { name: 'Lanzar desafío' })
       expect(cta).toHaveAttribute('href', '/partidos/nuevo')
-      expect(cta).toHaveClass('pzc-cta')
+      expect(cta).toHaveClass('pzd-launch')
       await user.click(cta)
       expect(screen.queryByRole('heading', { level: 1, name: /^Hola, Ana\./ })).not.toBeInTheDocument()
     })

@@ -86,14 +86,27 @@ export function matchCallupPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}/convocatoria`
 }
 
+/** SCRUM-234: parámetros con que el panel del capitán abre el flujo en el día con más gente. */
+export const NEW_MATCH_DAY_PARAM = 'dia'
+export const NEW_MATCH_SLOT_PARAM = 'franja'
+
 /**
  * Path de la propuesta de partido; `teamId` preselecciona el equipo proponente y
- * `venueId` (SCRUM-118, "Jugar aquí") la cancha.
+ * `venueId` (SCRUM-118, "Jugar aquí") la cancha. `when` (SCRUM-234) preselecciona el día
+ * ("YYYY-MM-DD", en Chile) y la franja del horario.
  */
-export function newMatchPath(teamId?: string, venueId?: string): string {
+export function newMatchPath(
+  teamId?: string,
+  venueId?: string,
+  when?: { day: string; slot?: string | null },
+): string {
   const query = new URLSearchParams()
   if (teamId) query.set('teamId', teamId)
   if (venueId) query.set('venueId', venueId)
+  if (when?.day) {
+    query.set(NEW_MATCH_DAY_PARAM, when.day)
+    if (when.slot) query.set(NEW_MATCH_SLOT_PARAM, when.slot)
+  }
   const qs = query.toString()
   return qs ? `/partidos/nuevo?${qs}` : '/partidos/nuevo'
 }

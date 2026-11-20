@@ -701,6 +701,21 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(within(screen.getByRole('group', { name: 'Día' })).queryByText(/mañana/i)).toBeNull()
     })
 
+    it('SCRUM-234: `?dia=` y `?franja=` (panel del capitán) abren el horario en ese día y bloque', async () => {
+      const { user } = renderNew('/partidos/nuevo?teamId=team-1&dia=2031-03-05&franja=manana')
+      await toSlotStep(user)
+      expect(dayInput('2031-03-05')).toBeChecked()
+      expect(await screen.findByRole('tab', { name: /^Mañana/, selected: true })).toBeInTheDocument()
+    })
+
+    it('SCRUM-234: un `?dia=` fuera de los 14 días o una franja desconocida se ignoran', async () => {
+      const { user } = renderNew('/partidos/nuevo?dia=2031-04-20&franja=madrugada')
+      await toSlotStep(user)
+      // Parte en mañana (dom 2-mar) y en la pestaña por defecto del fin de semana.
+      expect(dayInput('2031-03-02')).toBeChecked()
+      expect(await screen.findByRole('tab', { name: /^Tarde/, selected: true })).toBeInTheDocument()
+    })
+
     it('SCRUM-165: pestaña por defecto Tarde el fin de semana y Noche de lunes a viernes; la elegida se respeta', async () => {
       occupancyWith([])
       const { user } = renderNew()

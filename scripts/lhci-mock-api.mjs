@@ -51,6 +51,7 @@ const teams = [
     id: 'team-halcones',
     name: 'Halcones de Ñuñoa',
     sport: 'futbol',
+    format: 'f7',
     logoUrl: null,
     memberCount: 9,
     myRole: 'capitan',
@@ -299,6 +300,23 @@ function ok(data) {
   return { status: 200, body: { status: 'success', data } }
 }
 
+/**
+ * `GET /api/teams/:teamId/availability` (SCRUM-224): las 21 casillas (7 días × 3 franjas), con más
+ * gente de noche y el fin de semana. `members` va en null: el panel solo usa los conteos.
+ */
+function teamAvailability(team) {
+  const total = team.memberCount
+  const slots = []
+  for (let day = 1; day <= 7; day++) {
+    for (const [index, slot] of ['manana', 'tarde', 'noche'].entries()) {
+      const weekend = day >= 6 ? 2 : 0
+      const count = Math.max(0, Math.min(total, Math.round(total / 3) + index + weekend - (day === 1 ? 2 : 0)))
+      slots.push({ day, slot, count, members: null })
+    }
+  }
+  return { membersTotal: total, membersAnswered: Math.max(1, total - 2), slots }
+}
+
 function notFound() {
   return { status: 404, body: { status: 'error', message: 'No encontrado.' } }
 }
@@ -324,6 +342,12 @@ const routes = [
   ['GET', '/api/teams/:teamId/rivals', (ctx) => {
     const p = page(rivals, ctx.query)
     return ok({ teams: p.items, total: p.total, limit: p.limit, offset: p.offset, teamHasComunas: true })
+  }],
+  // SCRUM-234: el panel del capitán del muro lee la disponibilidad semanal del equipo.
+  ['GET', '/api/teams/:teamId/availability', (ctx) => {
+    const team = teams.find((t) => t.id === ctx.params.teamId)
+    if (!team) return notFound()
+    return ok(teamAvailability(team))
   }],
   ['GET', '/api/teams/:teamId', (ctx) => {
     const team = teams.find((t) => t.id === ctx.params.teamId)

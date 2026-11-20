@@ -6,6 +6,7 @@ import { AuthContext } from '../context/auth-context'
 import type { AuthContextValue } from '../context/auth-context'
 import { ToastProvider } from '../context/ToastProvider'
 import { ApiError, NETWORK_ERROR_MESSAGE } from '../services/api'
+import { getTeamAvailability } from '../services/availability'
 import { getHeadToHead, getMatch, listMatches } from '../services/matches'
 import type { MatchClosure, MatchListParams, MatchSummary } from '../services/matches'
 import { getUnreadCount } from '../services/notifications'
@@ -13,6 +14,7 @@ import { createPost, listPosts } from '../services/posts'
 import type { PostResultMatch } from '../services/posts'
 import { listTeams } from '../services/teams'
 import { getMe } from '../services/users'
+import { NO_ANSWERS } from '../test/availability-fixtures'
 import { makeMatch, makeMatchDetail } from '../test/matches-fixtures'
 import { makePost, makePostMatch } from '../test/posts-fixtures'
 import { teamSummary } from '../test/teams-fixtures'
@@ -25,6 +27,8 @@ vi.mock('../services/posts', async (importOriginal) => ({
 }))
 vi.mock('../services/users', () => ({ getMe: vi.fn() }))
 vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
+// SCRUM-234: el panel del capitán se prueba en Muro.panel.test.tsx; aquí nadie marcó sus días.
+vi.mock('../services/availability', () => ({ getTeamAvailability: vi.fn() }))
 vi.mock('../services/matches', () => ({ listMatches: vi.fn(), getMatch: vi.fn(), getHeadToHead: vi.fn() }))
 vi.mock('../services/notifications', () => ({
   getUnreadCount: vi.fn(),
@@ -117,6 +121,7 @@ describe('Muro · resultado (SCRUM-199)', () => {
     vi.mocked(getUnreadCount).mockRejectedValue(new ApiError('No encontrado', 404))
     vi.mocked(getHeadToHead).mockResolvedValue({ teamAWins: 3, teamBWins: 1, draws: 0, played: 4 })
     mockPending([])
+    vi.mocked(getTeamAvailability).mockResolvedValue(NO_ANSWERS)
   })
 
   describe('tarjeta "Falta el resultado"', () => {
@@ -135,7 +140,8 @@ describe('Muro · resultado (SCRUM-199)', () => {
       expect(card).toHaveClass('pzm-strip')
       expect(container.querySelector('.pzm-grid')?.contains(card)).toBe(false)
       expect(card.nextElementSibling).toHaveClass('pzc-dock')
-      expect(container.querySelector('.pzm-upnext')?.firstElementChild).toHaveClass('pzm-next')
+      // La columna sigue terminando en "Tu próximo partido" (arriba va el panel del capitán, SCRUM-234).
+      expect(container.querySelector('.pzm-upnext')?.lastElementChild).toHaveClass('pzm-next')
 
       await userEvent.setup().click(cta)
       expect(await screen.findByText('Pantalla Cierre')).toBeInTheDocument()
