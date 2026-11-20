@@ -596,6 +596,73 @@
   color: var(--pz-amarillo);
 }
 
+/*
+ * SCRUM-206 (AC-3) · "Tu próximo partido" cargando: mismas clases que la tarjeta versus y que el
+ * estado sin partido (mismo alto), con las formas pintadas como esqueleto en vez de contenido.
+ */
+.pzm-versus--placeholder .pzm-shield,
+.pzm-versus--placeholder .pzm-versus__vs {
+  border-color: transparent;
+  background: var(--pz-carbon-claro);
+}
+
+/* Barra de esqueleto por línea (el texto de muestra es transparente y solo da el largo). */
+.pzm-ghost {
+  border-radius: 6px;
+  /* Review S2: el texto de muestra no se selecciona ni se copia. */
+  -webkit-user-select: none;
+  user-select: none;
+  background: var(--pz-carbon-claro);
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* El texto de muestra vive en `data-muestra` (no es texto del documento). */
+.pzm-ghost::before,
+.pzm-ghost-space::before {
+  content: attr(data-muestra);
+}
+
+/* La línea "día · hora · cancha" reserva el alto de un texto típico y muestra "Cargando…" encima. */
+.pzm-versus__line--placeholder {
+  position: relative;
+}
+
+.pzm-versus__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pzm-ghost-space {
+  visibility: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.pzm-ghost-link {
+  text-decoration: none;
+}
+
+.pzm-ghost--link {
+  display: block;
+  width: 96px;
+  height: 14px;
+  background: var(--pz-carbon);
+}
+
+@media (forced-colors: active) {
+  /* Contorno y no borde: no cambia el alto del esqueleto. */
+  .pzm-ghost,
+  .pzm-versus--placeholder .pzm-shield,
+  .pzm-versus--placeholder .pzm-versus__vs {
+    outline: 1px solid CanvasText;
+  }
+}
+
 /* ---------- Estados del feed ---------- */
 
 .pzm-skeleton {

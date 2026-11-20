@@ -324,25 +324,52 @@
   transform-origin: 50% 50%;
 }
 
-.pz-tile {
+/*
+ * SCRUM-204: comunas con su forma real (antes, fichas `.pz-tile`). El motor fija posición, tamaño,
+ * `font-size` y `stroke-width` en unidades del viewBox; aquí van los colores de la dirección Pizarra
+ * y la máscara radial que difumina los bordes del mapa.
+ */
+.pz-geo {
   position: absolute;
-  display: flex;
-  align-items: flex-end;
-  padding: 4px 5px;
-  border: 1.5px solid color-mix(in srgb, var(--pz-amarillo) 30%, transparent);
-  border-radius: 8px;
-  color: var(--pz-tile);
-  font-weight: 600;
-  line-height: 1.05;
-  overflow: hidden;
-  hyphens: auto;
-  opacity: 0;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  fill: none;
+  font-family: var(--pz-body);
+  -webkit-mask-image: radial-gradient(ellipse 58% 58% at 50% 50%, #000 78%, transparent 100%);
+  mask-image: radial-gradient(ellipse 58% 58% at 50% 50%, #000 78%, transparent 100%);
 }
 
-.pz-tile--own {
-  border-color: var(--pz-amarillo);
-  background: color-mix(in srgb, var(--pz-amarillo) 16%, transparent);
-  color: var(--pz-texto);
+.pz-geo__shape {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.pz-geo__shape path {
+  fill: color-mix(in srgb, var(--pz-carbon) 1%, transparent);
+  stroke: color-mix(in srgb, var(--pz-amarillo) 38%, transparent);
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+.pz-geo__shape text {
+  fill: var(--pz-tile);
+  stroke: none;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.pz-geo__shape--own path {
+  fill: color-mix(in srgb, var(--pz-amarillo) 16%, transparent);
+  stroke: var(--pz-amarillo);
+}
+
+.pz-geo__shape--own text {
+  fill: var(--pz-texto);
 }
 
 .pz-map__lines {
@@ -949,7 +976,6 @@
 
 .pz-stage[data-compact] .pz-skip--header,
 .pz-stage[data-compact] .pz-cap .pz-cta--primary,
-.pz-stage[data-compact] [data-far],
 .pz-stage[data-compact] .pz-pin__label,
 .pz-stage[data-compact] .pz-home__team {
   display: none;

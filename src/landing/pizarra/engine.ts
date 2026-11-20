@@ -6,7 +6,8 @@
  *    cancha y se apaga con `pointer: coarse` y `forced-colors: active`; los
  *    imanes de los CTA mueven solo la cara del botón, ≤ 6 px.
  *  - A2: no pide permiso de orientación; usa la inclinación solo si llega.
- *  - A3: < 760 px mapa de 9 comunas y rivales en lista; reserva nav y barra.
+ *  - A3: < 760 px rivales en lista bajo el mapa; reserva nav y barra.
+ *  - SCRUM-204: la escena 2 muestra las comunas con su forma real (`geo`/`shape`) en vez de fichas.
  *  - B3/B4: los textos de las 4 escenas quedan siempre en el árbol de
  *    accesibilidad (sin `visibility:hidden`); los CTA invisibles quedan `inert`.
  *  - M1: el loop duerme cuando nada cambia, fuera de vista y con la pestaña
@@ -258,6 +259,7 @@ interface Layout {
   fh: number
   fc: { x: number; y: number }
   bench5: Pt[]
+  /** Tamaño final de la cancha en el zoom de la escena 2 (el de "tu comuna"). */
   tile: number
   home: { x: number; y: number }
   pins: { x: number; y: number }[]
@@ -316,7 +318,17 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
   const slots = qa('slot')
   const caps = qa('cap')
   const progs = qa('prog')
-  const tiles = qa('tile')
+  // SCRUM-204: mapa de comunas reales (svg con un `shape` por comuna).
+  const geo = root.querySelector<SVGSVGElement>('[data-fx="geo"]')
+  const shapes = Array.from(root.querySelectorAll<SVGGElement>('[data-fx="shape"]'))
+  const shapePath = shapes.map((el) => el.querySelector('path'))
+  const shapeText = shapes.map((el) => el.querySelector('text'))
+  const num = (el: HTMLElement | SVGElement, k: string) => Number(el.dataset[k])
+  const homeShape = shapes.find((el) => el.dataset.home) ?? shapes[0]
+  // Distancia de cada comuna a "tu comuna", en pasos de 150 unidades del viewBox (orden de entrada).
+  const shapeD = homeShape
+    ? shapes.map((el) => Math.hypot(num(el, 'x') - num(homeShape, 'x'), num(el, 'y') - num(homeShape, 'y')) / 150)
+    : []
   const pins = qa('pin')
   const rivalRows = qa('rival')
   const details = qa('detail')
@@ -363,7 +375,6 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
   const chipEye = chips.map((c) => c.querySelector<HTMLElement>('[data-fx="chip-eye"]'))
   const pinDot = pins.map((el) => el.querySelector<HTMLElement>('[data-fx="pin-dot"]'))
   const pinLabel = pins.map((el) => el.querySelector<HTMLElement>('[data-fx="pin-label"]'))
-  const tileD = tiles.map((el) => Math.hypot(Number(el.dataset.c) - 3, Number(el.dataset.r) - 1))
 
   // A1: la pelota es un adorno de mouse; nunca en touch ni en alto contraste.
   const ballAllowed = !mediaMatches('(pointer: coarse)') && !mediaMatches('(forced-colors: active)')
@@ -528,51 +539,38 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
       $.counter.style.transform = tr3(cx, by - $.counter.offsetHeight / 2)
     }
 
-    // Mapa de comunas: grilla 6×6 o, en compacto, 3×3 alrededor del equipo + lista de rivales.
-    let tc: (c: number, r: number) => { x: number; y: number }
-    let tile: number
-    if (!compact) {
-      const tt = Math.min(a.w, a.h) / 6.4
-      const gx = Math.max(0, (a.w - 6 * tt) / 2 - tt * 0.6)
-      const gy = (a.h - 6 * tt) / 2
-      const gap = Math.max(3, tt * 0.08)
-      tc = (c, r) => ({ x: gx + (c + 0.5) * tt, y: gy + (r + 0.5) * tt })
-      tile = tt
-      tiles.forEach((el) => {
-        const c = Number(el.dataset.c)
-        const r = Number(el.dataset.r)
-        Object.assign(el.style, {
-          left: gx + c * tt + gap / 2 + 'px',
-          top: gy + r * tt + gap / 2 + 'px',
-          width: tt - gap + 'px',
-          height: tt - gap + 'px',
-          fontSize: Math.max(9, Math.round(tt * 0.14)) + 'px',
-        })
+    // SCRUM-204: mapa de comunas reales, escalado al área (en compacto, sobre la lista de rivales).
+    const mapH = compact ? Math.max(90, a.h - ($.rivals ? $.rivals.offsetHeight : 0) - 10) : a.h
+    let home = { x: a.w / 2, y: mapH / 2 }
+    let tile = cs
+    let pinPos = pins.map(() => home)
+    if (geo && homeShape) {
+      const GW = num(geo, 'w')
+      const GH = num(geo, 'h')
+      const gh = Math.min(mapH, (a.w * GH) / GW)
+      const k = gh / GH
+      const gw = GW * k
+      const ox = Math.max(0, (a.w - gw) / 2 - gw * 0.05)
+      const oy = (mapH - gh) / 2
+      const fpx = clamp(gh * 0.021, 9, 13)
+      Object.assign(geo.style, {
+        left: ox + 'px',
+        top: oy + 'px',
+        width: gw + 'px',
+        height: gh + 'px',
+        fontSize: fpx / k + 'px',
+        strokeWidth: String(1.5 / k),
       })
-    } else {
-      const listH = $.rivals ? $.rivals.offsetHeight : 0
-      const gridH = Math.max(90, a.h - listH - 10)
-      const tw = Math.min(a.w / 3, 150)
-      const th = Math.min(tw * 0.8, gridH / 3)
-      const gx = (a.w - 3 * tw) / 2
-      const gy = Math.max(0, (gridH - 3 * th) / 2)
-      const gap = 6
-      tc = (c, r) => ({ x: gx + (c - 2 + 0.5) * tw, y: gy + (r - 1 + 0.5) * th })
-      tile = Math.min(tw, th)
-      tiles.forEach((el) => {
-        const c = Number(el.dataset.c)
-        const r = Number(el.dataset.r)
-        Object.assign(el.style, {
-          left: gx + (c - 2) * tw + gap / 2 + 'px',
-          top: gy + (r - 1) * th + gap / 2 + 'px',
-          width: tw - gap + 'px',
-          height: th - gap + 'px',
-          fontSize: clamp(Math.round(tile * 0.15), 12, 14) + 'px',
-        })
+      const hs = num(homeShape, 's')
+      home = { x: ox + num(homeShape, 'x') * k, y: oy + (num(homeShape, 'y') - Math.min(30, hs * 0.3)) * k }
+      tile = hs * k
+      // El nombre de una comuna se oculta si no cabe en ella.
+      shapes.forEach((el, i) => {
+        const tx = shapeText[i]
+        if (tx) tx.style.display = num(el, 's') * k >= fpx * (2.3 + 0.34 * num(el, 'n')) ? '' : 'none'
       })
+      pinPos = pins.map((el) => ({ x: ox + num(el, 'gx') * k, y: oy + num(el, 'gy') * k }))
     }
-    const home = tc(3, 1)
-    const pinPos = pins.map((el) => tc(Number(el.dataset.c), Number(el.dataset.r)))
     const hlIdx = Math.max(
       0,
       pins.findIndex((el) => el.hasAttribute('data-hl')),
@@ -884,10 +882,13 @@ export function mount(root: HTMLElement, opts: EngineOptions = {}): EngineHandle
       map.style.visibility = op < 0.01 ? 'hidden' : 'visible'
       map.style.transform = `scale(${lerp(0.94, 1, mi) * lerp(1, 1.28, mo)})`
       if (op > 0.01) {
-        tiles.forEach((el, i) => {
-          const t = ease.out(seg(p, 0.27 + tileD[i] * 0.013, 0.33 + tileD[i] * 0.013))
-          el.style.opacity = String(t)
-          el.style.transform = `scale(${lerp(0.5, 1, t)})`
+        // SCRUM-204: cada contorno se dibuja desde "tu comuna" hacia afuera.
+        shapes.forEach((el, i) => {
+          const t = ease.out(seg(p, 0.27 + shapeD[i] * 0.013, 0.34 + shapeD[i] * 0.013))
+          el.style.opacity = String(clamp(t * 1.5))
+          el.style.transform = `scale(${lerp(0.84, 1, t)})`
+          const pa = shapePath[i]
+          if (pa) pa.style.strokeDashoffset = String(1 - t)
         })
         const h = ease.out(seg(p, 0.43, 0.47))
         pins.forEach((el, i) => {
