@@ -18,6 +18,8 @@ import { useAuth } from '../context/auth-context'
 import { formatCLP, toVenuePrice } from '../features/canchas/precio'
 import { useMotionMode } from '../features/canchas/useMotionMode'
 import { ConvocarPaso } from '../features/gestion/ConvocarPaso'
+import { EnviadoEscena, EnviadoEstado } from '../features/gestion/Enviado'
+import { MURO_LINK_LABEL } from '../features/gestion/enviado'
 import { RivalFicha } from '../features/gestion/RivalFicha'
 import {
   CALLUP_FAILED_TEXT,
@@ -219,6 +221,9 @@ export function NewMatch() {
   const [created, setCreated] = useState<{
     id: string
     rivalName: string
+    /** Escudos de la escena de "Enviado" (SCRUM-239). */
+    team: { name: string; logoUrl: string | null }
+    rival: { name: string; logoUrl: string | null }
     callup: SentCallup
     convened: number
   } | null>(null)
@@ -416,8 +421,9 @@ export function NewMatch() {
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
   const venueName = venue?.name ?? null
   const stepIndex = steps.indexOf(step)
-  // SCRUM-237: la convocatoria necesita el alto de la pantalla para las fichas, igual que el horario.
-  const compactCartel = step === 'slot' || step === 'callup'
+  // SCRUM-237/238: la convocatoria y la revisión (con el plan y el mensaje) necesitan el alto de la
+  // pantalla, igual que el horario: bajo 1024 px va el cartel compacto.
+  const compactCartel = step === 'slot' || step === 'callup' || step === 'review'
 
   function clearError(key: FieldKey): void {
     setFieldErrors((current) => {
@@ -632,7 +638,14 @@ export function NewMatch() {
           callup = 'failed'
         }
       }
-      setCreated({ id: match.id, rivalName: rival.name, callup, convened: selection.length })
+      setCreated({
+        id: match.id,
+        rivalName: rival.name,
+        team: { name: team.name, logoUrl: team.logoUrl },
+        rival: { name: rival.name, logoUrl: rival.logoUrl },
+        callup,
+        convened: selection.length,
+      })
     } catch (error) {
       setFlying(false)
       setSubmitting(false)
@@ -795,19 +808,27 @@ export function NewMatch() {
     const retired = retire === 'done'
     return (
       <main className="pz-app pzc pzl" data-mode={mode}>
-        <section className="pzc-detail pzc-detail--narrow" aria-labelledby={SENT_HEADING_ID}>
+        {/* SCRUM-239/214: la secuencia de entrada corre una vez y solo con movimiento completo; con
+            "reducir movimiento", poco alto o equipo lento queda quieta, con los mismos datos. */}
+        <section
+          className="pzc-detail pzc-detail--narrow pzg-sent"
+          data-motion={mode === '3d' && !retired ? 'full' : 'static'}
+          aria-labelledby={SENT_HEADING_ID}
+        >
           {backLink}
+          {retired ? null : <EnviadoEscena team={created.team} rival={created.rival} />}
           <p className="pzc-eyebrow pzc-detail__eyebrow">El desafío</p>
-          <h1 id={SENT_HEADING_ID} ref={sentHeadingRef} tabIndex={-1} className="pzl-title">
+          <h1 id={SENT_HEADING_ID} ref={sentHeadingRef} tabIndex={-1} className="pzl-title pzg-sent__rise">
             {retired ? RETIRED_TEXT : sentTitle(created.rivalName)}
           </h1>
-          {retired ? null : <p className="pzc-muted pzc-detail__lead">{SENT_NOTE}</p>}
+          {retired ? null : <p className="pzc-muted pzc-detail__lead pzg-sent__rise">{SENT_NOTE}</p>}
+          {retired ? null : <EnviadoEstado rivalName={created.rivalName} />}
           {/* SCRUM-237: qué pasó con la convocatoria (nada si el flujo no tuvo ese paso). */}
           {!retired && created.callup === 'saved' ? (
-            <p className="pzg-sent__callup">{callupSavedText(created.convened, created.rivalName)}</p>
+            <p className="pzg-sent__callup pzg-sent__after">{callupSavedText(created.convened, created.rivalName)}</p>
           ) : null}
           {!retired && created.callup === 'failed' ? (
-            <div role="alert" className="pzl-alert pzg-sent__callup">
+            <div role="alert" className="pzl-alert pzg-sent__callup pzg-sent__after">
               <p className="pzl-alert__text">{CALLUP_FAILED_TEXT}</p>
               <Link to={matchCallupPath(created.id)} className="pzg-sent__link">
                 {CALLUP_LINK_LABEL}
@@ -815,12 +836,19 @@ export function NewMatch() {
             </div>
           ) : null}
           {!retired && created.callup === 'later' ? (
-            <p className="pzg-sent__callup">
+            <p className="pzg-sent__callup pzg-sent__after">
               <Link to={matchCallupPath(created.id)} className="pzg-sent__link">
                 {CALLUP_LINK_LABEL}
               </Link>
             </p>
           ) : null}
+          {retired ? null : (
+            <p className="pzg-sent__muro pzg-sent__after">
+              <Link to={ROUTES.muro} className="pzg-sent__link">
+                {MURO_LINK_LABEL}
+              </Link>
+            </p>
+          )}
           {retireError ? (
             <div role="alert" className="pzl-alert pzc-detail__lead">
               <p className="pzl-alert__text">{retireError}</p>
@@ -938,9 +966,9 @@ export function NewMatch() {
               duration={duration}
             />
           ) : null}
-          {/* En el horario y la convocatoria, bajo 1024 px el cartel grande cede su lugar al compacto
-              (cuando.css). El contenedor es `display: contents` fuera de ese caso: el cartel sigue
-              siendo fijo y no se remonta. */}
+          {/* En el horario, la convocatoria y la revisión, bajo 1024 px el cartel grande cede su lugar
+              al compacto (cuando.css). El contenedor es `display: contents` fuera de ese caso: el
+              cartel sigue siendo fijo y no se remonta. En escritorio el grande sigue ahí y vuela al enviar. */}
           <div className={compactCartel ? 'pzl-cartel-box pzl-cartel-desk' : 'pzl-cartel-box'}>
             <CartelEnVivo
               team={team}

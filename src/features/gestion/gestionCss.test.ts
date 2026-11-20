@@ -48,4 +48,47 @@ describe('gestion.css · marca Pizarra (épica SCRUM-213)', () => {
   it('sobre el aviso amarillo el enlace va en tinta (amarillo sobre amarillo no se lee)', () => {
     expect(ruleBody('.pzl-alert .pzg-sent__link')).toMatch(/var\(--pz-tinta\)/)
   })
+
+  describe('"Enviado" · secuencia de SCRUM-214', () => {
+    const media = '@media (prefers-reduced-motion: no-preference) and (min-height: 480px) {'
+    const start = clean.indexOf(media)
+    const motion = clean.slice(start, clean.indexOf('@keyframes', start))
+    const keyframes = clean.slice(clean.indexOf('@keyframes pzg-izq'), clean.indexOf('@media (min-width: 1024px)'))
+
+    it('solo corre con movimiento completo: sin "reducir movimiento", con 480 px de alto y data-motion="full"', () => {
+      expect(start).toBeGreaterThan(-1)
+      // Fuera de ese bloque no hay ninguna animación en la hoja.
+      expect(clean.replace(motion, '')).not.toMatch(/\banimation:/)
+      const rules = motion.match(/[^{}]+\{[^{}]*animation:[^{}]*\}/g) ?? []
+      expect(rules.length).toBeGreaterThanOrEqual(6)
+      for (const rule of rules) {
+        for (const selector of rule.slice(0, rule.indexOf('{')).split(',')) {
+          expect(selector).toMatch(/\.pzg-sent\[data-motion='full'\]/)
+        }
+      }
+    })
+
+    it('corre una vez, termina a los 1,2 s o antes y deja cada pieza en su estado final', () => {
+      const animations = motion.match(/animation:[^;]+;/g) ?? []
+      for (const animation of animations) {
+        const times = (animation.match(/(\d+)ms/g) ?? []).map((value) => Number.parseInt(value, 10))
+        expect(times.reduce((sum, value) => sum + value, 0)).toBeLessThanOrEqual(1200)
+        expect(animation).toMatch(/\bboth;$/)
+        expect(animation).not.toMatch(/infinite/)
+      }
+    })
+
+    it('solo anima transform, opacity y el trazo del check', () => {
+      const properties = new Set(
+        (keyframes.match(/^\s+([a-z-]+):/gm) ?? []).map((line) => line.trim().replace(':', '')),
+      )
+      expect([...properties].sort()).toEqual(['opacity', 'stroke-dashoffset', 'transform'])
+    })
+
+    it('el sello queda rotado −6° y lo que falta va punteado (no solo cambia el color)', () => {
+      expect(ruleBody('.pzg-sent__stamp')).toMatch(/transform:\s*rotate\(-6deg\)/)
+      expect(keyframes).toMatch(/100% \{\s*transform: scale\(1\) rotate\(-6deg\)/)
+      expect(ruleBody(".pzg-sent__step[data-state='pending'] .pzg-sent__mark")).toMatch(/border-style:\s*dashed/)
+    })
+  })
 })

@@ -343,6 +343,225 @@
   color: var(--pz-tinta);
 }
 
+/* ---------- "Enviado" de gestión (SCRUM-239) ---------- */
+
+.pzg-sent__scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 12px 0 20px;
+}
+
+.pzg-sent__versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.pzg-sent__crest {
+  display: inline-flex;
+}
+
+.pzg-sent__crest .pzb-escudo {
+  width: 84px;
+  height: 84px;
+  border-width: 3px;
+  box-shadow: 0 6px 14px var(--pz-sombra);
+}
+
+.pzg-sent__crest .pzb-escudo__initials {
+  font-size: 26px;
+}
+
+.pzg-sent__vs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 900 16px var(--pz-display);
+  font-stretch: 110%;
+}
+
+/* El sello pisa el borde de los escudos, como un timbre. */
+.pzg-sent__stamp-row {
+  display: flex;
+  justify-content: center;
+  margin-top: -10px;
+}
+
+.pzg-sent__stamp {
+  display: inline-block;
+  padding: 6px 16px;
+  border: 3px solid var(--pz-tinta);
+  border-radius: 8px;
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+  font: 900 22px var(--pz-display);
+  font-stretch: 120%;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 14px var(--pz-sombra);
+  transform: rotate(-6deg);
+}
+
+.pzg-sent__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzg-sent__step {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.pzg-sent__step[data-state='done'],
+.pzg-sent__step[data-state='current'] {
+  color: var(--pz-texto);
+  font-weight: 700;
+}
+
+.pzg-sent__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--pz-tile);
+  border-radius: 50%;
+}
+
+.pzg-sent__step[data-state='done'] .pzg-sent__mark {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+}
+
+/* Ahora: anillo amarillo con punto; lo que falta queda punteado (no solo cambia el color). */
+.pzg-sent__step[data-state='current'] .pzg-sent__mark {
+  border-color: var(--pz-amarillo);
+  box-shadow: inset 0 0 0 5px var(--pz-carbon), inset 0 0 0 12px var(--pz-amarillo);
+}
+
+.pzg-sent__step[data-state='pending'] .pzg-sent__mark {
+  border-style: dashed;
+}
+
+.pzg-sent__check {
+  fill: none;
+  stroke: var(--pz-tinta);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+.pzg-sent__muro {
+  margin: 8px 0 0;
+}
+
+/*
+ * SCRUM-214 · Secuencia al entrar (1,2 s, una vez): escudos desde los costados (0–380 ms), salta
+ * el "vs" (300–600), cae el sello (440–800), suben el título y el aviso (640–1.060) y aparece el
+ * estado mientras se traza el check (820–1.200). Solo transform, opacity y el trazo del path. Con
+ * "reducir movimiento", alto < 480 px o `data-motion="static"` no corre: mismos datos, quietos.
+ * Los botones no participan: se pueden tocar desde el primer cuadro.
+ */
+@media (prefers-reduced-motion: no-preference) and (min-height: 480px) {
+  .pzg-sent[data-motion='full'] .pzg-sent__crest--left {
+    animation: pzg-izq 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .pzg-sent[data-motion='full'] .pzg-sent__crest--right {
+    animation: pzg-der 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .pzg-sent[data-motion='full'] .pzg-sent__vs {
+    animation: pzg-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1) 300ms both;
+  }
+
+  .pzg-sent[data-motion='full'] .pzg-sent__stamp {
+    animation: pzg-sello 360ms cubic-bezier(0.16, 1, 0.3, 1) 440ms both;
+  }
+
+  .pzg-sent[data-motion='full'] .pzg-sent__rise {
+    animation: pzg-sube 420ms cubic-bezier(0.16, 1, 0.3, 1) 640ms both;
+  }
+
+  .pzg-sent[data-motion='full'] .pzg-sent__steps,
+  .pzg-sent[data-motion='full'] .pzg-sent__after {
+    animation: pzg-sube 380ms cubic-bezier(0.16, 1, 0.3, 1) 820ms both;
+  }
+
+  .pzg-sent[data-motion='full'] .pzg-sent__check {
+    animation: pzg-traza 380ms ease-out 820ms both;
+  }
+}
+
+@keyframes pzg-izq {
+  from {
+    opacity: 0;
+    transform: translateX(-140%);
+  }
+}
+
+@keyframes pzg-der {
+  from {
+    opacity: 0;
+    transform: translateX(140%);
+  }
+}
+
+@keyframes pzg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+/* Cae grande y girado, rebota un poco bajo su tamaño y queda en −6°. */
+@keyframes pzg-sello {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-18deg);
+  }
+
+  62% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-6deg);
+  }
+
+  100% {
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+@keyframes pzg-sube {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes pzg-traza {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 @media (min-width: 1024px) {
   .pzl-day[data-crew] {
     height: 78px;
