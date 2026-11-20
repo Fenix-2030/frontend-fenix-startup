@@ -20,7 +20,7 @@ import { Notifications } from './pages/Notifications'
 import { PostDetail } from './pages/PostDetail'
 import { Profile } from './pages/Profile'
 import { Register } from './pages/Register'
-import { TeamDetail } from './pages/TeamDetail'
+import { TeamDetailRoute } from './pages/TeamDetailRoute'
 import { TeamInvite } from './pages/TeamInvite'
 import { TeamsList } from './pages/TeamsList'
 import { TeamsNew } from './pages/TeamsNew'
@@ -49,7 +49,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.availability, page: <Availability />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'pizarra' },
-  { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
+  { path: ROUTES.teamDetail, page: <TeamDetailRoute />, tone: 'pizarra' },
   { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },

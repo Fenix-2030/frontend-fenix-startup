@@ -6,6 +6,9 @@ import { AuthProvider } from '../context/AuthProvider'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { logout, refresh } from '../services/auth'
+import { fetchMyAvailability, fetchTeamAvailability } from '../features/equipos/teamAvailability'
+import { fetchMyCallup } from '../features/equipos/teamCallup'
+import { listMatches } from '../services/matches'
 import {
   addMember,
   archiveTeam,
@@ -25,6 +28,7 @@ import {
   playerMember,
   teamSummary,
 } from '../test/teams-fixtures'
+import { matchPage } from '../test/matches-fixtures'
 
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
@@ -44,6 +48,23 @@ vi.mock('../services/teams', () => ({
   changeRole: vi.fn(),
   removeMember: vi.fn(),
 }))
+
+vi.mock('../services/matches', () => ({
+  listMatches: vi.fn(),
+}))
+
+vi.mock('../features/equipos/teamAvailability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/equipos/teamAvailability')>()),
+  fetchTeamAvailability: vi.fn(),
+  fetchMyAvailability: vi.fn(),
+}))
+
+vi.mock('../features/equipos/teamCallup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/equipos/teamCallup')>()),
+  fetchMyCallup: vi.fn(),
+}))
+
+const NOT_FOUND = new ApiError('No encontrado', 404)
 
 const SELF_TOOLTIP = 'No puedes cambiarte ni quitarte a ti mismo'
 
@@ -77,6 +98,11 @@ function playerView(): TeamDetailType {
 describe('TeamDetail (Detalle de equipo)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // SCRUM-230: datos secundarios del panel. Por defecto sin partidos y los endpoints nuevos en 404.
+    vi.mocked(listMatches).mockResolvedValue(matchPage([]))
+    vi.mocked(fetchTeamAvailability).mockRejectedValue(NOT_FOUND)
+    vi.mocked(fetchMyAvailability).mockRejectedValue(NOT_FOUND)
+    vi.mocked(fetchMyCallup).mockRejectedValue(NOT_FOUND)
   })
 
   it('muestra el estado de carga mientras la API responde', async () => {
@@ -119,16 +145,17 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(await screen.findByText('Falla interna')).toBeInTheDocument()
   })
 
-  it('AC-F4 capitán: header con avatar/rol y TODAS las acciones visibles', async () => {
+  it('AC-F4 capitán: header con escudo/rol y TODAS las acciones visibles', async () => {
     renderDetail('capitan')
 
     expect(await screen.findByRole('heading', { name: 'Los Pumas' })).toBeInTheDocument()
     expect(screen.getByText('Fútbol · 2 miembros')).toBeInTheDocument()
-    // Badge de rol propio en el header + badge del capitán en su fila.
-    expect(screen.getAllByText('Capitán')).toHaveLength(2)
-    expect(screen.getByText('Jugador')).toBeInTheDocument()
+    expect(screen.getByText('Eres capitán')).toBeInTheDocument()
+    // Rol de cada miembro en su fila de la plantilla.
+    expect(within(memberRow('ana@example.com')).getByText('Capitán')).toBeInTheDocument()
+    expect(within(memberRow('bob@example.com')).getByText('Jugador')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Agregar jugador' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar equipo' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Eliminar equipo' })).toBeInTheDocument()
     // SCRUM-32: el capitán propone partidos con su equipo preseleccionado.
     expect(screen.getByRole('link', { name: 'Proponer partido' })).toHaveAttribute(
@@ -144,28 +171,28 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(screen.getAllByRole('button', { name: 'Quitar' })).toHaveLength(2)
   })
 
-  it('AC-F4 jugador: ve miembros y roles pero NINGUNA acción del capitán', async () => {
+  it('AC-F4 jugador: ve la plantilla (capitán marcado) pero NINGUNA acción del capitán', async () => {
     renderDetail('jugador', playerView())
 
     expect(await screen.findByText('Bob')).toBeInTheDocument()
-    expect(screen.getByText('Capitán')).toBeInTheDocument()
-    // Badge de rol propio en el header + badge del jugador en su fila.
-    expect(screen.getAllByText('Jugador')).toHaveLength(2)
+    expect(screen.getByText('Fútbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Eres jugador')).toBeInTheDocument()
+    expect(screen.getByText(', capitán')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Proponer partido' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Invitar por enlace' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar equipo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar comunas' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
   })
 
-  it('SCRUM-110 AC-1: jugador sin email en miembros ve nombre, rol y fecha, sin email ni "undefined"', async () => {
+  it('SCRUM-110 AC-1: jugador sin email en miembros ve los nombres, sin email ni "undefined"', async () => {
     renderDetail('jugador', playerView())
 
     expect(await screen.findByText('Bob')).toBeInTheDocument()
     expect(screen.getByText('Ana')).toBeInTheDocument()
-    expect(screen.getAllByText(/Se unió el/)).toHaveLength(2)
     expect(screen.queryByText(/@example\.com/)).not.toBeInTheDocument()
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
@@ -314,12 +341,13 @@ describe('TeamDetail (Detalle de equipo)', () => {
     await user.click(screen.getByRole('button', { name: 'Transferir' }))
 
     expect(changeRole).toHaveBeenCalledWith(makeAccessToken(CAPTAIN_ID), 'team-1', PLAYER_ID, 'capitan')
-    expect(await screen.findByText('Bob')).toBeInTheDocument()
-    // Invariante UI: un solo badge "Capitán" (el promovido); el anterior es "Jugador".
-    expect(screen.getAllByText('Capitán')).toHaveLength(1)
-    expect(within(memberRow('Ana')).getByText('Jugador')).toBeInTheDocument()
-    // Tras ceder la capitanía el viewer pasa a jugador: ya no ve emails (SCRUM-110).
+    expect(await screen.findByText('Eres jugador')).toBeInTheDocument()
+    // Invariante UI: un solo capitán (el promovido): la marca va junto a Bob, no junto a Ana.
+    expect(screen.getAllByText(', capitán')).toHaveLength(1)
+    expect(screen.getByText('Bob').closest('li')).toHaveTextContent('Bob (C), capitán')
+    // Tras ceder la capitanía el viewer pasa a jugador: ya no ve emails ni acciones (SCRUM-110).
     expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
   })
 
   it('AC-F7 quitar: confirmación y tras 204 el miembro desaparece', async () => {
@@ -347,7 +375,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     )
     renderDetail('capitan')
 
-    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(await screen.findByRole('button', { name: 'Editar equipo' }))
     const nameInput = screen.getByLabelText('Nombre del equipo')
     await user.clear(nameInput)
     await user.type(nameInput, 'Nuevo nombre')
@@ -361,6 +389,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     })
     expect(await screen.findByRole('heading', { name: 'Nuevo nombre' })).toBeInTheDocument()
     expect(screen.getByText('Básquetbol · 2 miembros')).toBeInTheDocument()
+    expect(screen.getByText('Eres capitán')).toBeInTheDocument()
   })
 
   it('SCRUM-221: la cabecera muestra el formato junto al deporte cuando existe', async () => {
@@ -374,7 +403,8 @@ describe('TeamDetail (Detalle de equipo)', () => {
     vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ format: 'f11' }))
     renderDetail('capitan', makeTeamDetail({ format: 'f7' }))
 
-    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    // SCRUM-230: en Pizarra el botón se llama "Editar equipo" (artboard Gestion-Movil).
+    await user.click(await screen.findByRole('button', { name: 'Editar equipo' }))
     const group = screen.getByRole('radiogroup', { name: '¿Qué juegan?' })
     expect(within(group).getByRole('radio', { name: 'F7 7 por lado' })).toBeChecked()
     await user.click(within(group).getByRole('radio', { name: 'F11 11 por lado' }))
@@ -387,13 +417,16 @@ describe('TeamDetail (Detalle de equipo)', () => {
       format: 'f11',
     })
     expect(await screen.findByText('Fútbol 11 · 2 miembros')).toBeInTheDocument()
+    // SCRUM-230: el panel usa el formato guardado (pizarra y "Listo para jugar").
+    expect(screen.getByText('Pizarra Fútbol 11: 2 jugadores ubicados y 9 cupos libres.')).toBeInTheDocument()
+    expect(screen.getByText(/Plantilla completa · 2 de 11/)).toBeInTheDocument()
   })
 
   it('SCRUM-221 AC3: un jugador no tiene "Editar" (no puede cambiar el formato)', async () => {
     renderDetail('jugador', { ...playerView(), format: 'f7' })
 
     expect(await screen.findByText('Fútbol 7 · 2 miembros')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
   })
 
@@ -451,7 +484,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
     vi.mocked(logout).mockResolvedValue(undefined)
     renderDetail('capitan')
 
-    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    await user.click(await screen.findByRole('button', { name: 'Editar equipo' }))
     await user.type(screen.getByLabelText('Nombre del equipo'), 'X')
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
@@ -520,7 +553,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
       expect(kebab).toHaveFocus()
     })
 
-    it('mobile kebab: quitar con éxito lleva el foco al encabezado "Miembros"', async () => {
+    it('mobile kebab: quitar con éxito lleva el foco al encabezado "Plantilla"', async () => {
       vi.mocked(removeMember).mockResolvedValue(undefined)
       const { user } = await abrirDesdeKebab('Quitar')
       const dialog = await screen.findByRole('dialog', { name: 'Quitar miembro' })
@@ -528,7 +561,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Quitar' }))
 
       await waitFor(() => expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument())
-      expect(screen.getByRole('heading', { name: 'Miembros' })).toHaveFocus()
+      expect(screen.getByRole('heading', { name: 'Plantilla' })).toHaveFocus()
       expect(document.activeElement).not.toBe(document.body)
     })
 
@@ -549,7 +582,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: 'Opciones de Bob' })).not.toBeInTheDocument(),
       )
-      expect(screen.getByRole('heading', { name: 'Miembros' })).toHaveFocus()
+      expect(screen.getByRole('heading', { name: 'Plantilla' })).toHaveFocus()
     })
 
     it('desktop inline: Cancelar devuelve el foco al botón que abrió el confirm', async () => {
@@ -580,7 +613,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
       expect(promover).toHaveFocus()
     })
 
-    it('desktop inline: quitar con éxito lleva el foco al encabezado "Miembros"', async () => {
+    it('desktop inline: quitar con éxito lleva el foco al encabezado "Plantilla"', async () => {
       const user = userEvent.setup()
       vi.mocked(removeMember).mockResolvedValue(undefined)
       renderDetail('capitan')
@@ -591,7 +624,7 @@ describe('TeamDetail (Detalle de equipo)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Quitar' }))
 
       await waitFor(() => expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument())
-      expect(screen.getByRole('heading', { name: 'Miembros' })).toHaveFocus()
+      expect(screen.getByRole('heading', { name: 'Plantilla' })).toHaveFocus()
     })
   })
 
@@ -601,10 +634,13 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(await screen.findByText('Equipo archivado')).toBeInTheDocument()
     expect(screen.getByText('ana@example.com')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Agregar jugador' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar equipo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar comunas' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar equipo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hacer capitán' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Proponer partido' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Invitar por enlace' })).not.toBeInTheDocument()
   })
 
   it('AC-D4: el detalle muestra las comunas del equipo como chips', async () => {
