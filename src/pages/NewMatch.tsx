@@ -11,7 +11,7 @@ import { Spinner } from '../components/Spinner'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
 import { MatchVenuePicker } from '../components/MatchVenuePicker'
 import { RivalPicker } from '../components/RivalPicker'
-import { ROUTES } from '../constants/routes'
+import { NEW_MATCH_DAY_PARAM, NEW_MATCH_SLOT_PARAM, ROUTES } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
@@ -39,6 +39,8 @@ import {
   rematchNotCaptainText,
   validateSlot,
   nextFreeSlot,
+  presetBlock,
+  presetDay,
   sentTitle,
   takenText,
 } from '../features/desafios/lanzar'
@@ -138,13 +140,16 @@ export function NewMatch() {
   const [presetVenue, setPresetVenue] = useState<VenueDetail | null>(null)
   const [forceVenueStep, setForceVenueStep] = useState(false)
   const [bounds] = useState(() => challengeDayBounds())
-  const [dayKey, setDayKey] = useState(bounds.min)
+  // SCRUM-234: el panel del capitán abre el flujo en el día (y la franja) con más gente disponible.
+  const [dayKey, setDayKey] = useState(() => presetDay(searchParams.get(NEW_MATCH_DAY_PARAM), bounds))
   const [duration, setDuration] = useState<number>(MATCH_DEFAULT_DURATION_MINUTES)
   const [startIso, setStartIso] = useState('')
   /** SCRUM-165: inicio que se trajo del día anterior; se borra si en el día nuevo está tomado. */
   const [carriedStart, setCarriedStart] = useState<string | null>(null)
   /** Pestaña Mañana/Tarde/Noche que eligió la persona (`null` = la de por defecto). */
-  const [blockChoice, setBlockChoice] = useState<SlotGroupId | null>(null)
+  const [blockChoice, setBlockChoice] = useState<SlotGroupId | null>(() =>
+    presetBlock(searchParams.get(NEW_MATCH_SLOT_PARAM)),
+  )
   const [step, setStep] = useState<Step>('rival')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<{ text: string; retry?: boolean } | null>(null)

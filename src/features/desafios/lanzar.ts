@@ -4,13 +4,14 @@
  */
 import {
   SANTIAGO_TIME_ZONE,
+  SLOT_GROUPS,
   addDaysToKey,
   buildDaySlots,
   formatSantiagoTime,
   santiagoDayKey,
   slotAvailability,
 } from '../../utils/matchSlots'
-import type { DaySlot, OccupancyBlock } from '../../utils/matchSlots'
+import type { DaySlot, OccupancyBlock, SlotGroupId } from '../../utils/matchSlots'
 import { SLOT_BUSY_ERROR } from '../../utils/matchSlots'
 import { MATCH_MAX_START_DAYS, START_HORIZON_ERROR, START_PAST_ERROR } from '../../utils/matchSchedule'
 import type { RivalTeam, TeamSummary } from '../../services/teams'
@@ -69,6 +70,20 @@ export function takenText(venueName: string, suggestion: DaySlot | null | undefi
 export function challengeDayBounds(now: Date = new Date()): { min: string; max: string } {
   const today = santiagoDayKey(now)
   return { min: addDaysToKey(today, 1), max: addDaysToKey(today, CHALLENGE_DAYS) }
+}
+
+/**
+ * SCRUM-234 · Día con que abre el flujo: el de `?dia=` si es una fecha elegible (entre mañana y
+ * mañana + 13); cualquier otro valor se ignora y parte en el primer día, como siempre.
+ */
+export function presetDay(raw: string | null, bounds: { min: string; max: string }): string {
+  if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return bounds.min
+  return raw >= bounds.min && raw <= bounds.max ? raw : bounds.min
+}
+
+/** SCRUM-234 · Bloque del horario (Mañana/Tarde/Noche) de `?franja=`; `null` = el de por defecto. */
+export function presetBlock(raw: string | null): SlotGroupId | null {
+  return SLOT_GROUPS.find((group) => group.id === raw)?.id ?? null
 }
 
 /**

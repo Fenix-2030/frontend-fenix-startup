@@ -123,6 +123,11 @@
 }
 
 @media (min-width: 900px) {
+  /* SCRUM-211: sin barra fija en escritorio, el final de la página solo deja lugar a la franja. */
+  .pzm-wrap {
+    padding-bottom: calc(32px + var(--pzm-strip-h, 0px));
+  }
+
   .pzm-grid {
     grid-template-columns: minmax(0, 680px) minmax(300px, 1fr);
     grid-template-rows: auto auto 1fr;
@@ -721,6 +726,35 @@
 
 .pzm-next .pzm-h2 {
   margin-bottom: 4px;
+}
+
+/* SCRUM-211 · Sin partido: la línea de apoyo ocupa los 44 px que tenía el enlace "Lanza un desafío"
+   (y que reserva el esqueleto), así el bloque mide lo mismo cargando y cargado. */
+.pzm-next__hint {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* SCRUM-211 · Escritorio: el botón "Lanzar desafío" va dentro de la tarjeta, con su línea de apoyo. */
+.pzm-next__cta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pzm-next__support {
+  min-height: calc(1.45 * 14px);
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
 }
 
 .pzm-rules {

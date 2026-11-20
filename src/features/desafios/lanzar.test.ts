@@ -6,6 +6,8 @@ import {
   nextFreeSlot,
   noRivalsText,
   noVenuesText,
+  presetBlock,
+  presetDay,
   presetRival,
   sentTitle,
   takenText,
@@ -47,6 +49,26 @@ describe('lanzar · días y cartel', () => {
   it('14 días desde mañana, en Chile', () => {
     // 01:00Z del 2-mar = 22:00 del 1-mar en Chile.
     expect(challengeDayBounds(new Date('2031-03-02T01:00:00.000Z'))).toEqual({ min: '2031-03-02', max: '2031-03-15' })
+  })
+
+  it('SCRUM-234: `?dia=` vale solo si es una fecha elegible; si no, parte en el primer día', () => {
+    const bounds = { min: '2031-03-02', max: '2031-03-15' }
+    expect(presetDay('2031-03-07', bounds)).toBe('2031-03-07')
+    expect(presetDay('2031-03-02', bounds)).toBe('2031-03-02')
+    expect(presetDay('2031-03-15', bounds)).toBe('2031-03-15')
+    expect(presetDay('2031-03-01', bounds)).toBe('2031-03-02')
+    expect(presetDay('2031-03-16', bounds)).toBe('2031-03-02')
+    expect(presetDay('sábado', bounds)).toBe('2031-03-02')
+    expect(presetDay('2031-3-7', bounds)).toBe('2031-03-02')
+    expect(presetDay(null, bounds)).toBe('2031-03-02')
+  })
+
+  it('SCRUM-234: `?franja=` vale solo si es un bloque del horario', () => {
+    expect(presetBlock('manana')).toBe('manana')
+    expect(presetBlock('tarde')).toBe('tarde')
+    expect(presetBlock('noche')).toBe('noche')
+    expect(presetBlock('madrugada')).toBeNull()
+    expect(presetBlock(null)).toBeNull()
   })
 
   it('día largo en Chile', () => {

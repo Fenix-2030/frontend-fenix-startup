@@ -1,0 +1,77 @@
+/*
+ * SCRUM-211 · Botón "Lanzar desafío" (lienzo "Fénix · Lanzar desafío", artboard "Botón Lanzar
+ * desafío"). Solo tokens --pz-*. El foco visible lo da `.pzc :focus-visible` (anillo amarillo de
+ * 3 px con offset de 3 px); aquí se repite para cuando el botón vive fuera de `.pzc`.
+ */
+.pzd-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pz-azul);
+  color: var(--pz-blanco);
+  font: 700 16px var(--pz-body);
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 0 6px 16px var(--pz-sombra);
+  cursor: pointer;
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.pzd-launch:hover {
+  background: var(--pz-azul-hover);
+  transform: translateY(-1px);
+}
+
+.pzd-launch:focus-visible {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: 3px;
+}
+
+.pzd-launch__icon {
+  flex: none;
+}
+
+/* La etiqueta puede crecer ("Lanzar desafío para el miércoles"): corta en dos líneas, no se sale. */
+.pzd-launch__label {
+  min-width: 0;
+  line-height: 1.2;
+}
+
+/* Sin equipo: borde punteado, sin azul y sin sombra; lleva a armar equipo. */
+.pzd-launch[data-variant='sin-equipo'] {
+  border: 1px dashed var(--pz-tile);
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto-2);
+  box-shadow: none;
+}
+
+.pzd-launch[data-variant='sin-equipo']:hover {
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzd-launch {
+    transition: none;
+  }
+
+  .pzd-launch:hover {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzd-launch {
+    border: 1px solid ButtonText;
+  }
+}
