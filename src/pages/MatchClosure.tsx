@@ -8,6 +8,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { ROUTES, matchDetailPath, matchResultPath, newMatchPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
+import { AsistenciaLink } from '../features/asistencia/AsistenciaLink'
 import { resultCartelData } from '../features/cartel/cartelData'
 import { CargarResultado } from '../features/cierre/CargarResultado'
 import { EsperandoRival } from '../features/cierre/EsperandoRival'
@@ -464,6 +465,10 @@ export function MatchClosure() {
       <div ref={backgroundRef} className="pzr-wrap">
         {backLink}
         {view}
+        {/* SCRUM-229 (AC6): tras cargar o confirmar el resultado, acceso a "¿Quiénes llegaron?". */}
+        {closure !== null && !editing && ['WAITING_RIVAL', 'DISPUTED', 'PLAYED'].includes(closure.status) ? (
+          <AsistenciaLink matchId={shown.id} />
+        ) : null}
         <p role="status" aria-live="polite" className="pzc-sr">
           {announcement}
         </p>

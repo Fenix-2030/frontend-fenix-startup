@@ -946,6 +946,25 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
       expect(screen.getByText('Fútbol · Confirmado')).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: /resultado/i })).not.toBeInTheDocument()
       expect(cartelHeading()).toBeInTheDocument()
+      // SCRUM-229: sin cierre tampoco hay acceso a la asistencia.
+      expect(screen.queryByRole('link', { name: /Quiénes llegaron/ })).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['PENDING', { ...base, status: 'PENDING' }, true],
+      ['PLAYED', { ...base, status: 'PLAYED', result: { home: 3, away: 2 } }, true],
+      ['NOT_PLAYED', { ...base, status: 'NOT_PLAYED' }, false],
+    ] as const)('SCRUM-229 · %s: acceso a "¿Quiénes llegaron?" solo si el partido se jugó o puede haberse jugado', async (_status, closure, shown) => {
+      vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ ...ended, closure }))
+      renderDetail()
+
+      await screen.findByRole('heading', { level: 2 })
+      const link = screen.queryByRole('link', { name: '¿Quiénes llegaron? Ver asistencia' })
+      if (shown) {
+        expect(link).toHaveAttribute('href', '/partidos/m-1/asistencia')
+      } else {
+        expect(link).not.toBeInTheDocument()
+      }
     })
   })
 })

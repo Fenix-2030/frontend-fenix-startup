@@ -29,6 +29,8 @@ export const ROUTES = {
   invite: '/i/:token',
   /** SCRUM-198: cierre del partido (cargar resultado, espera, cartel y disputa). */
   matchResult: '/partidos/:matchId/resultado',
+  /** SCRUM-229: "¿Quiénes llegaron?" (asistencia del equipo propio). */
+  matchAttendance: '/partidos/:matchId/asistencia',
   /** SCRUM-227: convocatoria (el capitán arma, el jugador responde). */
   matchCallup: '/partidos/:matchId/convocatoria',
 } as const
@@ -71,6 +73,12 @@ export function matchDetailPath(matchId: string): string {
 /** Path concreto del cierre de un partido (SCRUM-198). */
 export function matchResultPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}/resultado`
+}
+
+/** Path concreto de la asistencia de un partido (SCRUM-229); `teamId` si estás en los dos equipos. */
+export function matchAttendancePath(matchId: string, teamId?: string): string {
+  const base = `/partidos/${encodeURIComponent(matchId)}/asistencia`
+  return teamId ? `${base}?${new URLSearchParams({ teamId }).toString()}` : base
 }
 
 /** Path concreto de la convocatoria de un partido (SCRUM-227). */

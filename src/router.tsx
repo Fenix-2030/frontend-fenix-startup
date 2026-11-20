@@ -8,6 +8,7 @@ import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Invite } from './pages/Invite'
 import { Login } from './pages/Login'
+import { MatchAttendance } from './pages/MatchAttendance'
 import { MatchCallupRoute } from './pages/MatchCallupRoute'
 import { MatchClosure } from './pages/MatchClosure'
 import { MatchDetail } from './pages/MatchDetail'
@@ -59,6 +60,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.matchesNew, page: <NewMatch />, tone: 'pizarra' },
   { path: ROUTES.matchDetail, page: <MatchDetail />, tone: 'pizarra' },
   { path: ROUTES.matchResult, page: <MatchClosure />, tone: 'pizarra' },
+  { path: ROUTES.matchAttendance, page: <MatchAttendance />, tone: 'pizarra' },
   { path: ROUTES.matchCallup, page: <MatchCallupRoute />, tone: 'pizarra' },
 ]
 
