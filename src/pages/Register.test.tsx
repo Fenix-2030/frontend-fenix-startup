@@ -9,6 +9,15 @@ import { register } from '../services/auth'
 import type { AuthData } from '../services/auth'
 import { getComunas } from '../services/comunas'
 import { COMUNAS_FIXTURE, findReadyCombobox, pickComuna } from '../test/comunas-fixtures'
+import { fillField } from '../test/fill-field'
+
+/*
+ * SCRUM-210: misma causa que NewVenue.test.tsx (ver su comentario y docs/CI.md). Estos tests llenan
+ * el registro dentro del router completo: trabajo de CPU que en el runner self-hosted saturado pasó
+ * de 5 s (hasta 6 tests en el peor job del 17-11). Además de pegar los datos de preparación
+ * (`fillField`), el archivo usa el tope de 15 s de SCRUM-155: un test colgado sigue fallando.
+ */
+vi.setConfig({ testTimeout: 15_000 })
 
 vi.mock('../services/comunas', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/comunas')>()),
@@ -41,10 +50,11 @@ function renderPage() {
   )
 }
 
+// SCRUM-210: datos de preparación pegados (un `input` por campo) en vez de tecleados letra a letra.
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Nombre'), 'Ana')
-  await user.type(screen.getByLabelText('Email'), 'ana@example.com')
-  await user.type(screen.getByLabelText('Contraseña'), 'password123')
+  await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
+  await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
+  await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
   await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 }
 
@@ -149,9 +159,9 @@ describe('Register', () => {
     const user = userEvent.setup()
     vi.mocked(register).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
     renderPage()
-    await user.type(screen.getByLabelText('Nombre'), '  Ana  ')
-    await user.type(screen.getByLabelText('Email'), '  ANA@Example.COM ')
-    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Nombre'), '  Ana  ')
+    await fillField(user, screen.getByLabelText('Email'), '  ANA@Example.COM ')
+    await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
     await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
@@ -200,9 +210,9 @@ describe('Register', () => {
     const user = userEvent.setup()
     renderPage()
     await findReadyCombobox('Comunas donde juegas')
-    await user.type(screen.getByLabelText('Nombre'), 'Ana')
-    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
-    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
+    await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
+    await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
@@ -282,9 +292,9 @@ describe('Register', () => {
     vi.mocked(getComunas).mockRejectedValue(new Error('red'))
     renderPage()
     const retry = await screen.findByRole('button', { name: 'Reintentar' })
-    await user.type(screen.getByLabelText('Nombre'), 'Ana')
-    await user.type(screen.getByLabelText('Email'), 'ana@example.com')
-    await user.type(screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
+    await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
+    await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     expect(await screen.findByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
