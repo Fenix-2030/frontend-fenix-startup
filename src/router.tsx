@@ -45,7 +45,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.profile, page: <Profile />, tone: 'pizarra' },
   { path: ROUTES.availability, page: <Availability />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
-  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
+  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'pizarra' },
   { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
   { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
