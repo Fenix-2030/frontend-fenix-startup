@@ -19,12 +19,13 @@ import {
   PLAN_TITLE,
   SEND_LABEL,
 } from '../features/gestion/convocar'
+import { MURO_LINK_LABEL, SENT_STEPS_LABEL } from '../features/gestion/enviado'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { getTeamAvailability } from '../services/availability'
 import { saveCallup } from '../services/callup'
 import { getCachedComunas, getComunas } from '../services/comunas'
-import { createMatch, getHeadToHead, listMatches } from '../services/matches'
+import { cancelMatch, createMatch, getHeadToHead, listMatches } from '../services/matches'
 import { getTeam, listRivals, listTeams } from '../services/teams'
 import type { MemberView, TeamSummary } from '../services/teams'
 import { getVenueOccupancy, listVenues } from '../services/venues'
@@ -158,7 +159,7 @@ function planRow(label: string): string | null {
   return term === null ? null : (term.nextElementSibling?.textContent ?? null)
 }
 
-describe('/partidos/nuevo · convocatoria y plan del partido (SCRUM-237, SCRUM-238)', () => {
+describe('/partidos/nuevo · convocatoria, plan del partido y Enviado (SCRUM-237, 238, 239)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
@@ -389,6 +390,85 @@ describe('/partidos/nuevo · convocatoria y plan del partido (SCRUM-237, SCRUM-2
       expect(screen.queryByText(/message debe ser/)).not.toBeInTheDocument()
       expect(screen.getByRole('heading', { level: 1, name: 'Tu desafío está listo' })).toBeInTheDocument()
       await waitFor(() => expect(screen.getByRole('textbox', { name: MESSAGE_LABEL })).toHaveFocus())
+    })
+  })
+
+  describe('"Enviado" de gestión con la secuencia del sello (SCRUM-239, SCRUM-214)', () => {
+    const sentSection = () => document.querySelector('.pzg-sent') as HTMLElement
+
+    it('revisión: bajo 1024 px va el cartel compacto, que deja el alto al plan y al mensaje', async () => {
+      const { user } = renderNew()
+      await toReview(user)
+      expect(screen.getByTestId('cartel-mini')).toHaveTextContent('Los Pumas vs Leones')
+      expect(document.querySelector('.pzl-cartel-box')).toHaveClass('pzl-cartel-desk')
+    })
+
+    it('escena con escudos, "vs" y sello, estado del desafío y salidas; los botones sirven desde el primer cuadro', async () => {
+      const { user } = renderNew()
+      await toReview(user)
+      await user.click(screen.getByRole('button', { name: SEND_LABEL }))
+      await heading('Desafío enviado a Leones.')
+      expect(sentSection()).toHaveAttribute('data-motion', 'full')
+      const scene = sentSection().querySelector('.pzg-sent__scene') as HTMLElement
+      expect(scene).toHaveAttribute('aria-hidden', 'true')
+      expect(scene.querySelector('.pzg-sent__crest--left')).toHaveTextContent('LP')
+      expect(scene.querySelector('.pzg-sent__crest--right')).toHaveTextContent('LE')
+      expect(scene.querySelector('.pzg-sent__stamp')).toHaveTextContent('Enviado')
+      const steps = within(screen.getByRole('list', { name: SENT_STEPS_LABEL })).getAllByRole('listitem')
+      expect(steps.map((item) => item.textContent)).toEqual([
+        'Desafío enviado (listo)',
+        'Esperando a Leones (ahora)',
+        '¡Se juega! (falta)',
+      ])
+      expect(screen.getByRole('link', { name: MURO_LINK_LABEL })).toHaveAttribute('href', '/muro')
+      // Un solo azul: "Ver mis desafíos". Nada de la escena tapa ni deshabilita las acciones.
+      const primary = screen.getByRole('link', { name: 'Ver mis desafíos' })
+      expect(primary).toHaveClass('pzc-cta')
+      expect(document.querySelectorAll('.pzc-cta')).toHaveLength(1)
+      expect(screen.getByRole('button', { name: 'Retirar desafío' })).toBeEnabled()
+    })
+
+    it('con "reducir movimiento": la misma pantalla, quieta', async () => {
+      const original = window.matchMedia
+      window.matchMedia = vi.fn((query: string) => ({
+        matches: query.includes('reduce'),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }))
+      try {
+        const { user } = renderNew()
+        await toReview(user)
+        await user.click(screen.getByRole('button', { name: SEND_LABEL }))
+        await heading('Desafío enviado a Leones.')
+        expect(sentSection()).toHaveAttribute('data-motion', 'static')
+        expect(sentSection().querySelector('.pzg-sent__stamp')).toHaveTextContent('Enviado')
+        expect(screen.getByRole('list', { name: SENT_STEPS_LABEL })).toBeInTheDocument()
+        expect(screen.getByText('Convocatoria guardada. Les avisamos a los 6 cuando Leones acepte.')).toBeInTheDocument()
+      } finally {
+        window.matchMedia = original
+      }
+    })
+
+    it('al retirar el desafío se van el sello, el estado y la convocatoria: ya no está enviado', async () => {
+      vi.mocked(cancelMatch).mockResolvedValue(undefined)
+      const { user } = renderNew()
+      await toReview(user)
+      await user.click(screen.getByRole('button', { name: SEND_LABEL }))
+      await user.click(await screen.findByRole('button', { name: 'Retirar desafío' }))
+      const dialog = await screen.findByRole('dialog', { name: '¿Retirar este desafío?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Retirar desafío' }))
+      await heading('Retiraste el desafío')
+      expect(sentSection()).toHaveAttribute('data-motion', 'static')
+      expect(document.querySelector('.pzg-sent__scene')).toBeNull()
+      expect(screen.queryByRole('list', { name: SENT_STEPS_LABEL })).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Convocatoria guardada/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: MURO_LINK_LABEL })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ver mis desafíos' })).toBeInTheDocument()
     })
   })
 })
