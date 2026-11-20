@@ -1,0 +1,151 @@
+/*
+ * SCRUM-223 · "¿Cuánto cuesta jugar aquí?" (artboard `Cancha-Precio`, 390 px) y el bloque de precio
+ * del detalle de la cancha. Se monta en `.pz-app.pzc` con canchas.css (`pzc-filter-chip`, `pzc-dock`,
+ * `pzc-cta`) y lanzar.css (`pzl-field`, `pzl-input`, `pzl-title`, `pzl-alert`). Solo tokens `--pz-*`.
+ * Sin animaciones. Prefijo propio `pzq-`.
+ */
+
+/* Columna centrada también en escritorio; 132 px abajo por la barra fija (como `pzc-section`). */
+.pzq-col {
+  box-sizing: border-box;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 20px 132px;
+}
+
+.pzq-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.pzq-head__text {
+  min-width: 0;
+}
+
+/* Volver: cuadrado de 44 px con chevrón (el nombre accesible va en aria-label). */
+.pzq-back {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pz-tile);
+  border-radius: 12px;
+  color: var(--pz-texto);
+}
+
+.pzq-back:hover {
+  border-color: var(--pz-texto);
+}
+
+.pzq-sub {
+  margin: 2px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.pzq-title {
+  margin: 16px 0 0;
+}
+
+.pzq-accent {
+  color: var(--pz-amarillo);
+}
+
+.pzq-lead {
+  margin: 12px 0 20px;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.pzq-state {
+  margin-top: 24px;
+}
+
+/* "Volver a canchas" dentro del aviso: un enlace con el aspecto del botón del aviso. */
+.pzq-alert-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* La ayuda del grupo de formato usa todo el ancho (pzc-muted la corta a 38ch). */
+.pzq-col .pzl-field .pzc-muted,
+.pzq-help {
+  max-width: none;
+}
+
+.pzq-help {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+/* ---------- "Así lo verá el capitán" ---------- */
+
+.pzq-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+}
+
+.pzq-preview__title {
+  margin: 0;
+  color: var(--pz-amarillo);
+  font: 700 13px var(--pz-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzq-line {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.pzq-line strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzq-note {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+/* Aviso de que guardar con el campo vacío quita el precio que la cancha ya tiene. */
+.pzq-warn {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--pz-tile);
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+/* ---------- Detalle de la cancha ---------- */
+
+.pzq-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.pzq-detail .pzq-line {
+  font-size: clamp(16px, 1.4vw, 19px);
+}
+
+@media (min-width: 720px) {
+  .pzq-col {
+    padding-top: 40px;
+  }
+}
