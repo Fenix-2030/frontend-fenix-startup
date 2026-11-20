@@ -108,3 +108,134 @@
   background: var(--pz-amarillo);
   color: var(--pz-tinta);
 }
+
+/*
+ * SCRUM-221 · "Crear equipo" (artboard `Crear-Equipo`, 390 px). Se monta en `.pz-app.pzc` con
+ * lanzar.css (`pzl-field`, `pzl-input`, `pzl-title`, `pzl-alert`). Columna centrada también en
+ * escritorio; el botón azul va en la barra fija de canchas.css (`pzc-dock`). Sin animaciones.
+ */
+
+/* 132 px abajo: lo que tapa la barra fija (mismo aire que `pzc-section`). */
+.pze-new {
+  box-sizing: border-box;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 20px 132px;
+}
+
+.pze-new__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+/* Volver: cuadrado de 44 px con chevrón (el nombre accesible va en aria-label). */
+.pze-backsq {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pz-tile);
+  border-radius: 12px;
+  color: var(--pz-texto);
+}
+
+.pze-backsq:hover {
+  border-color: var(--pz-texto);
+}
+
+.pze-new__step {
+  margin: 2px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pze-new__title {
+  margin: 16px 0 20px;
+}
+
+.pze-accent {
+  color: var(--pz-amarillo);
+}
+
+/*
+ * Deporte: la ficha de filtro de canchas (`pzc-filter-chip`) con un radio nativo dentro. La base
+ * (44 px de alto, borde tile) viene de canchas.css; aquí solo los estados del radio. Elegida:
+ * tinta sobre amarillo (9,7:1).
+ */
+.pze-choice {
+  position: relative;
+}
+
+.pze-choice:has(input:checked) {
+  border-color: var(--pz-amarillo);
+  background: var(--pz-amarillo);
+  color: var(--pz-tinta);
+}
+
+.pze-choice:has(input:focus-visible),
+.pze-format:has(input:focus-visible) {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: 3px;
+}
+
+.pze-choice:has(input:disabled),
+.pze-format:has(input:disabled) {
+  cursor: progress;
+}
+
+/* "¿Qué juegan?": tres tarjetas iguales; caben a 390 px (3 × 111 px + 2 × 8 px). */
+.pze-formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Borde tile (6,9:1 sobre carbón) en vez del gris del artboard (2,2:1): el contorno del control
+   debe llegar a 3:1 (WCAG 1.4.11), como en `pzl-option`. */
+.pze-format {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-height: 88px;
+  padding: 8px 4px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 12px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Elegida: borde amarillo de 3 px (1,5 de borde + 1,5 por dentro, sin mover el contenido). */
+.pze-format:has(input:checked) {
+  border-color: var(--pz-amarillo);
+  box-shadow: inset 0 0 0 1.5px var(--pz-amarillo);
+}
+
+.pze-format__code {
+  font: 900 24px/1 var(--pz-display);
+  font-stretch: 110%;
+}
+
+.pze-format__meta {
+  color: var(--pz-texto-2);
+  font-size: 13px;
+}
+
+/* La ayuda del grupo ocupa el ancho de las tres tarjetas (pzc-muted la corta a 38ch). */
+.pze-format-field .pzc-muted {
+  max-width: none;
+}
+
+@media (min-width: 720px) {
+  .pze-new {
+    padding-top: 40px;
+  }
+}

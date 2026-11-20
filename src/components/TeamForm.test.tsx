@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../services/api'
@@ -91,6 +91,7 @@ describe('TeamForm', () => {
       sport: 'futbol',
       logoUrl: null,
       comunaIds: [],
+      format: null,
     })
   })
 
@@ -174,6 +175,114 @@ describe('TeamForm', () => {
       expect(combobox).toHaveAttribute('aria-invalid', 'true')
       await waitFor(() => expect(combobox).toHaveFocus())
     })
+  })
+
+  describe('SCRUM-221 · formato ("¿Qué juegan?")', () => {
+    function setupWithFormat(props: Partial<TeamFormProps> = {}) {
+      const onSubmit = vi.fn().mockResolvedValue(undefined)
+      render(
+        <TeamForm
+          initialValues={{ name: 'Pumas', sport: 'futbol', logoUrl: '', comunaIds: [], format: 'f7' }}
+          onSubmit={onSubmit}
+          submitLabel="Guardar"
+          submittingLabel="Guardando…"
+          fallbackError="Falló"
+          {...props}
+        />,
+      )
+      return { onSubmit, user: userEvent.setup() }
+    }
+
+    const group = () => screen.getByRole('radiogroup', { name: '¿Qué juegan?' })
+    const radio = (name: string) => within(group()).getByRole('radio', { name })
+
+    it('es un radiogroup con F5, F7 y F11, con su ayuda como descripción', () => {
+      setupWithFormat()
+      expect(within(group()).getAllByRole('radio').map((input) => (input as HTMLInputElement).value)).toEqual([
+        'f5',
+        'f7',
+        'f11',
+      ])
+      expect(radio('F7 7 por lado')).toBeChecked()
+      expect(group()).toHaveAccessibleDescription('Define cuántos cupos tiene tu pizarra. Puedes cambiarlo después.')
+    })
+
+    it('sin formato inicial (equipo anterior o backend sin el campo) no hay tarjeta elegida y va null', async () => {
+      const { user, onSubmit } = setup()
+      await user.type(screen.getByLabelText('Nombre del equipo'), 'Pumas')
+      for (const input of within(group()).getAllByRole('radio')) expect(input).not.toBeChecked()
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ format: null }))
+    })
+
+    it.each([undefined, null, 'f9'])('formato inicial %j se trata como "sin formato"', (format) => {
+      setupWithFormat({
+        initialValues: { name: 'Pumas', sport: 'futbol', logoUrl: '', comunaIds: [], format: format as never },
+      })
+      for (const input of within(group()).getAllByRole('radio')) expect(input).not.toBeChecked()
+    })
+
+    it('elegir otra tarjeta cambia el valor enviado', async () => {
+      const { user, onSubmit } = setupWithFormat()
+      await user.click(radio('F11 11 por lado'))
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+      expect(onSubmit).toHaveBeenCalledWith({
+        name: 'Pumas',
+        sport: 'futbol',
+        logoUrl: null,
+        comunaIds: [],
+        format: 'f11',
+      })
+    })
+
+    it('con otro deporte las tarjetas desaparecen y el formato viaja en null', async () => {
+      const { user, onSubmit } = setupWithFormat()
+      await user.selectOptions(screen.getByLabelText('Deporte'), 'basquetbol')
+      expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ sport: 'basquetbol', format: null }))
+
+      // Al volver a fútbol se conserva lo elegido.
+      await user.selectOptions(screen.getByLabelText('Deporte'), 'futbol')
+      expect(radio('F7 7 por lado')).toBeChecked()
+    })
+
+    it('un 400 en `format` se muestra en el grupo y le da el foco; con otro deporte cae en el aviso general', async () => {
+      const onSubmit = vi
+        .fn()
+        .mockRejectedValue(new ApiError('Datos inválidos', 400, [{ field: 'format', message: 'Formato no válido' }]))
+      const { user } = setupWithFormat({ onSubmit })
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+      expect(await screen.findByText('Formato no válido')).toBeInTheDocument()
+      await waitFor(() => expect(group()).toHaveFocus())
+
+      await user.selectOptions(screen.getByLabelText('Deporte'), 'otro')
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Datos inválidos'))
+    })
+
+    it('mientras se envía, las tarjetas quedan deshabilitadas', async () => {
+      const onSubmit = vi.fn(() => new Promise<void>(() => undefined))
+      const { user } = setupWithFormat({ onSubmit })
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+      await screen.findByRole('button', { name: 'Guardando…' })
+      for (const input of within(group()).getAllByRole('radio')) expect(input).toBeDisabled()
+    })
+  })
+
+  it('un 400 cuyos errores no son de ningún campo del formulario muestra el aviso general', async () => {
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValue(new ApiError('Debes enviar al menos un campo', 400, [{ field: 'body', message: 'x' }]))
+    const { user } = setup(onSubmit)
+    await user.type(screen.getByLabelText('Nombre del equipo'), 'Pumas')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Debes enviar al menos un campo')
   })
 
   it('review #1: Enter en el selector con una búsqueda sin coincidencias no envía el form', async () => {
