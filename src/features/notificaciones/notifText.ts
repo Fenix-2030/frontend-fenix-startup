@@ -2,7 +2,7 @@
  * SCRUM-196 · Textos y destinos puros de las notificaciones (SPEC y CONTRATO de la épica
  * SCRUM-192, `design-snapshots/SCRUM-192/`). Fechas en hora de Chile.
  */
-import { ROUTES, matchDetailPath, matchResultPath, muroPostPath, teamDetailPath } from '../../constants/routes'
+import { ROUTES, matchCallupPath, matchDetailPath, matchResultPath, muroPostPath, teamDetailPath } from '../../constants/routes'
 import type {
   NotificationCategory,
   NotificationMatch,
@@ -155,6 +155,24 @@ export function notificationText(item: NotificationView): NotificationText {
         icon: 'person',
         tone: 'neutro',
       }
+    case 'MATCH_CALLUP':
+      return {
+        lead: actor || 'Tu capitán',
+        rest: match ? `te convocó para ${versus(match)}` : 'te convocó a un partido',
+        detail: match ? matchWhen(match) : null,
+        action: 'Responder',
+        icon: 'person',
+        tone: 'amarillo',
+      }
+    case 'MATCH_CALLUP_DECLINED':
+      return {
+        lead: actor || 'Un jugador',
+        rest: match ? `no puede ir a ${versus(match)}` : 'no puede ir al partido',
+        detail: match ? `${matchWhen(match)} · revisa la convocatoria` : 'Revisa la convocatoria',
+        action: 'Ver convocatoria',
+        icon: 'cross',
+        tone: 'amarillo',
+      }
     default:
       return { lead: '', rest: 'Tienes una notificación nueva', detail: null, action: null, icon: 'bell', tone: 'neutro' }
   }
@@ -167,6 +185,9 @@ export function notificationSentence(text: NotificationText): string {
 
 /** Notificaciones del cierre del partido: van a /partidos/:id/resultado (SCRUM-198). */
 const RESULT_TYPES: readonly string[] = ['RESULT_PENDING', 'RESULT_CONFIRMED', 'RESULT_DISPUTED']
+
+/** SCRUM-227: las de la convocatoria van a /partidos/:id/convocatoria (CONTRATO gestión deportiva §4). */
+const CALLUP_TYPES: readonly string[] = ['MATCH_CALLUP', 'MATCH_CALLUP_DECLINED']
 
 /**
  * Destino en la app según la tabla del contrato. Las del cierre (cargar resultado, cartel,
@@ -183,6 +204,7 @@ export function notificationPath(item: NotificationView): string {
     return item.team ? teamDetailPath(item.team.id) : ROUTES.teams
   }
   if (!item.match) return ROUTES.matches
+  if (CALLUP_TYPES.includes(item.type)) return matchCallupPath(item.match.id)
   return RESULT_TYPES.includes(item.type) ? matchResultPath(item.match.id) : matchDetailPath(item.match.id)
 }
 

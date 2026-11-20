@@ -337,6 +337,79 @@ describe('VenueDetail identidad por JWT (sesión restaurada por refresh)', () =>
   })
 })
 
+describe('SCRUM-223 · precio en el detalle de la cancha', () => {
+  const priced: VenueDetail = { ...venueDetail, price: { perHour: 25000, format: 'f7', note: 'Incluye petos y balón' } }
+
+  it('AC4: muestra el precio como lo vio el dueño en la vista previa (total de 90 min, cuota y detalle)', async () => {
+    vi.mocked(getVenue).mockResolvedValue(priced)
+    renderDetail('usr-2')
+
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Precio' })
+    const block = heading.parentElement as HTMLElement
+    expect(block).toHaveTextContent('Partido de 90 min: $37.500')
+    expect(block).toHaveTextContent('Entre 14 jugadores: $2.679 cada uno')
+    expect(within(block).getByText('Incluye petos y balón')).toBeInTheDocument()
+  })
+
+  it('AC4: sin formato muestra solo el total; sin detalle no hay línea de detalle', async () => {
+    vi.mocked(getVenue).mockResolvedValue({ ...venueDetail, price: { perHour: 20000, format: null, note: null } })
+    renderDetail('usr-2')
+
+    const block = (await screen.findByRole('heading', { level: 2, name: 'Precio' })).parentElement as HTMLElement
+    expect(block).toHaveTextContent('Partido de 90 min: $30.000')
+    expect(block).not.toHaveTextContent('jugadores')
+    expect(block.querySelector('.pzq-note')).toBeNull()
+  })
+
+  it.each([
+    ['no viene en la respuesta (backend anterior)', venueDetail],
+    ['viene en null', { ...venueDetail, price: null }],
+    ['viene con una forma que no se entiende', { ...venueDetail, price: { perHour: 'gratis' } } as unknown as VenueDetail],
+  ])('AC5: si `price` %s no se muestra nada y el detalle sigue completo', async (_label, data) => {
+    vi.mocked(getVenue).mockResolvedValue(data)
+    renderDetail('usr-2')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cancha Los Robles' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Precio' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Partido de 90 min/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Deportes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Jugar aquí' })).toBeInTheDocument()
+  })
+
+  it('AC4: el dueño ve el acceso "Precio" (con y sin precio cargado), junto a Editar y Archivar', async () => {
+    vi.mocked(getVenue).mockResolvedValue(venueDetail)
+    const { router } = renderDetail('usr-1')
+
+    const link = await screen.findByRole('link', { name: 'Precio' })
+    expect(link).toHaveAttribute('href', '/venues/v-1/precio')
+    expect(link).toHaveClass('pzc-secondary')
+    expect(link.parentElement).toContainElement(screen.getByRole('link', { name: 'Editar' }))
+    // Sigue habiendo un solo botón azul en la vista ("Jugar aquí").
+    expect(document.querySelectorAll('.pzc-cta')).toHaveLength(1)
+
+    await userEvent.setup().click(link)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/venues/v-1/precio'))
+    expect(await screen.findByRole('heading', { level: 1, name: '¿Cuánto cuesta jugar aquí?' })).toBeInTheDocument()
+  })
+
+  it('AC4: quien no es el dueño ve el precio pero no el acceso "Precio"', async () => {
+    vi.mocked(getVenue).mockResolvedValue(priced)
+    renderDetail('usr-2')
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Precio' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Precio' })).not.toBeInTheDocument()
+  })
+
+  it('cancha archivada: el dueño no tiene el acceso "Precio"; el precio guardado se sigue viendo', async () => {
+    vi.mocked(getVenue).mockResolvedValue({ ...priced, archived: true })
+    renderDetail('usr-1')
+
+    expect(await screen.findByText('Archivada')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Precio' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Precio' })).toBeInTheDocument()
+  })
+})
+
 describe('SCRUM-118 · detalle "Marquesina" y "Jugar aquí"', () => {
   it('foco al título; "Jugar aquí" lleva a proponer con equipo y cancha preseleccionados (AC-3)', async () => {
     vi.mocked(getVenue).mockResolvedValue(venueDetail)

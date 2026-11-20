@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { MATCH_STATUS_LABELS } from '../constants/matches'
-import { ROUTES, venueDetailPath } from '../constants/routes'
+import { ROUTES, matchCallupPath, venueDetailPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
@@ -496,6 +496,13 @@ export function MatchDetail() {
                   <dd>{shown.owner.name}</dd>
                 </div>
               </dl>
+
+              {/* SCRUM-227: acceso a la convocatoria (no llama a su endpoint: si falla, el detalle no se entera). */}
+              {shown.status === 'propuesto' || shown.status === 'confirmado' ? (
+                <Link to={matchCallupPath(shown.id)} className="pzc-secondary mt-5">
+                  Ver convocatoria
+                </Link>
+              ) : null}
 
               {cartel ? <CartelPanel key={JSON.stringify(cartel)} data={cartel} /> : null}
             </div>

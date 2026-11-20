@@ -131,6 +131,26 @@ describe('/partidos/:matchId (detalle del desafío, SCRUM-126)', () => {
     expect(getMatch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['propuesto', true],
+    ['confirmado', true],
+    ['rechazado', false],
+    ['cancelado', false],
+  ] as const)('SCRUM-227 · partido %s: acceso a la convocatoria = %s (sin pedir su endpoint)', async (status, shown) => {
+    vi.mocked(getMatch).mockResolvedValue(makeMatchDetail({ status, viewer: RIVAL_PLAYER }))
+    renderDetail()
+
+    await screen.findByRole('heading', { level: 1 })
+    const link = screen.queryByRole('link', { name: 'Ver convocatoria' })
+    if (shown) {
+      expect(link).toHaveAttribute('href', '/partidos/m-1/convocatoria')
+      expect(link).not.toHaveClass('pzc-cta')
+    } else {
+      expect(link).toBeNull()
+    }
+    expect(getMatch).toHaveBeenCalledTimes(1)
+  })
+
   it('comuna: usa venue.comuna.nombre (SCRUM-123) y, sin ella, la ciudad', async () => {
     vi.mocked(getMatch).mockResolvedValueOnce(
       makeMatchDetail({

@@ -126,6 +126,47 @@ describe('cliente teams (contrato /api/teams, envelope {status:"success",data})'
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ name: 'Nuevo' }))
   })
 
+  it('SCRUM-221 · createTeam envía `format` en el cuerpo y devuelve el que responde el backend', async () => {
+    const created = { ...teamDetailFixture, format: 'f7' }
+    const fetchMock = vi.fn().mockResolvedValue(successResponse(201, { status: 'success', data: created }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const detail = await createTeam('at-1', { name: 'Los Pumas', sport: 'futbol', logoUrl: null, format: 'f7' })
+
+    expect(detail.format).toBe('f7')
+    expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string)).toEqual({
+      name: 'Los Pumas',
+      sport: 'futbol',
+      logoUrl: null,
+      format: 'f7',
+    })
+  })
+
+  it('SCRUM-221 · updateTeam envía `format` (token o null) tal cual', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(successResponse(200, { status: 'success', data: teamDetailFixture }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await updateTeam('at-1', 'team-1', { format: 'f11' })
+    await updateTeam('at-1', 'team-1', { format: null })
+
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ format: 'f11' }))
+    expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ format: null }))
+  })
+
+  it('SCRUM-221 · un backend que aún no devuelve `format` no rompe las vistas (clave ausente)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(successResponse(200, { status: 'success', data: { teams: [teamSummaryFixture] } }))
+      .mockResolvedValueOnce(successResponse(200, { status: 'success', data: teamDetailFixture }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const [summary] = await listTeams('at-1')
+    const detail = await getTeam('at-1', 'team-1')
+
+    expect(summary.format).toBeUndefined()
+    expect(detail.format).toBeUndefined()
+  })
+
   it('archiveTeam: DELETE /api/teams/:id y resuelve undefined en 204', async () => {
     const fetchMock = vi.fn().mockResolvedValue(successResponse(204, undefined))
     vi.stubGlobal('fetch', fetchMock)

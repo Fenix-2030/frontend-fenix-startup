@@ -4,11 +4,13 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
-import { ROUTES, newMatchPath, venueEditPath } from '../constants/routes'
+import { ROUTES, newMatchPath, venueEditPath, venuePricePath } from '../constants/routes'
 import type { SportToken } from '../constants/sports'
 import { useAuth } from '../context/auth-context'
 import { useToast } from '../context/toast-context'
 import { Cancha } from '../features/canchas/Cancha'
+import { PrecioResumen } from '../features/canchas/PrecioResumen'
+import { toVenuePrice } from '../features/canchas/precio'
 import { forgetSelectorList, getSelectorMemory } from '../features/canchas/selectorMemory'
 import type { VenueNavState } from '../features/canchas/selectorMemory'
 import { useMotionMode } from '../features/canchas/useMotionMode'
@@ -24,6 +26,7 @@ import { decodeJwtSubject } from '../utils/jwt'
 import { mapsUrl, playPlan } from '../features/canchas/detailPlan'
 import '../styles/pizarraTokens.css'
 import '../features/canchas/canchas.css'
+import '../features/canchas/precio.css'
 
 const SPORT_NAME: Record<SportToken, string> = { futbol: 'fútbol', basquetbol: 'básquet', otro: 'otro deporte' }
 
@@ -214,6 +217,8 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
   const plan = playPlan(venue, teams, saved.sport)
   const comuna = comunaLabel(venue)
   const hasLatLng = venue.lat !== null && venue.lng !== null
+  // SCRUM-223: sin `price` en la respuesta (backend anterior), en `null` o ilegible, no se muestra nada.
+  const price = toVenuePrice(venue.price)
 
   if (screen === 'team' && plan.kind === 'team') {
     return (
@@ -304,12 +309,23 @@ function VenueDetailView({ venueId }: { venueId: string | undefined }) {
                 ))}
               </ul>
             </div>
+            {price ? (
+              <div>
+                <h2 className="pzc-eyebrow">Precio</h2>
+                <div className="pzq-detail">
+                  <PrecioResumen perHour={price.perHour} format={price.format} note={price.note} />
+                </div>
+              </div>
+            ) : null}
             <div className="pzc-owner">
               <p className="pzc-note">Publicada por {venue.owner.nombre}</p>
               {isOwner && !venue.archived ? (
                 <div className="pzc-row pzc-row--start">
                   <Link to={venueEditPath(venue.id)} className="pzc-secondary pzc-secondary--sm">
                     Editar
+                  </Link>
+                  <Link to={venuePricePath(venue.id)} className="pzc-secondary pzc-secondary--sm">
+                    Precio
                   </Link>
                   <button
                     type="button"

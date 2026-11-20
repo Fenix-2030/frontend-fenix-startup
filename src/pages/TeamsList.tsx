@@ -4,7 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
-import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
+import { ROLE_LABELS, teamSportLabel } from '../constants/teams'
 import { ROUTES, teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { Escudo } from '../features/desafios/Escudo'
@@ -116,7 +116,7 @@ export function TeamsList() {
                   <div className="pze-card__info">
                     <span className="pze-card__name">{team.name}</span>
                     <p className="pze-card__meta">
-                      {SPORT_LABELS[team.sport]} · {team.memberCount} {team.memberCount === 1 ? 'miembro' : 'miembros'}
+                      {teamSportLabel(team)} · {team.memberCount} {team.memberCount === 1 ? 'miembro' : 'miembros'}
                     </p>
                     <span className="pze-role" data-role={team.myRole}>
                       {ROLE_LABELS[team.myRole]}

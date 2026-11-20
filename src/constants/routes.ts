@@ -9,6 +9,8 @@ export const ROUTES = {
   login: '/login',
   register: '/registro',
   profile: '/profile',
+  /** SCRUM-225: "¿Cuándo puedes jugar?" (mi disponibilidad semanal; se entra desde Mi perfil). */
+  availability: '/disponibilidad',
   teams: '/teams',
   teamsNew: '/teams/new',
   teamDetail: '/teams/:teamId',
@@ -16,6 +18,8 @@ export const ROUTES = {
   venuesNew: '/venues/new',
   venueDetail: '/venues/:venueId',
   venueEdit: '/venues/:venueId/edit',
+  /** SCRUM-223: precio de la cancha (solo el dueño). */
+  venuePrice: '/venues/:venueId/precio',
   matches: '/partidos',
   matchesNew: '/partidos/nuevo',
   matchDetail: '/partidos/:matchId',
@@ -27,6 +31,8 @@ export const ROUTES = {
   matchResult: '/partidos/:matchId/resultado',
   /** SCRUM-229: "¿Quiénes llegaron?" (asistencia del equipo propio). */
   matchAttendance: '/partidos/:matchId/asistencia',
+  /** SCRUM-227: convocatoria (el capitán arma, el jugador responde). */
+  matchCallup: '/partidos/:matchId/convocatoria',
 } as const
 
 /** Path concreto del detalle de un equipo (para navigate/link). */
@@ -54,6 +60,11 @@ export function venueEditPath(venueId: string): string {
   return `/venues/${encodeURIComponent(venueId)}/edit`
 }
 
+/** Path concreto del precio de una cancha (SCRUM-223). */
+export function venuePricePath(venueId: string): string {
+  return `/venues/${encodeURIComponent(venueId)}/precio`
+}
+
 /** Path concreto del detalle de un partido. */
 export function matchDetailPath(matchId: string): string {
   return `/partidos/${encodeURIComponent(matchId)}`
@@ -68,6 +79,11 @@ export function matchResultPath(matchId: string): string {
 export function matchAttendancePath(matchId: string, teamId?: string): string {
   const base = `/partidos/${encodeURIComponent(matchId)}/asistencia`
   return teamId ? `${base}?${new URLSearchParams({ teamId }).toString()}` : base
+}
+
+/** Path concreto de la convocatoria de un partido (SCRUM-227). */
+export function matchCallupPath(matchId: string): string {
+  return `/partidos/${encodeURIComponent(matchId)}/convocatoria`
 }
 
 /**
