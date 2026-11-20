@@ -721,4 +721,37 @@ describe('/partidos/:matchId/resultado (cierre del partido, SCRUM-198)', () => {
       expect(putMatchResult).toHaveBeenCalledTimes(1)
     })
   })
+
+  describe('SCRUM-229 · acceso a "¿Quiénes llegaron?" (AC6)', () => {
+    const attendanceLink = () => screen.queryByRole('link', { name: '¿Quiénes llegaron? Ver asistencia' })
+
+    it.each([
+      ['WAITING_RIVAL', WAITING, 'Resultado enviado'],
+      ['DISPUTED', DISPUTED, 'Los marcadores no coinciden'],
+      ['PLAYED', PLAYED, 'Ganó Halcones'],
+    ] as const)('%s: tras cargar o confirmar el resultado aparece el enlace', async (_status, over, heading) => {
+      vi.mocked(getMatch).mockResolvedValue(finished(over))
+      renderClosure()
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+      expect(attendanceLink()).toHaveAttribute('href', '/partidos/m-1/asistencia')
+    })
+
+    it('antes de cargar el resultado y al corregirlo no se muestra', async () => {
+      vi.mocked(getMatch).mockResolvedValue(finished(WAITING))
+      const { user } = renderClosure()
+      await screen.findByRole('heading', { level: 1, name: 'Resultado enviado' })
+      await user.click(screen.getByRole('button', { name: /Corregir/ }))
+      expect(attendanceLink()).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['PENDING', {}, '¿Cómo salió?'],
+      ['NOT_PLAYED', { status: 'NOT_PLAYED', myReport: { notPlayed: true }, rivalReport: { notPlayed: true } }, 'El partido no se jugó'],
+    ] as const)('%s: sin enlace', async (_status, over, heading) => {
+      vi.mocked(getMatch).mockResolvedValue(finished(over))
+      renderClosure()
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+      expect(attendanceLink()).not.toBeInTheDocument()
+    })
+  })
 })

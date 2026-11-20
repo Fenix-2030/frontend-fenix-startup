@@ -10,6 +10,19 @@ import { getCachedComunas, getComunas } from '../services/comunas'
 import { createVenue, getVenue } from '../services/venues'
 import type { VenueDetail } from '../services/venues'
 import { COMUNAS_FIXTURE, pickComuna } from '../test/comunas-fixtures'
+import { fillField } from '../test/fill-field'
+
+/*
+ * SCRUM-210: cada test recorre los 4 pasos del formulario dentro del router completo. Es trabajo de
+ * CPU (render, eventos y consultas por rol en jsdom), sin esperas de tiempo real: ~1 s de CPU por
+ * test. El runner self-hosted (WSL) reparte la CPU entre hasta 15 archivos en paralelo y además su
+ * velocidad cambia de una corrida a otra: en 8 jobs del 17-11 la misma suite tardó entre 58 y 135 s,
+ * y el primer test de este archivo 3,6–4,2 s en las corridas verdes y más de 5 s en el resto
+ * (detalle en docs/CI.md). Se abarató el test (los datos de preparación se pegan, ver
+ * `fillField`) y, como en SCRUM-155 (NewMatch.test.tsx), el archivo usa un tope de 15 s: un test
+ * colgado sigue fallando, y uno lento por el runner no.
+ */
+vi.setConfig({ testTimeout: 15_000 })
 
 vi.mock('../services/comunas', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/comunas')>()),
@@ -71,15 +84,17 @@ function renderPath(path: string): { logout: ReturnType<typeof vi.fn> } {
   return { logout }
 }
 
+// SCRUM-210: los datos de preparación se pegan (un `input` por campo) en vez de teclearse letra a
+// letra; el buscador de comunas sí se teclea (`pickComuna`), porque ahí se prueba el filtro.
 async function completeForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.type(screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles')
+  await fillField(user, screen.getByLabelText('Nombre de la cancha'), 'Cancha Los Robles')
   await user.click(screen.getByRole('button', { name: 'Fútbol' }))
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-  await user.type(screen.getByLabelText('Ciudad'), 'Córdoba')
+  await fillField(user, screen.getByLabelText('Ciudad'), 'Córdoba')
   await pickComuna(user, 'Comuna', 'nunoa', 'Ñuñoa')
-  await user.type(screen.getByLabelText('Dirección'), 'Av. Siempre Viva 742')
+  await fillField(user, screen.getByLabelText('Dirección'), 'Av. Siempre Viva 742')
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
-  await user.type(screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
+  await fillField(user, screen.getByLabelText('URL de la foto'), 'https://cdn.example.com/f1.jpg')
   await user.click(screen.getByRole('button', { name: 'Agregar' }))
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))
 }

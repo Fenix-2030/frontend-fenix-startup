@@ -130,6 +130,34 @@ describe('notifText · texto por tipo (SPEC SCRUM-192)', () => {
     )
   })
 
+  it('SCRUM-227 · convocado: nombra al capitán y el partido; lleva "Responder"', () => {
+    const text = notificationText(makeNotification({ type: 'MATCH_CALLUP', actor: { name: 'Maikol' } }))
+    expect(text).toEqual({
+      lead: 'Maikol',
+      rest: 'te convocó para Deportivo Ñuñoa vs Halcones del Barrio',
+      detail: WHEN,
+      action: 'Responder',
+      icon: 'person',
+      tone: 'amarillo',
+    })
+    const bare = notificationText(makeNotification({ type: 'MATCH_CALLUP', actor: null, match: null }))
+    expect(notificationSentence(bare)).toBe('Tu capitán te convocó a un partido')
+    expect(bare.detail).toBeNull()
+  })
+
+  it('SCRUM-227 · "no puedo": avisa al capitán y lo lleva a la convocatoria', () => {
+    const text = notificationText(makeNotification({ type: 'MATCH_CALLUP_DECLINED', actor: { name: 'Seba' } }))
+    expect(notificationSentence(text)).toBe('Seba no puede ir a Deportivo Ñuñoa vs Halcones del Barrio')
+    expect(text).toMatchObject({ detail: `${WHEN} · revisa la convocatoria`, action: 'Ver convocatoria', icon: 'cross' })
+    const bare = notificationText(makeNotification({ type: 'MATCH_CALLUP_DECLINED', actor: null, match: null }))
+    expect(notificationSentence(bare)).toBe('Un jugador no puede ir al partido')
+    expect(bare.detail).toBe('Revisa la convocatoria')
+  })
+
+  it('SCRUM-227 · una convocatoria sin partido cae a la bandeja de partidos', () => {
+    expect(notificationPath(makeNotification({ type: 'MATCH_CALLUP', match: null }))).toBe('/partidos')
+  })
+
   it('un tipo desconocido no rompe: texto genérico', () => {
     const text = notificationText(makeNotification({ type: 'ALGO_NUEVO' }))
     expect(notificationSentence(text)).toBe('Tienes una notificación nueva')
@@ -148,6 +176,8 @@ describe('notifText · destino según la tabla del contrato', () => {
     ['CHALLENGE_ACCEPTED', '/partidos/m-7'],
     ['CHALLENGE_DECLINED', '/partidos/m-7'],
     ['RESULT_PENDING', '/partidos/m-7/resultado'],
+    ['MATCH_CALLUP', '/partidos/m-7/convocatoria'],
+    ['MATCH_CALLUP_DECLINED', '/partidos/m-7/convocatoria'],
     ['RESULT_CONFIRMED', '/partidos/m-7/resultado'],
     ['RESULT_DISPUTED', '/partidos/m-7/resultado'],
   ])('%s → detalle del partido', (type, path) => {
