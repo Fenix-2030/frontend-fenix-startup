@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { Spinner } from '../../components/Spinner'
-import { matchDetailPath } from '../../constants/routes'
+import { matchDetailPath, teamFormationPath } from '../../constants/routes'
 import type { TeamDetail } from '../../services/teams'
 import { teamInitials } from '../desafios/bandeja'
 import { matchLine } from '../muro/muroText'
@@ -51,6 +51,9 @@ export function VistaJugador({ detail, data, membersHeadingRef }: VistaJugadorPr
           ))}
         </ul>
         <p className="pzt-muted">Solo el capitán ve los correos y puede agregar o quitar jugadores.</p>
+        <Link to={teamFormationPath(detail.id)} className="pzt-btn">
+          Ver la formación
+        </Link>
       </section>
 
       <JuegaEn comunas={detail.comunas ?? []} />
