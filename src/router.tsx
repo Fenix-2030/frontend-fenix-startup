@@ -20,7 +20,8 @@ const Muro = lazyPage(() => import('./pages/Muro').then((m) => m.Muro))
 const Profile = lazyPage(() => import('./pages/Profile').then((m) => m.Profile))
 const TeamsList = lazyPage(() => import('./pages/TeamsList').then((m) => m.TeamsList))
 const TeamsNew = lazyPage(() => import('./pages/TeamsNew').then((m) => m.TeamsNew))
-const TeamDetail = lazyPage(() => import('./pages/TeamDetail').then((m) => m.TeamDetail))
+// SCRUM-230: TeamDetailRoute ya difiere TeamDetail con su propio Suspense (fallback Pizarra).
+const TeamDetailRoute = lazyPage(() => import('./pages/TeamDetailRoute').then((m) => m.TeamDetailRoute))
 const Venues = lazyPage(() => import('./pages/Venues').then((m) => m.Venues))
 const NewVenue = lazyPage(() => import('./pages/NewVenue').then((m) => m.NewVenue))
 const VenueDetail = lazyPage(() => import('./pages/VenueDetail').then((m) => m.VenueDetail))
@@ -63,7 +64,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.availability, page: <Availability />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'pizarra' },
-  { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
+  { path: ROUTES.teamDetail, page: <TeamDetailRoute />, tone: 'pizarra' },
   { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
@@ -91,7 +92,7 @@ export function preloadAllRoutes(): Promise<unknown[]> {
     Profile,
     TeamsList,
     TeamsNew,
-    TeamDetail,
+    TeamDetailRoute,
     Venues,
     NewVenue,
     VenueDetail,
