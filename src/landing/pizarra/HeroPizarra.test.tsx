@@ -282,6 +282,8 @@ describe('Hero "Pizarra" · versión estática', () => {
     const { container } = renderHero()
     expect(container.querySelector('[data-fx="track"]')).toBeNull()
     expect(raf).not.toHaveBeenCalled()
+    // SCRUM-204 (AC-5): la versión estática no lleva el mapa de comunas (queda igual que antes).
+    expect(container.querySelector('[data-fx="geo"], [data-fx="shape"], .pz-geo')).toBeNull()
     expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(SCENE_HEADINGS)
     expect(screen.getByText(B1_COPY)).toBeInTheDocument()
     expect(screen.queryByText(/fecha libre/)).not.toBeInTheDocument()

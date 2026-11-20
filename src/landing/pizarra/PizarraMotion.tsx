@@ -11,10 +11,9 @@ import {
   SCENES,
   SKIP_TARGET,
   STARTERS,
-  TILES,
   commonLabel,
-  isCompactTile,
 } from './content'
+import { COMUNAS, GEO_H, GEO_W, comunaName, nameLength } from './comunasGeo'
 import { mount } from './engine'
 import type { EngineHandle, Sport } from './engine'
 import { HeroCta, Logo, SceneTitle } from './parts'
@@ -84,23 +83,45 @@ function TeamCard({ side }: { side: 'a' | 'b' }) {
   )
 }
 
+/**
+ * SCRUM-204: mapa de la escena 2 con la forma real de las comunas (antes, grilla de fichas). El motor
+ * lo ubica y escala (`layout`), dibuja cada contorno desde "tu comuna" hacia afuera (`frame`) y
+ * oculta los nombres que no caben. Decorativo, como el resto de la ilustración.
+ */
+function ComunasMap() {
+  return (
+    <svg className="pz-geo" data-fx="geo" data-w={GEO_W} data-h={GEO_H} viewBox={`0 0 ${GEO_W} ${GEO_H}`} aria-hidden="true">
+      {COMUNAS.map((c) => (
+        <g
+          key={comunaName(c)}
+          className={`pz-geo__shape${c.own ? ' pz-geo__shape--own' : ''}`}
+          data-fx="shape"
+          data-x={c.x}
+          data-y={c.y}
+          data-s={c.s}
+          data-n={nameLength(c)}
+          data-home={c.home ? '1' : undefined}
+        >
+          <path pathLength={1} d={c.d} />
+          <text y={c.y}>
+            {c.lines.map((line, i) => (
+              <tspan key={line} x={c.x} dy={c.lines.length === 1 ? '.35em' : i === 0 ? '-.25em' : '1.05em'}>
+                {line}
+              </tspan>
+            ))}
+          </text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
 /** Ilustración animada: decorativa por completo (B3), el texto de las escenas la explica. */
 function Illustration() {
   return (
     <div className="pz-area" data-fx="area" aria-hidden="true">
       <div className="pz-map" data-fx="map">
-        {TILES.map((t) => (
-          <div
-            key={t.name}
-            className={`pz-tile${t.own ? ' pz-tile--own' : ''}`}
-            data-fx="tile"
-            data-c={t.c}
-            data-r={t.r}
-            data-far={isCompactTile(t.c, t.r) ? undefined : ''}
-          >
-            {t.name}
-          </div>
-        ))}
+        <ComunasMap />
         <svg className="pz-map__lines">
           <line data-fx="link" pathLength={1} className="pz-map__link" />
         </svg>
@@ -115,10 +136,9 @@ function Illustration() {
             key={rv.name}
             className={`pz-pin${rv.hl ? ' pz-pin--hl' : ''}`}
             data-fx="pin"
-            data-c={rv.c}
-            data-r={rv.r}
+            data-gx={rv.gx}
+            data-gy={rv.gy}
             data-hl={rv.hl ? '' : undefined}
-            data-far={isCompactTile(rv.c, rv.r) ? undefined : ''}
           >
             {rv.hl ? <div className="pz-pin__ring" data-fx="ring" /> : null}
             <div className="pz-pin__dot" data-fx="pin-dot" />
