@@ -363,6 +363,40 @@ describe('TeamDetail (Detalle de equipo)', () => {
     expect(screen.getByText('Básquetbol · 2 miembros')).toBeInTheDocument()
   })
 
+  it('SCRUM-221: la cabecera muestra el formato junto al deporte cuando existe', async () => {
+    renderDetail('capitan', makeTeamDetail({ format: 'f5' }))
+
+    expect(await screen.findByText('Fútbol 5 · 2 miembros')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221 AC3: el capitán cambia el formato en "Editar equipo" y el detalle se actualiza', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateTeam).mockResolvedValue(makeTeamDetail({ format: 'f11' }))
+    renderDetail('capitan', makeTeamDetail({ format: 'f7' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    const group = screen.getByRole('radiogroup', { name: '¿Qué juegan?' })
+    expect(within(group).getByRole('radio', { name: 'F7 7 por lado' })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: 'F11 11 por lado' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    expect(updateTeam).toHaveBeenCalledWith(makeAccessToken(CAPTAIN_ID), 'team-1', {
+      name: 'Los Pumas',
+      sport: 'futbol',
+      logoUrl: null,
+      format: 'f11',
+    })
+    expect(await screen.findByText('Fútbol 11 · 2 miembros')).toBeInTheDocument()
+  })
+
+  it('SCRUM-221 AC3: un jugador no tiene "Editar" (no puede cambiar el formato)', async () => {
+    renderDetail('jugador', { ...playerView(), format: 'f7' })
+
+    expect(await screen.findByText('Fútbol 7 · 2 miembros')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: '¿Qué juegan?' })).not.toBeInTheDocument()
+  })
+
   it('AC-F8 eliminar: confirmación explícita, 204 y navega a /teams', async () => {
     const user = userEvent.setup()
     vi.mocked(archiveTeam).mockResolvedValue(undefined)

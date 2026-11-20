@@ -1,0 +1,299 @@
+/*
+ * SCRUM-229 · "¿Quiénes llegaron?" (artboard Cierre-Asistencia, dirección Pizarra). Se apoya en la
+ * base `.pzc` (fondo carbón, foco amarillo de 3 px) y en `.pzr-wrap`/`.pzr-actions` del cierre.
+ * Solo tokens `--pz-*`. Un único botón azul por vista (`.pzas-btn--primary`); la casilla marcada va
+ * en amarillo. Objetivos táctiles ≥ 44 px. Sin animaciones propias.
+ */
+
+.pzas-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 12px;
+}
+
+.pzas-back {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--pz-tile);
+  border-radius: 12px;
+  color: var(--pz-texto);
+}
+
+.pzas-back:hover {
+  border-color: var(--pz-amarillo);
+}
+
+.pzas-head__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pzas-eyebrow {
+  margin: 0;
+  color: var(--pz-amarillo);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzas-line {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.pzas-title {
+  margin: 4px 0 0;
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 110%;
+  font-size: clamp(30px, 8vw, 40px);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.pzas-title:focus-visible {
+  outline-offset: 6px;
+}
+
+.pzas-title__accent {
+  color: var(--pz-amarillo);
+}
+
+.pzas-lead {
+  margin: 12px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.pzas-counts {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pzas-count {
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--pz-carbon-claro);
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzas-count__value {
+  color: var(--pz-texto);
+  font-weight: 700;
+}
+
+.pzas-privacy {
+  margin: 12px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.pzas-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.pzas-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzas-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--pz-gris);
+}
+
+.pzas-ficha {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  font-family: var(--pz-display);
+  font-weight: 900;
+  font-stretch: 110%;
+  font-size: 13px;
+}
+
+.pzas-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.pzas-role {
+  display: block;
+  color: var(--pz-texto-2);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.pzas-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pzas-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--pz-amarillo);
+  cursor: pointer;
+}
+
+.pzas-mark {
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzas-mark[data-mark='true'] {
+  color: var(--pz-amarillo);
+  font-weight: 700;
+}
+
+.pzas-note {
+  margin: 12px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.pzas-panel {
+  margin: 16px 0 0;
+  padding: 14px;
+  border: 2px dashed var(--pz-texto-2);
+  border-radius: 12px;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pzas-panel p {
+  margin: 0;
+}
+
+.pzas-panel .pzas-panel__strong {
+  margin-bottom: 4px;
+  color: var(--pz-texto);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.pzas-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pzas-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 50px;
+  padding: 8px 16px;
+  border: 2px solid var(--pz-texto);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: 700 15px var(--pz-body);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+/* Único azul de la vista: blanco sobre azul 6,4:1. */
+.pzas-btn--primary {
+  min-height: 54px;
+  border-color: var(--pz-azul);
+  background: var(--pz-azul);
+  color: var(--pz-blanco);
+  font: 800 16px var(--pz-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pzas-btn--primary:hover {
+  border-color: var(--pz-azul-hover);
+  background: var(--pz-azul-hover);
+}
+
+.pzas-btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Acceso desde el cierre y el detalle del partido (AC6). */
+.pzas-access {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pzas-access:hover {
+  color: var(--pz-blanco);
+}
+
+@media (min-width: 768px) {
+  .pzas-row {
+    min-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pzas-btn {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzas-panel,
+  .pzas-count {
+    border: 1px solid CanvasText;
+  }
+}

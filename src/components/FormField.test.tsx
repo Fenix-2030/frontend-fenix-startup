@@ -68,6 +68,15 @@ describe('FormField', () => {
       expect(onChange).toHaveBeenCalledWith('x')
     })
 
+    it('SCRUM-223: inputMode llega al input (teclado numérico para montos) y sin la prop no se agrega', () => {
+      const numeric = renderField({ variant: 'pizarra', id: 'precio', label: 'Precio', inputMode: 'numeric' })
+      expect(numeric.input).toHaveAttribute('inputmode', 'numeric')
+      expect(numeric.input).toHaveAttribute('type', 'text')
+
+      const plain = renderField({ variant: 'pizarra', id: 'nota', label: 'Nota' })
+      expect(plain.input).not.toHaveAttribute('inputmode')
+    })
+
     it('deshabilitado no acepta escritura', async () => {
       const user = userEvent.setup()
       const { input, onChange } = renderField({ variant: 'pizarra', disabled: true })

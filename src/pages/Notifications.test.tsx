@@ -439,6 +439,25 @@ describe('Notifications (SCRUM-196)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('SCRUM-227 · convocatoria y "no puedo" llevan a la convocatoria, junto a un tipo desconocido', async () => {
+    vi.mocked(listNotifications).mockResolvedValue(
+      page([
+        makeNotification({ id: 'n-c', type: 'MATCH_CALLUP', actor: { name: 'Maikol' } }),
+        makeNotification({ id: 'n-d', type: 'MATCH_CALLUP_DECLINED', actor: { name: 'Seba' } }),
+        makeNotification({ id: 'n-x', type: 'OTRO_TIPO_FUTURO', read: true }),
+      ]),
+    )
+    renderScreen()
+
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent('Maikol te convocó para')
+    expect(within(rows[0]).getByRole('link', { name: /^Responder:/ })).toHaveAttribute('href', '/partidos/m-7/convocatoria')
+    expect(rows[1]).toHaveTextContent('Seba no puede ir a')
+    expect(within(rows[1]).getByRole('link', { name: /^Ver convocatoria:/ })).toHaveAttribute('href', '/partidos/m-7/convocatoria')
+    expect(rows[2]).toHaveTextContent('Tienes una notificación nueva')
+  })
+
   it('un tipo desconocido se pinta con texto genérico y sin negrita', async () => {
     vi.mocked(listNotifications).mockResolvedValue(page([makeNotification({ type: 'ALGO_NUEVO', read: true })]))
     renderScreen()

@@ -12,7 +12,7 @@ import { Button } from '../components/ui/Button'
 import { CourtHeader, Page } from '../components/ui/CourtHeader'
 import { CARD_CLASS, buttonClass, chipClass } from '../components/ui/styles'
 import type { ChipTone } from '../components/ui/styles'
-import { ROLE_LABELS, SPORT_LABELS } from '../constants/teams'
+import { ROLE_LABELS, teamSportLabel } from '../constants/teams'
 import { ROUTES, newMatchPath, teamInvitePath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
@@ -219,7 +219,7 @@ export function TeamDetail() {
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
               <TeamAvatar name={ready.name} sport={ready.sport} logoUrl={ready.logoUrl} />
               <p className="text-base text-borde">
-                {SPORT_LABELS[ready.sport]} · {ready.members.length}{' '}
+                {teamSportLabel(ready)} · {ready.members.length}{' '}
                 {ready.members.length === 1 ? 'miembro' : 'miembros'}
               </p>
               {myRole ? (
