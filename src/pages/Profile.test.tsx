@@ -272,4 +272,35 @@ describe('Profile (/profile)', () => {
     renderAt()
     expect(await screen.findByRole('status', { name: 'Cargando tu perfil' })).toBeInTheDocument()
   })
+
+  it('SCRUM-225 AC5: enlace "Mi disponibilidad" a /disponibilidad, con el aviso de privacidad', async () => {
+    renderAt()
+    await findReadyCombobox(LABEL)
+    const link = screen.getByRole('link', { name: /Mi disponibilidad/ })
+    expect(link).toHaveAttribute('href', '/disponibilidad')
+    expect(link).toHaveTextContent('Solo la ven tus equipos.')
+  })
+
+  it('SCRUM-225 AC6: el enlace no es azul; el único .pzc-cta del perfil sigue siendo "Guardar"', async () => {
+    renderAt()
+    await findReadyCombobox(LABEL)
+    expect(screen.getByRole('link', { name: /Mi disponibilidad/ })).not.toHaveClass('pzc-cta')
+    const blue = Array.from(document.querySelectorAll('.pzc-cta'))
+    expect(blue).toHaveLength(1)
+    expect(blue[0]).toHaveTextContent('Guardar')
+  })
+
+  it('SCRUM-225: el acceso sigue disponible aunque el perfil no cargue', async () => {
+    vi.mocked(getMe).mockResolvedValueOnce(me).mockRejectedValueOnce(new ApiError('Error interno del servidor', 500))
+    renderAt()
+    expect(await screen.findByText('Error interno del servidor')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Mi disponibilidad/ })).toHaveAttribute('href', '/disponibilidad')
+  })
+
+  it('SCRUM-225: mientras el perfil carga el acceso no se pinta (no salta al llegar los datos)', async () => {
+    vi.mocked(getMe).mockResolvedValueOnce(me).mockImplementationOnce(() => new Promise<Me>(() => {}))
+    renderAt()
+    await screen.findByRole('status', { name: 'Cargando tu perfil' })
+    expect(screen.queryByRole('link', { name: /Mi disponibilidad/ })).not.toBeInTheDocument()
+  })
 })

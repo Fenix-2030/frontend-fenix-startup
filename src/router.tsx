@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { AppShell } from './analytics/AppShell'
 import { RequireAuth, type RequireAuthTone } from './components/RequireAuth'
 import { ROUTES } from './constants/routes'
+import { Availability } from './pages/Availability'
 import { EditVenue } from './pages/EditVenue'
 import { Home } from './pages/Home'
 import { Invite } from './pages/Invite'
@@ -42,6 +43,7 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.muroPost, page: <PostDetail />, tone: 'pizarra' },
   { path: ROUTES.notifications, page: <Notifications />, tone: 'pizarra' },
   { path: ROUTES.profile, page: <Profile />, tone: 'pizarra' },
+  { path: ROUTES.availability, page: <Availability />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
   { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
   { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
