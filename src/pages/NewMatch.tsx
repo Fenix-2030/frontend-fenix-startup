@@ -5,7 +5,7 @@ import '../features/desafios/lanzar.css'
 import '../features/desafios/cuando.css'
 import '../features/gestion/gestion.css'
 import { track } from '../analytics/events'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
@@ -69,6 +69,7 @@ import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
 import { CartelMini } from '../features/desafios/CartelMini'
 import { DAY_DEBOUNCE_MS } from '../features/desafios/cuando'
 import { LazyComunaPicker, LazyConfirmModal } from '../features/desafios/lazyPieces'
+import { PieceBoundary } from '../components/PieceBoundary'
 import {
   BLOCK_ERROR,
   DATE_GONE_ERROR,
@@ -133,6 +134,10 @@ const TEAMS_LOAD_ERROR = 'No pudimos cargar tus equipos.'
 const SUBMIT_FALLBACK_ERROR = 'No pudimos lanzar el desafío. Intenta de nuevo en unos minutos.'
 const COMUNAS_SAVE_FALLBACK_ERROR = 'No pudimos guardar las comunas. Intenta de nuevo.'
 const RETIRE_FALLBACK_ERROR = 'No pudimos retirar el desafío. Intenta de nuevo.'
+// SCRUM-208: errores de carga de las piezas diferidas (red caída o deploy nuevo).
+const RETIRE_MODAL_CHUNK_ERROR =
+  'No pudimos abrir la confirmación. Revisa tu conexión y vuelve a tocar "Retirar desafío".'
+const COMUNAS_CHUNK_ERROR = 'No pudimos cargar el selector de comunas. Revisa tu conexión.'
 const RETIRE_CONFLICT_ERROR = 'Este desafío ya cambió de estado. Revísalo en tus desafíos.'
 /** Duración del vuelo del cartel (SPEC §3). */
 export const FLIGHT_MS = 560
@@ -347,6 +352,8 @@ export function NewMatch() {
   useEffect(() => {
     if (sentVisible) {
       document.getElementById(SENT_HEADING_ID)?.focus()
+      // SCRUM-208: el modal de "Retirar desafío" empieza a bajar apenas se ve la pantalla "enviado".
+      void LazyConfirmModal.preload()
     }
   }, [sentVisible])
 
@@ -838,6 +845,23 @@ export function NewMatch() {
     setBlockChoice(slot.group)
   }
 
+  function preloadRetireModal(): void {
+    void LazyConfirmModal.preload()
+  }
+
+  function openRetire(): void {
+    // SCRUM-208: si el chunk del modal falló antes, este clic es el reintento.
+    LazyConfirmModal.retry()
+    setRetireError(null)
+    setRetire('confirm')
+  }
+
+  function onRetireModalError(): void {
+    // El desafío ya se lanzó: la pantalla "enviado" sigue, se avisa y no se llama a cancelMatch.
+    setRetire('idle')
+    setRetireError(RETIRE_MODAL_CHUNK_ERROR)
+  }
+
   async function confirmRetire(): Promise<void> {
     if (created === null) {
       return
@@ -923,7 +947,11 @@ export function NewMatch() {
               <button
                 type="button"
                 className="pzc-secondary"
-                onClick={() => setRetire('confirm')}
+                onClick={openRetire}
+                // SCRUM-208: en red lenta el chunk del modal ya viene bajando (al ver la pantalla, al
+                // acercar el puntero o el foco), así el clic responde al tiro.
+                onPointerEnter={preloadRetireModal}
+                onFocus={preloadRetireModal}
                 disabled={retire === 'busy'}
               >
                 Retirar desafío
@@ -936,7 +964,12 @@ export function NewMatch() {
         </div>
         {retire === 'confirm' || retire === 'busy' ? (
           // SCRUM-190: modal diferido (Base UI); mientras baja no se pinta nada, el foco sigue en el botón.
-          <Suspense fallback={null}>
+          <PieceBoundary
+            piece={LazyConfirmModal}
+            fallback={null}
+            errorText={RETIRE_MODAL_CHUNK_ERROR}
+            onError={onRetireModalError}
+          >
             <LazyConfirmModal
               title="¿Retirar este desafío?"
               message="No se puede deshacer."
@@ -947,7 +980,7 @@ export function NewMatch() {
               onCancel={() => setRetire('idle')}
               returnFocusFallbackRef={sentHeadingRef}
             />
-          </Suspense>
+          </PieceBoundary>
         ) : null}
       </main>
     )
@@ -1201,7 +1234,12 @@ export function NewMatch() {
                       Comunas de {team.name}
                     </h2>
                     {/* SCRUM-190: selector diferido (Base UI); baja al abrir el panel. */}
-                    <Suspense fallback={<Spinner label="Cargando comunas" tone="pizarra" />}>
+                    {/* SCRUM-208: si el chunk falla, error local con "Reintentar"; el formulario sigue. */}
+                    <PieceBoundary
+                      piece={LazyComunaPicker}
+                      fallback={<Spinner label="Cargando comunas" tone="pizarra" />}
+                      errorText={COMUNAS_CHUNK_ERROR}
+                    >
                       <LazyComunaPicker
                         id={COMUNAS_INPUT_ID}
                         label="Comunas del equipo"
@@ -1215,7 +1253,7 @@ export function NewMatch() {
                         disabled={savingComunas}
                         variant="pizarra"
                       />
-                    </Suspense>
+                    </PieceBoundary>
                     {/* QA D2: el preventDefault del mousedown deja el foco en el combobox hasta el clic.
                         Desde SCRUM-136 la lista flota (no empuja el botón), pero se conserva. */}
                     <button

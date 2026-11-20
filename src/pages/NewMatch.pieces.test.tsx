@@ -13,8 +13,8 @@ import { makeTeamDetail, teamSummary } from '../test/teams-fixtures'
  *  - panel "Agregar comunas": fallback LOCAL "Cargando comunas" con el formulario montado (no la
  *    pantalla completa "Cargando pantalla"), después el combobox;
  *  - "Retirar desafío": el modal aparece al resolverse su chunk y no se pinta nada mientras baja;
- *  - chunk rechazado: se afirma el comportamiento ACTUAL (no hay boundary local: el error sube al
- *    RouteBoundary de la ruta y reemplaza toda la pantalla).
+ *  - chunk rechazado (SCRUM-208): boundary LOCAL. El formulario o la pantalla "enviado" siguen
+ *    montados, la pieza avisa del error y "Reintentar" vuelve a pedir el chunk.
  */
 vi.setConfig({ testTimeout: 15_000 })
 
@@ -70,8 +70,6 @@ function heldChunk<T>(loadReal: () => Promise<T>) {
     release: () => release(),
   }
 }
-
-const chunkError = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
 
 function silenceExpectedError(event: ErrorEvent) {
   event.preventDefault()
@@ -134,7 +132,6 @@ async function renderNewMatch(opts: { teamHasComunas: boolean }) {
 
 const rivalTitle = () => screen.findByRole('heading', { level: 1, name: '¿A quién desafías?' })
 const screenFallback = () => screen.queryByRole('status', { name: 'Cargando pantalla' })
-const chunkErrorHeading = () => screen.findByRole('heading', { name: 'No pudimos cargar esta pantalla' })
 
 /** Camina el wizard hasta "Desafío enviado" (rival → cancha → horario → revisión → lanzar). */
 async function launchChallenge(user: User) {
@@ -201,18 +198,29 @@ describe('/partidos/nuevo · piezas diferidas sin precargar (SCRUM-190, B4)', ()
       expect(screenFallback()).not.toBeInTheDocument()
     })
 
-    it('si el chunk del selector rechaza: HOY no hay boundary local, el error sube al RouteBoundary y reemplaza toda la pantalla (con "Reintentar")', async () => {
-      vi.doMock(PICKER_MODULE, chunkError)
+    it('si el chunk del selector rechaza: error LOCAL en el panel con "Reintentar"; el formulario y lo escrito siguen (SCRUM-208)', async () => {
+      let attempts = 0
+      vi.doMock(PICKER_MODULE, async () => {
+        attempts += 1
+        if (attempts === 1) throw new TypeError('Failed to fetch dynamically imported module')
+        return vi.importActual<typeof import('../components/ComunaPicker')>(PICKER_MODULE)
+      })
       const { user } = await renderNewMatch({ teamHasComunas: false })
 
       await rivalTitle()
       await user.click(await screen.findByRole('button', { name: 'Agregar comunas' }))
 
-      expect(await chunkErrorHeading()).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
-      // Comportamiento actual (defecto a reportar): el formulario del paso y el borrador se pierden.
-      expect(screen.queryByRole('heading', { level: 1, name: '¿A quién desafías?' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('status', { name: 'Cargando comunas' })).not.toBeInTheDocument()
+      const panel = (await screen.findByRole('heading', { name: /Comunas de / })).closest('section') as HTMLElement
+      const alert = await within(panel).findByRole('alert')
+      expect(alert).toHaveTextContent('No pudimos cargar el selector de comunas')
+      // Sin pantalla completa de error: el paso sigue montado.
+      expect(screen.queryByRole('heading', { name: 'No pudimos cargar esta pantalla' })).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: '¿A quién desafías?' })).toBeInTheDocument()
+
+      await user.click(within(alert).getByRole('button', { name: 'Reintentar' }))
+      expect(await within(panel).findByRole('combobox', { name: 'Comunas del equipo' })).toBeInTheDocument()
+      expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+      expect(attempts).toBe(2)
     })
   })
 
@@ -241,18 +249,30 @@ describe('/partidos/nuevo · piezas diferidas sin precargar (SCRUM-190, B4)', ()
       expect(await screen.findByRole('heading', { level: 1, name: 'Retiraste el desafío' })).toBeInTheDocument()
     })
 
-    it('si el chunk del modal rechaza: HOY el error sube al RouteBoundary y reemplaza la pantalla "enviado" (el desafío ya se lanzó)', async () => {
-      vi.doMock(MODAL_MODULE, chunkError)
+    it('si el chunk del modal rechaza: la pantalla "enviado" sigue, avisa el error, no llama a cancelMatch y el botón reintenta (SCRUM-208)', async () => {
+      let fail = true
+      vi.doMock(MODAL_MODULE, async () => {
+        if (fail) throw new TypeError('Failed to fetch dynamically imported module')
+        return vi.importActual<typeof import('../components/ConfirmModal')>(MODAL_MODULE)
+      })
       const { user, matches } = await renderNewMatch({ teamHasComunas: true })
       await launchChallenge(user)
 
       await user.click(screen.getByRole('button', { name: 'Retirar desafío' }))
 
-      expect(await chunkErrorHeading()).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { level: 1, name: 'Desafío enviado a Leones.' })).not.toBeInTheDocument()
+      expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos abrir la confirmación')
+      expect(screen.getByRole('heading', { level: 1, name: 'Desafío enviado a Leones.' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'No pudimos cargar esta pantalla' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(matches.cancelMatch).not.toHaveBeenCalled()
       expect(matches.createMatch).toHaveBeenCalledTimes(1)
+
+      // Vuelve la red: el mismo botón es el reintento y abre el modal.
+      fail = false
+      await user.click(screen.getByRole('button', { name: 'Retirar desafío' }))
+      expect(await screen.findByRole('dialog', { name: '¿Retirar este desafío?' })).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(matches.cancelMatch).not.toHaveBeenCalled()
     })
   })
 })

@@ -31,13 +31,13 @@ export function CartelEnVivo({ team, rival, venueName, startIso, duration, flyin
           <span className="pzl-vs">vs</span>
           <div className="pzl-side">
             {rival ? (
-              <span key={rival.id} className="pzl-dato">
+              <span key={`crest-${rival.id}`} className="pzl-dato">
                 <Escudo name={rival.name} logoUrl={rival.logoUrl} />
               </span>
             ) : (
               <span className="pzl-hueco">?</span>
             )}
-            <span key={rival?.id ?? 'none'} className={`pzl-side__name${rival ? ' pzl-dato' : ''}`}>
+            <span key={rival ? `name-${rival.id}` : 'none'} className={`pzl-side__name${rival ? ' pzl-dato' : ''}`}>
               {rival?.name ?? 'Tu rival'}
             </span>
           </div>
