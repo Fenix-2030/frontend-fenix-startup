@@ -69,7 +69,7 @@ describe('/muro/p/:postId con resultado (SCRUM-199)', () => {
     vi.mocked(getHeadToHead).mockResolvedValue({ teamAWins: 3, teamBWins: 1, draws: 0, played: 4 })
     renderScreen()
     const article = await screen.findByRole('article')
-    expect(getHeadToHead).toHaveBeenCalledWith('at-1', 'team-1', 'team-2', expect.anything())
+    await waitFor(() => expect(getHeadToHead).toHaveBeenCalledWith('at-1', 'team-1', 'team-2', expect.anything()))
     expect(await within(article).findByText('Cancha Ñuñoa · cara a cara 3 a 1')).toBeInTheDocument()
     expect(article.querySelector('.pzm-post__body')).toBeNull()
     expect(within(article).getByRole('button', { name: /¡Vamos!/ })).toBeInTheDocument()
