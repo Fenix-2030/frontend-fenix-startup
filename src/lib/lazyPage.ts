@@ -5,6 +5,12 @@ import { createElement, type ComponentType, type ReactElement } from 'react'
 export type LazyPage<P extends object = {}> = ((props: P) => ReactElement) & {
   /** Baja el chunk de la página sin pintarla. Nunca rechaza: un fallo queda guardado para el render. */
   preload: () => Promise<void>
+  /**
+   * SCRUM-208 · Olvida un fallo guardado para que el próximo render (o `preload`) vuelva a llamar al
+   * `import()`. Lo usa el "Reintentar" local de las piezas de una página (PieceBoundary). Sin efecto
+   * si el chunk ya bajó o si no falló.
+   */
+  retry: () => void
 }
 
 /**
@@ -32,6 +38,12 @@ export function lazyPage<P extends object = {}>(load: () => Promise<ComponentTyp
     return pending
   }
 
+  function retry(): void {
+    if (failure === null) return
+    failure = null
+    pending = null
+  }
+
   function Page(props: P): ReactElement {
     if (Component !== null) return createElement(Component, props)
     if (failure !== null) throw failure.error
@@ -39,7 +51,7 @@ export function lazyPage<P extends object = {}>(load: () => Promise<ComponentTyp
     throw preload()
   }
 
-  return Object.assign(Page, { preload })
+  return Object.assign(Page, { preload, retry })
 }
 
 

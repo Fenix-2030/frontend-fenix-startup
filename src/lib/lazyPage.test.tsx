@@ -31,6 +31,35 @@ describe('lazyPage (SCRUM-190)', () => {
     expect(() => Page({})).toThrow('Failed to fetch dynamically imported module')
   })
 
+  it('retry olvida el fallo guardado: el siguiente preload vuelve a pedir el chunk (SCRUM-208)', async () => {
+    const load = vi
+      .fn<() => Promise<typeof Pagina>>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
+      .mockResolvedValueOnce(Pagina)
+    const Page = lazyPage(load)
+
+    await Page.preload()
+    expect(() => Page({})).toThrow('Failed to fetch dynamically imported module')
+
+    Page.retry()
+    await Page.preload()
+    render(<Page />)
+
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('heading', { name: 'Página' })).toBeInTheDocument()
+  })
+
+  it('retry no hace nada si el chunk ya bajó (no se vuelve a pedir)', async () => {
+    const load = vi.fn(() => Promise.resolve(Pagina))
+    const Page = lazyPage(load)
+
+    await Page.preload()
+    Page.retry()
+    await Page.preload()
+
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
   it('una pieza diferida con props (review B3): muestra el fallback de Suspense mientras baja y después pinta con sus props', async () => {
     function Saludo({ nombre }: { nombre: string }) {
       return <p>Hola {nombre}</p>
