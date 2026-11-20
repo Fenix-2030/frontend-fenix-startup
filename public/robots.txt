@@ -1,0 +1,15 @@
+# SCRUM-186 · Plantilla: scripts/seo-files.mjs (parte del build) pone el origen de VITE_SITE_URL en
+# la línea Sitemap de dist/. Sin esa variable se quita la línea (debe ser absoluta).
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /registro
+Disallow: /muro
+Disallow: /notificaciones
+Disallow: /profile
+Disallow: /disponibilidad
+Disallow: /teams
+Disallow: /venues
+Disallow: /partidos
+
+Sitemap: __SITE_URL__/sitemap.xml

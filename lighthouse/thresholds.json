@@ -1,53 +1,53 @@
 {
-  "$comment": "SCRUM-182: umbral = mediana de 3 corridas (median-run) de la línea base redondeada hacia abajo al múltiplo de 0.05; en performance (la única categoría ruidosa) un escalón más abajo (-0.05). Solo pueden SUBIR (épica SCRUM-181). Ver docs/LIGHTHOUSE.md.",
+  "$comment": "SCRUM-182: umbral = mediana de 3 corridas (median-run) de la línea base redondeada hacia abajo al múltiplo de 0.05; en performance (la única categoría ruidosa) un escalón más abajo (-0.05). Solo pueden SUBIR (épica SCRUM-181). Ver docs/LIGHTHOUSE.md. SCRUM-186: SEO = 1.00 en las públicas y 0.60 en las rutas con sesión (llevan noindex: su SEO no es objetivo, lo medido es 63).",
   "mobile": {
     "/": {
       "performance": 0.85,
       "accessibility": 1,
       "best-practices": 0.95,
-      "seo": 0.8
+      "seo": 1
     },
     "/login": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 0.95,
-      "seo": 0.8
+      "seo": 1
     },
     "/registro": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 0.95,
-      "seo": 0.8
+      "seo": 1
     },
     "/muro": {
       "performance": 0.85,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/teams": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/profile": {
       "performance": 0.85,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/partidos/:id": {
       "performance": 0.85,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/partidos/nuevo": {
       "performance": 0.85,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     }
   },
   "desktop": {
@@ -55,49 +55,49 @@
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 0.95,
-      "seo": 0.8
+      "seo": 1
     },
     "/login": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 0.95,
-      "seo": 0.8
+      "seo": 1
     },
     "/registro": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 0.95,
-      "seo": 0.8
+      "seo": 1
     },
     "/muro": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/teams": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/profile": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/partidos/:id": {
       "performance": 0.95,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     },
     "/partidos/nuevo": {
       "performance": 0.9,
       "accessibility": 1,
       "best-practices": 1,
-      "seo": 0.8
+      "seo": 0.6
     }
   }
 }

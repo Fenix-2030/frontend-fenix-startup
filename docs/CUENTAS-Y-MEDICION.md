@@ -10,6 +10,7 @@ pegarlos en Jira.
 | `GOOGLE_CLIENT_ID` | backend (Heroku `fenix-backend`) | Google Cloud, paso 1 |
 | `VITE_GOOGLE_CLIENT_ID` | frontend (Heroku `fenix-frontend`) | el mismo valor |
 | `VITE_GTM_ID` | frontend | Google Tag Manager, paso 3 |
+| `VITE_SITE_URL` | frontend | Origen público del sitio (SEO: canonical, og:*, sitemap). Opcional; ver `docs/STAGING.md` |
 
 El ID de GA4 (`G-…`) y el del Pixel de Meta **no** van en la app: se cargan dentro de GTM.
 Cambiar una variable `VITE_…` obliga a volver a desplegar el frontend.

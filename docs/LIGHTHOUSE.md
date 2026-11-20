@@ -57,14 +57,20 @@ subir**: una tarjeta que baje uno se rechaza en review. Regla:
 
 | URL | Mobile P | Mobile A | Mobile BP | Mobile SEO | Desktop P | Desktop A | Desktop BP | Desktop SEO |
 | --- | --: | --: | --: | --: | --: | --: | --: | --: |
-| `/` | 0.85 | 1.00 | 0.95 | 0.80 | 0.95 | 1.00 | 0.95 | 0.80 |
-| `/login` | 0.95 | 1.00 | 0.95 | 0.80 | 0.95 | 1.00 | 0.95 | 0.80 |
-| `/registro` | 0.95 | 1.00 | 0.95 | 0.80 | 0.95 | 1.00 | 0.95 | 0.80 |
-| `/muro` | 0.85 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
-| `/teams` | 0.95 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
-| `/profile` | 0.85 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
-| `/partidos/:id` | 0.85 | 1.00 | 1.00 | 0.80 | 0.95 | 1.00 | 1.00 | 0.80 |
-| `/partidos/nuevo` | 0.85 | 1.00 | 1.00 | 0.80 | 0.90 | 1.00 | 1.00 | 0.80 |
+| `/` | 0.85 | 1.00 | 0.95 | 1.00 | 0.95 | 1.00 | 0.95 | 1.00 |
+| `/login` | 0.95 | 1.00 | 0.95 | 1.00 | 0.95 | 1.00 | 0.95 | 1.00 |
+| `/registro` | 0.95 | 1.00 | 0.95 | 1.00 | 0.95 | 1.00 | 0.95 | 1.00 |
+| `/muro` | 0.85 | 1.00 | 1.00 | 0.60 | 0.95 | 1.00 | 1.00 | 0.60 |
+| `/teams` | 0.95 | 1.00 | 1.00 | 0.60 | 0.95 | 1.00 | 1.00 | 0.60 |
+| `/profile` | 0.85 | 1.00 | 1.00 | 0.60 | 0.95 | 1.00 | 1.00 | 0.60 |
+| `/partidos/:id` | 0.85 | 1.00 | 1.00 | 0.60 | 0.95 | 1.00 | 1.00 | 0.60 |
+| `/partidos/nuevo` | 0.85 | 1.00 | 1.00 | 0.60 | 0.90 | 1.00 | 1.00 | 0.60 |
+
+**SEO (SCRUM-186).** Las tres públicas (`/`, `/login`, `/registro`) exigen **SEO 1.00**. Las cinco rutas
+con sesión (`/muro`, `/teams`, `/profile`, `/partidos/:id`, `/partidos/nuevo`) llevan `noindex`, por lo
+que Lighthouse les resta la auditoría `is-crawlable` (SEO medido: 63): **su SEO no es objetivo** y su
+umbral es 0.60, un piso que solo detecta una regresión grave. Este es el único caso en que un umbral baja
+(de 0.80 a 0.60), porque el `noindex` es deliberado y el 0.80 provisional de #82 se fijó sin él.
 
 ## Cómo funciona
 
