@@ -73,13 +73,13 @@ describe('router · chunk de la ruta sin precargar (SCRUM-190, AC-4 y AC-5 en ru
     vi.doUnmock('./services/auth')
     vi.doUnmock('./services/users')
     vi.doUnmock('./pages/Muro')
-    vi.doUnmock('./pages/TeamsNew')
+    vi.doUnmock('./pages/NewVenue')
     vi.doUnmock('./pages/Login')
   })
 
   it.each([
     ['/muro', 'pizarra', './pages/Muro', 'Muro'],
-    ['/teams/new', 'losa', './pages/TeamsNew', 'TeamsNew'],
+    ['/venues/new', 'losa', './pages/NewVenue', 'NewVenue'],
   ] as const)('%s: con sesión y el chunk bajando muestra el fallback %s y después la pantalla', async (path, tone, mod, name) => {
     const held = heldPage(name, () => <h1>Pantalla {name}</h1>)
     vi.doMock(mod, held.factory)
@@ -99,7 +99,7 @@ describe('router · chunk de la ruta sin precargar (SCRUM-190, AC-4 y AC-5 en ru
 
   it.each([
     ['/muro', 'pizarra', './pages/Muro'],
-    ['/teams/new', 'losa', './pages/TeamsNew'],
+    ['/venues/new', 'losa', './pages/NewVenue'],
     ['/login', 'pizarra', './pages/Login'],
   ] as const)('%s: si el chunk no baja muestra el error de chunk (tone %s) con "Reintentar"', async (path, tone, mod) => {
     vi.doMock(mod, chunkError)

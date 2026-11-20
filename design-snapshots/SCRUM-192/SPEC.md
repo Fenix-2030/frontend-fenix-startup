@@ -55,8 +55,36 @@ no cuenta para el historial (D3 de SCRUM-148, opción c). La revancha precarga r
 |---|---|---|
 | `Muro-Resultado` | Publicación con el resultado adjunto | SCRUM-199 |
 | `Muro-Publicacion` | Publicación abierta desde una notificación, comentario resaltado | SCRUM-196 |
-| `Muro-Falta-Resultado` | Tarjeta naranja "Falta el resultado" sobre "Tu próximo partido" | SCRUM-199 |
+| `Muro-Falta-Resultado` | Franja fija "Falta el resultado" sobre el dock "Lanzar desafío" (forma cambiada por SCRUM-205, ver abajo) | SCRUM-199, SCRUM-205 |
 | `Muro-Bienvenida` | "Ya eres de <equipo>" y publicación "se unió" (opcional) | SCRUM-200 |
+
+### `Muro-Falta-Resultado` · forma vigente (SCRUM-205)
+Cambio de forma aprobado por el dueño (DECISIÓN en SCRUM-205, comentario 10796), alternativa A de la
+propuesta UX (comentario 10795). Reemplaza a la "tarjeta naranja sobre Tu próximo partido", que
+aparecía después del primer pintado y desplazaba el muro (CLS) y además usaba naranja en texto
+(4.42:1, bajo AA). **Textos, estados y destino no cambian.**
+
+- **Dónde:** franja `position: fixed` apoyada sobre el dock "Lanzar desafío", con su ancho
+  (mobile: 100 % menos 16 px por lado; desktop: centrada a 560 px). No va en la rejilla del muro.
+- **Entrada:** sube desde detrás del dock con `translateY` + `opacity` en 200 ms; con
+  `prefers-reduced-motion`, sin animación. Aparece cuando llega `GET /api/matches?pendingResult=true`,
+  aunque sea tarde, sin mover nada (no ocupa lugar en el flujo). El muro se pinta sin esperarla.
+- **Contenido:** antetítulo `PENDING_RESULT_TITLES[status]` en `--pz-amarillo` + "· y N más" en
+  texto-2; "Equipo A vs Equipo B" y "Se jugó el …" (con wrap, sin truncar); botón secundario
+  `PENDING_RESULT_CTA[status]` ("Cargar resultado" / "Revisar") a `/partidos/:id/resultado`; X
+  "Ahora no" de 44 px. Sin el VS de escudos. Borde superior punteado naranja (el naranja solo en el
+  borde; con `forced-colors`, `CanvasText`).
+- **Estados:** `PENDING` "Falta el resultado" · `WAITING_ME` "El rival ya cargó: confirma" ·
+  `DISPUTED` "Los marcadores no coinciden". `WAITING_RIVAL`, `PLAYED`, `NOT_PLAYED`, error o sin
+  respuesta: no hay franja (queda la campana). Un 401 cierra la sesión.
+- **Accesibilidad:** no toma el foco; se anuncia una vez por `role="status"`; en el DOM va después
+  del contenido y antes del dock (tabulación: contenido → franja → "Lanzar desafío");
+  `scroll-padding-bottom` = dock + franja para que nada con foco quede tapado (WCAG 2.4.11).
+- **Composer:** si el foco está en el texto del composer (por ejemplo al llegar desde el cartel con
+  `/muro?resultado=`), la franja espera a que salga de ahí para no tapar lo que se escribe.
+- **"Ahora no":** la oculta solo por la sesión del navegador para ese partido (`sessionStorage`, por
+  usuario y partido, solo un flag) y lleva el foco a "Lanzar desafío"; si hay más pendientes, muestra
+  el siguiente con "y N más" recalculado. En una sesión nueva vuelve.
 
 ## Notas
 - Los nombres, equipos y `fenix.app/i/…` del lienzo son de ejemplo.

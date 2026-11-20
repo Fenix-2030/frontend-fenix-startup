@@ -33,6 +33,14 @@ const PostDetail = lazyPage(() => import('./pages/PostDetail').then((m) => m.Pos
 const Notifications = lazyPage(() => import('./pages/Notifications').then((m) => m.Notifications))
 const TeamInvite = lazyPage(() => import('./pages/TeamInvite').then((m) => m.TeamInvite))
 const Invite = lazyPage(() => import('./pages/Invite').then((m) => m.Invite))
+const Availability = lazyPage(() => import('./pages/Availability').then((m) => m.Availability))
+const VenuePrice = lazyPage(() => import('./pages/VenuePrice').then((m) => m.VenuePrice))
+const MatchAttendance = lazyPage(() =>
+  import('./pages/MatchAttendance').then((m) => m.MatchAttendance),
+)
+const MatchCallupRoute = lazyPage(() =>
+  import('./pages/MatchCallupRoute').then((m) => m.MatchCallupRoute),
+)
 
 /** Ruta privada: pantalla detrás de `RequireAuth` y tono de su carga de sesión. */
 export interface ProtectedRouteDef {
@@ -52,18 +60,22 @@ export const PROTECTED_ROUTES: readonly ProtectedRouteDef[] = [
   { path: ROUTES.muroPost, page: <PostDetail />, tone: 'pizarra' },
   { path: ROUTES.notifications, page: <Notifications />, tone: 'pizarra' },
   { path: ROUTES.profile, page: <Profile />, tone: 'pizarra' },
+  { path: ROUTES.availability, page: <Availability />, tone: 'pizarra' },
   { path: ROUTES.teams, page: <TeamsList />, tone: 'pizarra' },
-  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'losa' },
+  { path: ROUTES.teamsNew, page: <TeamsNew />, tone: 'pizarra' },
   { path: ROUTES.teamDetail, page: <TeamDetail />, tone: 'losa' },
   { path: ROUTES.teamInvite, page: <TeamInvite />, tone: 'pizarra' },
   { path: ROUTES.venues, page: <Venues />, tone: 'pizarra' },
   { path: ROUTES.venuesNew, page: <NewVenue />, tone: 'losa' },
   { path: ROUTES.venueDetail, page: <VenueDetail />, tone: 'pizarra' },
   { path: ROUTES.venueEdit, page: <EditVenue />, tone: 'losa' },
+  { path: ROUTES.venuePrice, page: <VenuePrice />, tone: 'pizarra' },
   { path: ROUTES.matches, page: <Matches />, tone: 'pizarra' },
   { path: ROUTES.matchesNew, page: <NewMatch />, tone: 'pizarra' },
   { path: ROUTES.matchDetail, page: <MatchDetail />, tone: 'pizarra' },
   { path: ROUTES.matchResult, page: <MatchClosure />, tone: 'pizarra' },
+  { path: ROUTES.matchAttendance, page: <MatchAttendance />, tone: 'pizarra' },
+  { path: ROUTES.matchCallup, page: <MatchCallupRoute />, tone: 'pizarra' },
 ]
 
 /**
@@ -92,6 +104,10 @@ export function preloadAllRoutes(): Promise<unknown[]> {
     Notifications,
     TeamInvite,
     Invite,
+    Availability,
+    VenuePrice,
+    MatchAttendance,
+    MatchCallupRoute,
   ]
   return Promise.all([...lazyPages.map((page) => page.preload()), preloadNewMatchPieces()])
 }

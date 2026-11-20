@@ -11,9 +11,13 @@ const PENDING_LIMIT = 50
 /**
  * Partidos terminados sin cerrar donde el usuario es capitán (`GET /api/matches?pendingResult=true`,
  * CONTRATO SCRUM-192 §3) que piden acción. Si falla o el backend no manda `closure`, `null`: la
- * tarjeta no aparece y el muro sigue igual. Un 401 cierra la sesión.
+ * tarjeta no aparece y el muro sigue igual. Un 401 cierra la sesión. `skip`: partidos que el
+ * usuario ocultó en esta sesión (SCRUM-205).
  */
-export function usePendingResults(accessToken: string): PendingResults | null {
+export function usePendingResults(
+  accessToken: string,
+  skip?: (matchId: string) => boolean,
+): PendingResults | null {
   const logoutOn401 = useLogoutOn401()
   const [matches, setMatches] = useState<readonly MatchSummary[]>([])
 
@@ -29,5 +33,5 @@ export function usePendingResults(accessToken: string): PendingResults | null {
     return () => controller.abort()
   }, [accessToken, logoutOn401])
 
-  return pendingResults(matches)
+  return pendingResults(matches, skip)
 }

@@ -145,6 +145,37 @@ describe('venues service', () => {
     )
   })
 
+  it.each([
+    ['solo el precio por hora', { price: { perHour: 25000 } }],
+    ['precio con formato y detalle', { price: { perHour: 25000, format: 'f7' as const, note: 'Incluye petos' } }],
+    ['quitar el precio', { price: null }],
+  ])('SCRUM-223 · updateVenue envía `price` tal cual (%s)', async (_label, payload) => {
+    const detail = { id: 'v-1', price: payload.price === null ? null : { format: null, note: null, ...payload.price } }
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: detail }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await updateVenue('v-1', payload, 'at-1')
+
+    expect(result.price).toEqual(detail.price)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${baseUrl}/api/venues/v-1`,
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ Authorization: 'Bearer at-1' }),
+        body: JSON.stringify(payload),
+      }),
+    )
+  })
+
+  it('SCRUM-223 · getVenue: un backend que aún no devuelve `price` deja la clave ausente', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ status: 'success', data: { id: 'v-1', name: 'Cancha' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await getVenue('v-1', 'at-1')
+
+    expect(result.price).toBeUndefined()
+  })
+
   it('updateVenue hace PATCH con el payload parcial', async () => {
     const detail = {
       id: 'v-1',

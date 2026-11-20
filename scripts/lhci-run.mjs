@@ -21,6 +21,14 @@ rmSync(REPORT_DIR, { recursive: true, force: true })
 mkdirSync(REPORT_DIR, { recursive: true })
 
 const failures = []
+// En GitHub Actions, `::error` deja una anotación en el check (visible en la API de check-runs y
+// en la pestaña del PR sin abrir el log): método + ruta sin mock, o URL/categoría/umbral/puntaje.
+const escapeData = (text) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+const escapeProperty = (text) => escapeData(text).replace(/:/g, '%3A').replace(/,/g, '%2C')
+const annotate = (title, message) => {
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::error title=${escapeProperty(title)}::${escapeData(message)}`)
+}
+const keyOfUrl = new Map(PAGES.map(([key, url]) => [url, key]))
 const results = {}
 const started = Date.now()
 
@@ -36,14 +44,32 @@ for (const preset of presets) {
   console.log(`=== preset ${preset}: lhci terminó con código ${run.status} en ${seconds} s ===`)
   if (run.status !== 0) failures.push(`${preset}: lhci autorun salió con código ${run.status} (ver arriba: URL, categoría, umbral y puntaje)`)
 
+  // Aserciones fallidas de este preset (las escribe `lhci assert` dentro de autorun).
+  const assertionsPath = join('.lighthouseci', 'assertion-results.json')
+  if (run.status !== 0 && existsSync(assertionsPath)) {
+    const assertions = JSON.parse(readFileSync(assertionsPath, 'utf8'))
+    for (const a of Array.isArray(assertions) ? assertions : []) {
+      if (a.passed || a.level !== 'error') continue
+      const key = keyOfUrl.get(a.url) ?? a.url
+      const found = typeof a.actual === 'number' ? a.actual.toFixed(2) : String(a.actual)
+      annotate(`Lighthouse ${preset} · ${key}`, `${a.auditProperty ?? a.auditId ?? a.name}: puntaje ${found}, umbral ${a.expected} (${a.url})`)
+    }
+  }
+
   if (existsSync(mockReport)) {
     const report = JSON.parse(readFileSync(mockReport, 'utf8'))
     const unmocked = Object.entries(report.unmocked)
     if (unmocked.length > 0) {
       failures.push(`${preset}: la API de mentira respondió 501 a rutas sin mock: ${unmocked.map(([k, n]) => `${k} (x${n})`).join(', ')}`)
+      console.error(`\n✖ [${preset}] Rutas de API sin mock (la página recibió 501; agrega cada una a \`routes\` en scripts/lhci-mock-api.mjs):`)
+      for (const [route, count] of unmocked) {
+        console.error(`    ${route}  (x${count})`)
+        annotate(`Lighthouse ${preset} · ruta de API sin mock`, `${route} respondió 501 (x${count}). Agrega su mock en scripts/lhci-mock-api.mjs (docs/LIGHTHOUSE.md)`)
+      }
     }
   } else {
     failures.push(`${preset}: no se generó el registro del mock (${mockReport})`)
+    annotate(`Lighthouse ${preset}`, `no se generó el registro del mock (${mockReport}): ¿arrancó scripts/lhci-serve.mjs?`)
   }
 
   const manifestPath = join(REPORT_DIR, preset, 'manifest.json')
@@ -81,6 +107,7 @@ if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMA
 
 console.log(`\n${lines.join('\n')}`)
 if (failures.length) {
+  annotate('Lighthouse CI', failures.join(' · '))
   console.error(`\n✖ Lighthouse CI falló:\n${failures.map((f) => `  - ${f}`).join('\n')}`)
   process.exit(1)
 }
