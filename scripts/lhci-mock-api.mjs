@@ -99,6 +99,8 @@ const venues = [
     createdAt: CREATED,
     comuna: comunas[0],
     inTeamComunas: true,
+    // SCRUM-236: con precio, el paso de cancha muestra el costo y la cuota.
+    price: { perHour: 24000, format: 'f7', note: null },
   },
   {
     id: 'venue-parque-bustamante',

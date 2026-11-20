@@ -3,9 +3,10 @@ import '../features/canchas/canchas.css'
 import '../features/desafios/bandeja.css'
 import '../features/desafios/lanzar.css'
 import '../features/desafios/cuando.css'
+import '../features/gestion/gestion.css'
 import { track } from '../analytics/events'
 import { Suspense, useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
@@ -14,7 +15,12 @@ import { RivalPicker } from '../components/RivalPicker'
 import { NEW_MATCH_DAY_PARAM, NEW_MATCH_SLOT_PARAM, ROUTES } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
+import { formatCLP, toVenuePrice } from '../features/canchas/precio'
 import { useMotionMode } from '../features/canchas/useMotionMode'
+import { RivalFicha } from '../features/gestion/RivalFicha'
+import { crewAt, crewContext, dayCrew, pendingFrom, toCrew, venueCost, weekdayName } from '../features/gestion/gestion'
+import { useHeadToHead, useReceivedChallenges, useTeamAvailability } from '../features/gestion/useGestion'
+import { bestDay, playersNeeded, weekAhead } from '../features/panel/panel'
 import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
 import { CartelMini } from '../features/desafios/CartelMini'
 import { DAY_DEBOUNCE_MS } from '../features/desafios/cuando'
@@ -142,6 +148,11 @@ export function NewMatch() {
   const [bounds] = useState(() => challengeDayBounds())
   // SCRUM-234: el panel del capitán abre el flujo en el día (y la franja) con más gente disponible.
   const [dayKey, setDayKey] = useState(() => presetDay(searchParams.get(NEW_MATCH_DAY_PARAM), bounds))
+  // SCRUM-236: sin `?dia=`, el flujo parte en el día con más gente apenas llega la disponibilidad
+  // (una sola vez y solo si la persona todavía no eligió día ni hora).
+  const [dayAuto, setDayAuto] = useState<'pending' | 'done'>(() =>
+    searchParams.get(NEW_MATCH_DAY_PARAM) === null ? 'pending' : 'done',
+  )
   const [duration, setDuration] = useState<number>(MATCH_DEFAULT_DURATION_MINUTES)
   const [startIso, setStartIso] = useState('')
   /** SCRUM-165: inicio que se trajo del día anterior; se borra si en el día nuevo está tomado. */
@@ -264,6 +275,12 @@ export function NewMatch() {
   )
   const occupancy = occupancyDay === dayKey ? loadedOccupancy : ({ status: 'loading' } as const)
 
+  // Épica SCRUM-213 · datos de gestión. Cada uno es `null`/vacío mientras carga o si falla, y el
+  // paso que lo usa se pinta entonces como la vista normal (SCRUM-212).
+  const teamAvailability = useTeamAvailability(accessToken, team?.id ?? null)
+  const receivedChallenges = useReceivedChallenges(accessToken)
+  const headToHead = useHeadToHead(accessToken, team?.id ?? null, rival?.id ?? null)
+
   if (accessToken === null) {
     return null // RequireAuth redirige; defensivo.
   }
@@ -283,6 +300,43 @@ export function NewMatch() {
     setCarriedStart(null)
   }
   const selectedStart = startIso !== '' && slotErrors.startAt === undefined ? startIso : ''
+  const crew = toCrew(teamAvailability, team ? playersNeeded(team) : null)
+  if (dayAuto === 'pending' && crew !== null) {
+    setDayAuto('done')
+    const best = bestDay(weekAhead(crew.availability, now))
+    if (
+      (step === 'rival' || step === 'venue') &&
+      startIso === '' &&
+      best !== null &&
+      best.dayKey >= bounds.min &&
+      best.dayKey <= bounds.max
+    ) {
+      if (best.dayKey !== dayKey) setDayKey(best.dayKey)
+      // El bloque del horario abre en la franja con más gente, aunque el día ya fuera ese.
+      if (blockChoice === null) setBlockChoice(presetBlock(best.slot))
+    }
+  }
+  // Entre cuántos se reparte la cancha: los que pueden a la hora elegida o, sin hora, en la mejor
+  // franja del día. `null` sin disponibilidad o si nadie puede.
+  const selectedMinutes =
+    selectedStart === '' ? null : (buildDaySlots(dayKey).find((slot) => slot.start.toISOString() === selectedStart)?.minutes ?? null)
+  const sharePlayers =
+    crew === null ? null : selectedMinutes !== null ? crewAt(crew, dayKey, selectedMinutes) : (dayCrew(crew, dayKey)?.count ?? null)
+  const shareDay = weekdayName(dayKey)
+
+  /** SCRUM-236 · Costo de una cancha para este partido; `null` si no tiene precio. */
+  function costOf(option: VenueSummary): ReactNode {
+    const cost = venueCost(toVenuePrice(option.price), duration, sharePlayers)
+    if (cost === null) return null
+    const total = `${formatCLP(cost.total)} por ${duration} min`
+    if (cost.perPlayer === null || cost.players === null || shareDay === null) return total
+    return (
+      <>
+        <span className="pzg-cost__share">{formatCLP(cost.perPlayer)} c/u</span> entre{' '}
+        {cost.players === 1 ? `el que puede el ${shareDay}` : `los ${cost.players} del ${shareDay}`} · {total}
+      </>
+    )
+  }
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
   const venueName = venue?.name ?? null
   const stepIndex = steps.indexOf(step)
@@ -365,6 +419,7 @@ export function NewMatch() {
   }
 
   function onDayChange(value: string): void {
+    setDayAuto('done')
     // Otro día: se lleva la misma hora de pared (si existe ese día) y se confirma con su ocupación.
     const minutes = buildDaySlots(dayKey).find((slot) => slot.start.toISOString() === startIso)?.minutes
     const carried = minutes === undefined ? undefined : buildDaySlots(value).find((slot) => slot.minutes === minutes)
@@ -760,9 +815,23 @@ export function NewMatch() {
               <p className="pzc-eyebrow" aria-live="polite">
                 {step === 'review' ? 'Revisión' : `Paso ${stepIndex + 1} de ${steps.length}`}
               </p>
+              {/* SCRUM-235: barra de progreso del flujo, un tramo por paso (completa en la revisión). */}
+              <div className="pzg-progress" aria-hidden="true">
+                {steps.map((item, index) => (
+                  <span
+                    key={item}
+                    className="pzg-progress__step"
+                    data-done={step === 'review' || index <= stepIndex ? '' : undefined}
+                  />
+                ))}
+              </div>
               <h1 id={STEP_HEADING_ID} tabIndex={-1} className="pzl-title">
                 {STEP_TITLES[step]}
               </h1>
+              {/* Línea reservada: el contexto llega con la disponibilidad y no empuja el paso. */}
+              {step === 'rival' || step === 'venue' ? (
+                <p className="pzg-context">{crew ? crewContext(team.name, crew, dayKey) : null}</p>
+              ) : null}
             </div>
 
             {generalError ? (
@@ -845,6 +914,15 @@ export function NewMatch() {
                   onAddComunas={openComunas}
                   error={fieldErrors.rivalTeamId}
                   disabled={submitting}
+                  ficha={
+                    rival ? (
+                      <RivalFicha
+                        rival={rival}
+                        headToHead={headToHead}
+                        pending={pendingFrom(receivedChallenges, rival.id)}
+                      />
+                    ) : null
+                  }
                 />
               </>
             ) : null}
@@ -862,6 +940,7 @@ export function NewMatch() {
                 }}
                 error={fieldErrors.venueId}
                 disabled={submitting}
+                costOf={costOf}
               />
             ) : null}
 
@@ -894,6 +973,7 @@ export function NewMatch() {
                   errors={{ day: fieldErrors.day, startAt: startError, endAt: fieldErrors.endAt }}
                   disabled={submitting}
                   now={now}
+                  crew={crew}
                 />
               </>
             ) : null}
@@ -941,7 +1021,7 @@ export function NewMatch() {
                     disabled={submitting || savingComunas}
                     className="pzc-cta pzc-dock__primary"
                   >
-                    Siguiente
+                    {step === 'rival' && rival !== null ? `Seguir con ${rival.name}` : 'Siguiente'}
                   </button>
                 ) : (
                   <button key="launch" type="submit" disabled={submitting} className="pzc-cta pzc-dock__primary">

@@ -12,6 +12,8 @@ import {
   stripMonths,
 } from '../features/desafios/cuando'
 import { SLOT_HONEST_NOTE } from '../features/desafios/lanzar'
+import { crewAt, crewFit, dayCrew, dayCrewAria, dayLine, startLine } from '../features/gestion/gestion'
+import type { Crew } from '../features/gestion/gestion'
 import type { VenueOccupancyState } from '../hooks/useVenueOccupancy'
 import {
   MATCH_DURATIONS,
@@ -75,6 +77,11 @@ export interface MatchSlotPickerProps {
   errors: MatchSlotPickerErrors
   disabled?: boolean
   now: Date
+  /**
+   * SCRUM-236: disponibilidad del equipo. Con ella, cada día y cada hora muestran cuántos pueden;
+   * sin ella (`null`), el paso es el de la vista normal.
+   */
+  crew?: Crew | null
 }
 
 /**
@@ -101,6 +108,7 @@ export function MatchSlotPicker({
   errors,
   disabled = false,
   now,
+  crew = null,
 }: MatchSlotPickerProps) {
   const mode = useMotionMode()
   const loading = occupancy.status === 'loading'
@@ -133,6 +141,8 @@ export function MatchSlotPicker({
     const reason = availabilityLabel(availability, dayKey)
     const past = availability.disabled && availability.reason === 'past'
     const descId = `match-start-desc-${slot.minutes}`
+    // SCRUM-236: cuántos del equipo pueden en la franja de esa hora (se lee en voz en el resumen).
+    const crewCount = crew ? crewAt(crew, dayKey, slot.minutes) : null
     return (
       <li key={iso}>
         <label
@@ -157,6 +167,11 @@ export function MatchSlotPicker({
             className="pzc-sr"
           />
           <span className="pzl-chip__time">{slot.label}</span>
+          {crewCount !== null && !availability.disabled ? (
+            <span className="pzl-chip__crew" aria-hidden="true">
+              {crewCount === 0 ? 'nadie' : crewCount === 1 ? 'puede 1' : `pueden ${crewCount}`}
+            </span>
+          ) : null}
           {availability.disabled ? (
             <span className="pzl-chip__tag" aria-hidden="true">
               {past ? SLOT_PAST_LABEL : SLOT_TAKEN_TAG}
@@ -263,6 +278,9 @@ export function MatchSlotPicker({
   }
 
   const pick = selectedSlot ? pickText(dayKey, selectedSlot.start, duration) : null
+  // SCRUM-236: bajo los días, la mejor franja del día elegido; en el resumen, los de la hora elegida.
+  const crewLine = crew ? dayLine(crew, dayKey) : null
+  const startCrewLine = crew && selectedSlot ? startLine(crew, dayKey, selectedSlot.minutes, selectedSlot.label) : null
 
   return (
     <>
@@ -288,27 +306,45 @@ export function MatchSlotPicker({
           </span>
         </legend>
         <div className="pzl-days">
-          {days.map((day) => (
-            <label key={day.key} className="pzl-day" data-weekend={day.weekend ? '' : undefined}>
-              <input
-                type="radio"
-                name={MATCH_DAY_ID}
-                value={day.key}
-                checked={dayKey === day.key}
-                onChange={onDayInput}
-                disabled={disabled}
-                aria-label={day.ariaLabel}
-                className="pzc-sr"
-              />
-              <span className="pzl-day__wd" aria-hidden="true">
-                {day.weekdayShort}
-              </span>
-              <span className="pzl-day__num" aria-hidden="true">
-                {day.dayNumber}
-              </span>
-            </label>
-          ))}
+          {days.map((day) => {
+            const people = crew ? dayCrew(crew, day.key) : null
+            return (
+              <label
+                key={day.key}
+                className="pzl-day"
+                data-weekend={day.weekend ? '' : undefined}
+                data-crew={crew && people ? (crewFit(people.count, crew.needed) ?? 'sin-formato') : undefined}
+              >
+                <input
+                  type="radio"
+                  name={MATCH_DAY_ID}
+                  value={day.key}
+                  checked={dayKey === day.key}
+                  onChange={onDayInput}
+                  disabled={disabled}
+                  aria-label={
+                    crew && people ? `${day.ariaLabel}, ${dayCrewAria(people.count, crew.needed)}` : day.ariaLabel
+                  }
+                  className="pzc-sr"
+                />
+                <span className="pzl-day__wd" aria-hidden="true">
+                  {day.weekdayShort}
+                </span>
+                <span className="pzl-day__num" aria-hidden="true">
+                  {day.dayNumber}
+                </span>
+                {people ? (
+                  <span className="pzl-day__crew" aria-hidden="true">
+                    {people.count}
+                  </span>
+                ) : null}
+              </label>
+            )
+          })}
         </div>
+        {crewLine ? (
+          <p className="pzg-crew">{crewLine}</p>
+        ) : null}
         {errors.day ? (
           <p id="match-day-error" className="pzl-error">
             {errors.day}
@@ -395,6 +431,7 @@ export function MatchSlotPicker({
             <>
               <span className="pzl-pick__main">{pick.main}</span>
               {pick.nextDay ? <span className="pzl-pick__next">{pick.nextDay}</span> : null}
+              {startCrewLine ? <span className="pzl-pick__crew">{startCrewLine}</span> : null}
             </>
           ) : (
             <span>{PICK_EMPTY_TEXT}</span>

@@ -38,9 +38,13 @@ vi.mock('../services/venues', async (importOriginal) => ({
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
   listMatches: vi.fn(() => new Promise(() => {})),
+  // Épica SCRUM-213: los datos de gestión se prueban en NewMatch.gestion.test.tsx; aquí no llegan
+  // (el flujo se pinta como la vista normal).
+  getHeadToHead: vi.fn(() => new Promise(() => {})),
   createMatch: vi.fn(),
   cancelMatch: vi.fn(),
 }))
+vi.mock('../services/availability', () => ({ getTeamAvailability: vi.fn(() => new Promise(() => {})) }))
 
 const anaUser = { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana', createdAt: '2026-10-20T00:00:00.000Z' }
 const NOW = new Date('2031-03-01T15:00:00.000Z')
@@ -134,7 +138,7 @@ const chunkErrorHeading = () => screen.findByRole('heading', { name: 'No pudimos
 async function launchChallenge(user: User) {
   await rivalTitle()
   await user.click(await screen.findByRole('radio', { name: 'Leones' }))
-  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await user.click(screen.getByRole('button', { name: 'Seguir con Leones' }))
   await screen.findByRole('heading', { level: 1, name: '¿En qué cancha?' })
   await user.click(await screen.findByRole('radio', { name: 'Cancha Ñuñoa' }))
   await user.click(screen.getByRole('button', { name: 'Siguiente' }))

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { listRivals } from '../services/teams'
 import type { RivalTeam } from '../services/teams'
@@ -26,6 +27,8 @@ export interface RivalPickerProps {
   /** Error del campo (validación del cliente o `rivalTeamId` del BE). */
   error?: string
   disabled?: boolean
+  /** SCRUM-235: ficha del rival elegido (historial, aviso); va dentro de su tarjeta. */
+  ficha?: ReactNode
 }
 
 interface RivalsResult {
@@ -56,6 +59,7 @@ export function RivalPicker({
   onAddComunas,
   error,
   disabled = false,
+  ficha,
 }: RivalPickerProps) {
   const logoutOn401 = useLogoutOn401()
   const [query, setQuery] = useState('')
@@ -291,6 +295,7 @@ export function RivalPicker({
                         : null}
                     </p>
                   </div>
+                  {selectedId === rival.id ? ficha : null}
                 </li>
               )
             })}
