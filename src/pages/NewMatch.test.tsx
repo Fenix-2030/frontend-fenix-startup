@@ -34,6 +34,8 @@ vi.mock('../services/comunas', async (importOriginal) => ({
 vi.mock('../services/teams', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/teams')>()),
   listTeams: vi.fn(),
+  // SCRUM-237: sin plantel cargado el flujo no tiene paso de convocatoria (vista normal).
+  getTeam: vi.fn(() => new Promise(() => {})),
   updateTeam: vi.fn(),
   listRivals: vi.fn(),
 }))
@@ -573,7 +575,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         await next(user)
         await heading(TITLES.review)
         vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-9' }))
-        await user.click(screen.getByRole('button', { name: /Lanzar/ }))
+        await user.click(screen.getByRole('button', { name: /Enviar desafío/ }))
         await waitFor(() =>
           expect(createMatch).toHaveBeenCalledWith('at-1', expect.objectContaining({ proposerTeamId: 'team-1', rivalTeamId: 'team-77', venueId: 'v-9' })),
         )
@@ -816,7 +818,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await user.click(await slotRadio('18:00'))
       await next(user)
       expect(await screen.findByText('sáb 15 mar · 18:00–20:00')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       expect(createMatch).toHaveBeenCalledWith(
         'at-1',
         expect.objectContaining({ startAt: '2031-03-15T21:00:00.000Z', endAt: '2031-03-15T23:00:00.000Z' }),
@@ -1113,7 +1115,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
   })
 
   describe('AC-5 · revisión y envío', () => {
-    it('revisión con el cartel completo; "Lanzar desafío" hace volar el cartel y al 201 "Desafío enviado"', async () => {
+    it('revisión con el cartel completo; "Enviar desafío" hace volar el cartel y al 201 "Desafío enviado"', async () => {
       vi.mocked(createMatch).mockResolvedValue(makeMatchDetail({ id: 'm-new' }))
       const { user } = renderNew()
       await toReview(user)
@@ -1122,7 +1124,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       expect(screen.getByText('sáb 15 mar · 18:00–19:30')).toBeInTheDocument()
       expect(screen.getByText('Cancha Ñuñoa · Ñuñoa, Santiago')).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       expect(createMatch).toHaveBeenCalledWith('at-1', {
         sport: 'futbol',
         venueId: 'v-1',
@@ -1144,7 +1146,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       vi.mocked(cancelMatch).mockResolvedValue(undefined)
       const { user } = renderNew()
       await toReview(user)
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       await user.click(await screen.findByRole('button', { name: 'Retirar desafío' }))
       let dialog = screen.getByRole('dialog', { name: '¿Retirar este desafío?' })
       expect(within(dialog).getByText('No se puede deshacer.')).toBeInTheDocument()
@@ -1166,7 +1168,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         .mockRejectedValueOnce(new ApiError('El partido ya no está pendiente', 409))
       const { user } = renderNew()
       await toReview(user)
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
 
       await user.click(await screen.findByRole('button', { name: 'Retirar desafío' }))
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retirar desafío' }))
@@ -1183,7 +1185,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       vi.mocked(cancelMatch).mockRejectedValueOnce(new ApiError('El partido ya no está pendiente', 409))
       const { user } = renderNew()
       await toReview(user)
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       const retire = await screen.findByRole('button', { name: 'Retirar desafío' })
 
       await user.click(retire)
@@ -1222,7 +1224,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         const { user } = renderNew()
         await toReview(user)
         expect(cartel().closest('.pzl')).toHaveAttribute('data-mode', '2d')
-        await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+        await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
         expect(
           await screen.findByRole('heading', { name: 'Desafío enviado a Leones.' }, { timeout: 300 }),
         ).toBeInTheDocument()
@@ -1235,7 +1237,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       const { user } = renderNew()
       await toReview(user)
       vi.setSystemTime(new Date('2031-03-16T12:00:00.000Z'))
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       expect(createMatch).not.toHaveBeenCalled()
       await heading(TITLES.slot)
       expect(screen.getByText('El inicio debe ser en el futuro')).toBeInTheDocument()
@@ -1248,7 +1250,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       vi.mocked(createMatch).mockRejectedValue(error)
       const rendered = renderNew()
       await toReview(rendered.user)
-      await rendered.user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await rendered.user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       return rendered
     }
 
@@ -1347,7 +1349,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         days,
         blocks: [{ startAt: START_ISO, endAt: END_ISO }],
       }))
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
 
       await heading(TITLES.slot)
       await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: TITLES.slot })).toHaveFocus())
@@ -1372,7 +1374,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
     it('403 → "Solo el capitán del equipo puede lanzar desafíos." en la revisión', async () => {
       await launchWith(new ApiError('Solo el capitán puede proponer partidos', 403))
       await waitFor(() => expect(alertWith('Solo el capitán del equipo puede lanzar desafíos.')).toBeDefined())
-      expect(screen.getByRole('button', { name: 'Lanzar desafío' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Enviar desafío' })).toBeEnabled()
     })
 
     it('404 de cancha → vuelve a elegir cancha', async () => {
@@ -1403,7 +1405,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         .mockResolvedValueOnce(makeMatchDetail({ id: 'm-new' }))
       const { user } = renderNew()
       await toReview(user)
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       expect(
         await screen.findByText('Se cortó la conexión. Tu cartel sigue aquí: reintenta cuando vuelvas a tener señal.'),
       ).toBeInTheDocument()
@@ -1429,7 +1431,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       vi.mocked(createMatch).mockRejectedValue(error)
       const rendered = renderNew()
       await toReview(rendered.user)
-      await rendered.user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await rendered.user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       return rendered
     }
     const stepHeading = () => screen.getByRole('heading', { level: 1, name: TITLES.review })
@@ -1457,7 +1459,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
         .mockRejectedValueOnce(new ApiError('Error interno', 500))
       const { user } = renderNew()
       await toReview(user)
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       await waitFor(() => expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus())
 
       // Reintentar → sin red otra vez: mismo destino, el foco se mueve de nuevo.
@@ -1476,7 +1478,7 @@ describe('/partidos/nuevo · El Desafío en Pizarra (SCRUM-80)', () => {
       await waitFor(() => expect(stepHeading()).toHaveFocus())
       await user.tab()
       expect(stepHeading()).not.toHaveFocus()
-      await user.click(screen.getByRole('button', { name: 'Lanzar desafío' }))
+      await user.click(screen.getByRole('button', { name: 'Enviar desafío' }))
       await waitFor(() => expect(createMatch).toHaveBeenCalledTimes(2))
       await waitFor(() => expect(stepHeading()).toHaveFocus())
     })

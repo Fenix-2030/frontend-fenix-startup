@@ -130,6 +130,8 @@ export interface CreateMatchPayload {
   endAt: string
   proposerTeamId: string
   rivalTeamId: string
+  /** SCRUM-233: mensaje opcional al capitán rival (hasta 280 caracteres). */
+  message?: string
 }
 
 interface ApiEnvelope<T> {

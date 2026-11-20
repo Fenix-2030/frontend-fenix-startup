@@ -24,7 +24,12 @@ vi.mock('../services/matches', async (importOriginal) => ({
 }))
 
 // SCRUM-199: la revancha consulta qué equipos capitanea quien mira.
-vi.mock('../services/teams', () => ({ listTeams: vi.fn() }))
+// "Pedir la revancha" abre /partidos/nuevo: sus otras lecturas del equipo quedan pendientes.
+vi.mock('../services/teams', () => ({
+  listTeams: vi.fn(),
+  listRivals: vi.fn(() => new Promise(() => {})),
+  getTeam: vi.fn(() => new Promise(() => {})),
+}))
 
 /** Ana capitanea los dos equipos del partido (por defecto en estas pruebas). */
 const CAPTAIN_OF_BOTH = [

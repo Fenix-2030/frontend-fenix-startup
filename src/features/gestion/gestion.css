@@ -163,6 +163,186 @@
   font-weight: 700;
 }
 
+/* ---------- Convocatoria antes de enviar (SCRUM-237) ---------- */
+
+.pzg-squad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pzg-squad__counts {
+  margin: 0;
+  color: var(--pz-amarillo);
+  font: 900 20px/1.1 var(--pz-display);
+  font-stretch: 108%;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzg-squad__hint,
+.pzg-squad__note {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.pzg-squad__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 12px 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pzg-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.pzg-player:disabled {
+  cursor: progress;
+}
+
+.pzg-player__disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--pz-blanco);
+  color: var(--pz-tinta);
+  font: 900 16px var(--pz-display);
+  box-shadow: 0 4px 10px var(--pz-sombra);
+}
+
+.pzg-player[data-role='banca'] .pzg-player__disc {
+  background: var(--pz-hueso);
+}
+
+/* Fuera: cupo vacío punteado (no solo cambia el color). */
+.pzg-player[data-role='fuera'] .pzg-player__disc {
+  border: 2px dashed var(--pz-tile);
+  background: transparent;
+  color: var(--pz-texto-2);
+  box-shadow: none;
+}
+
+.pzg-player__disc[data-captain='true'] {
+  box-shadow: 0 0 0 3px var(--pz-amarillo), 0 4px 10px var(--pz-sombra);
+}
+
+.pzg-player[data-role='fuera'] .pzg-player__disc[data-captain='true'] {
+  box-shadow: 0 0 0 3px var(--pz-amarillo);
+}
+
+.pzg-player__name {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.pzg-player__role {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.pzg-player[data-role='titular'] .pzg-player__role {
+  color: var(--pz-amarillo);
+  font-weight: 700;
+}
+
+.pzg-squad__notice {
+  min-height: calc(1.4 * 15px);
+  margin: 0;
+  color: var(--pz-texto);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.pzg-squad__later {
+  align-self: flex-start;
+}
+
+/* ---------- Plan del partido y mensaje (SCRUM-238) ---------- */
+
+.pzg-plan__title {
+  margin: 8px 0 0;
+  color: var(--pz-amarillo);
+  font: 600 13px var(--pz-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pzg-message {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pzg-message__input {
+  min-height: 88px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.pzg-message__count {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pzg-plan__note {
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Aviso y enlace a la convocatoria en "Desafío enviado". */
+.pzg-sent__callup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 12px 0 0;
+}
+
+.pzg-sent__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pzl-alert .pzg-sent__link {
+  color: var(--pz-tinta);
+}
+
 @media (min-width: 1024px) {
   .pzl-day[data-crew] {
     height: 78px;
@@ -170,6 +350,11 @@
 }
 
 @media (forced-colors: active) {
+  .pzg-player[data-role='titular'] .pzg-player__disc,
+  .pzg-player[data-role='banca'] .pzg-player__disc {
+    border-color: CanvasText;
+  }
+
   .pzg-progress__step {
     border: 1px solid CanvasText;
   }

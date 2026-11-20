@@ -12,14 +12,46 @@ import { Spinner } from '../components/Spinner'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
 import { MatchVenuePicker } from '../components/MatchVenuePicker'
 import { RivalPicker } from '../components/RivalPicker'
-import { NEW_MATCH_DAY_PARAM, NEW_MATCH_SLOT_PARAM, ROUTES } from '../constants/routes'
+import { NEW_MATCH_DAY_PARAM, NEW_MATCH_SLOT_PARAM, ROUTES, matchCallupPath } from '../constants/routes'
 import { SPORT_LABELS } from '../constants/teams'
 import { useAuth } from '../context/auth-context'
 import { formatCLP, toVenuePrice } from '../features/canchas/precio'
 import { useMotionMode } from '../features/canchas/useMotionMode'
+import { ConvocarPaso } from '../features/gestion/ConvocarPaso'
 import { RivalFicha } from '../features/gestion/RivalFicha'
+import {
+  CALLUP_FAILED_TEXT,
+  CALLUP_LINK_LABEL,
+  CALLUP_NEXT_LABEL,
+  MESSAGE_LABEL,
+  MESSAGE_LENGTH_ERROR,
+  MESSAGE_MAX,
+  MESSAGE_OFFENSIVE_ERROR,
+  PLAN_BOOKING_TEXT,
+  PLAN_LATER_TEXT,
+  PLAN_NOTE,
+  PLAN_TITLE,
+  ROSTER_MIN,
+  SENDING_LABEL,
+  SEND_LABEL,
+  availableIds,
+  callupSavedText,
+  callupTitle,
+  cyclePick,
+  messageLength,
+  messageToSend,
+  missingLine,
+  pickCounts,
+  planCallupText,
+  planCostText,
+  planNoticeText,
+  preselect,
+  rosterOf,
+  selectionOf,
+} from '../features/gestion/convocar'
+import type { Picks } from '../features/gestion/convocar'
 import { crewAt, crewContext, dayCrew, pendingFrom, toCrew, venueCost, weekdayName } from '../features/gestion/gestion'
-import { useHeadToHead, useReceivedChallenges, useTeamAvailability } from '../features/gestion/useGestion'
+import { useHeadToHead, useReceivedChallenges, useRoster, useTeamAvailability } from '../features/gestion/useGestion'
 import { bestDay, playersNeeded, weekAhead } from '../features/panel/panel'
 import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
 import { CartelMini } from '../features/desafios/CartelMini'
@@ -55,6 +87,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { useVenueOccupancy } from '../hooks/useVenueOccupancy'
 import { ApiError } from '../services/api'
+import { saveCallup } from '../services/callup'
 import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { cancelMatch, createMatch } from '../services/matches'
 import { listTeams, updateTeam } from '../services/teams'
@@ -72,8 +105,10 @@ import {
 } from '../utils/matchSchedule'
 import { buildDaySlots, formatSantiagoRange, slotEnd } from '../utils/matchSlots'
 
-type Step = 'rival' | 'venue' | 'slot' | 'review'
-const STEP_ORDER: readonly Step[] = ['rival', 'venue', 'slot', 'review']
+type Step = 'rival' | 'venue' | 'slot' | 'callup' | 'review'
+const STEP_ORDER: readonly Step[] = ['rival', 'venue', 'slot', 'callup', 'review']
+/** SCRUM-237 · Qué pasó con la convocatoria al enviar: sin plantel, para después, guardada o falló. */
+type SentCallup = 'none' | 'later' | 'saved' | 'failed'
 
 export const NOT_CAPTAIN_MESSAGE = 'Necesitas ser capitán de un equipo para proponer partidos'
 export const RIVAL_REQUIRED_ERROR = 'Elige un equipo rival'
@@ -94,9 +129,14 @@ const SENT_HEADING_ID = 'new-match-sent-heading'
 /** SCRUM-157: "Reintentar" del aviso general (sin red); recibe el foco tras el error. */
 const RETRY_BUTTON_ID = 'new-match-retry'
 const COMUNAS_INPUT_ID = 'team-comunas'
+const MESSAGE_ID = 'challenge-message'
+const MESSAGE_ERROR_ID = 'challenge-message-error'
+const MESSAGE_COUNT_ID = 'challenge-message-count'
+/** Código del 422 de moderación de `POST /api/matches` (SCRUM-233). */
+const OFFENSIVE_CODE = 'OFFENSIVE_CONTENT'
 const SENT_PATH = `${ROUTES.matches}?tab=enviados`
 
-type FieldKey = 'comunaIds' | 'rivalTeamId' | 'venueId' | 'day' | 'startAt' | 'endAt'
+type FieldKey = 'comunaIds' | 'rivalTeamId' | 'venueId' | 'day' | 'startAt' | 'endAt' | 'message'
 type FieldErrors = Partial<Record<FieldKey, string>>
 
 /** Campo del BE (400 errors[]) → paso, elemento a enfocar y campo donde se muestra. */
@@ -107,6 +147,7 @@ const FIELD_STEPS: Record<string, { step: Step; focus: string; key: FieldKey | n
   sport: { step: 'venue', focus: STEP_HEADING_ID, key: 'venueId' },
   startAt: { step: 'slot', focus: MATCH_START_ID, key: 'startAt' },
   endAt: { step: 'slot', focus: MATCH_DURATION_ID, key: 'endAt' },
+  message: { step: 'review', focus: MESSAGE_ID, key: 'message' },
 }
 
 /** Mensajes técnicos del BE para fechas ("startAt debe ser una fecha ISO 8601…"): no se muestran. */
@@ -119,7 +160,7 @@ type TeamsState =
 
 /**
  * /partidos/nuevo — El Desafío, dirección A "Pizarra" (SCRUM-80, SPEC SCRUM-78): un paso por
- * decisión (rival → cancha → horario) con el cartel que se arma en vivo, revisión y envío
+ * decisión (rival → cancha → horario → convocatoria) con el cartel que se arma en vivo, revisión y envío
  * ("el cartel sale disparado"). Con `?venueId=` (SCRUM-118) se salta la cancha.
  */
 export function NewMatch() {
@@ -161,6 +202,12 @@ export function NewMatch() {
   const [blockChoice, setBlockChoice] = useState<SlotGroupId | null>(() =>
     presetBlock(searchParams.get(NEW_MATCH_SLOT_PARAM)),
   )
+  // SCRUM-237: `null` = la convocatoria sugerida (los que pueden a esa hora); deja de seguirla
+  // apenas el capitán toca una ficha o confirma el paso.
+  const [picks, setPicks] = useState<Picks | null>(null)
+  /** Solo se guarda una convocatoria que el capitán vio y confirmó en su paso. */
+  const [callupChoice, setCallupChoice] = useState<'unseen' | 'ready' | 'later'>('unseen')
+  const [message, setMessage] = useState('')
   const [step, setStep] = useState<Step>('rival')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<{ text: string; retry?: boolean } | null>(null)
@@ -169,7 +216,12 @@ export function NewMatch() {
   const [submitting, setSubmitting] = useState(false)
   const [flying, setFlying] = useState(false)
   const [flightDone, setFlightDone] = useState(false)
-  const [created, setCreated] = useState<{ id: string; rivalName: string } | null>(null)
+  const [created, setCreated] = useState<{
+    id: string
+    rivalName: string
+    callup: SentCallup
+    convened: number
+  } | null>(null)
   const [retire, setRetire] = useState<'idle' | 'confirm' | 'busy' | 'done' | 'blocked'>('idle')
   const [retireError, setRetireError] = useState<string | null>(null)
   /** Respaldo del foco al cerrar "¿Retirar este desafío?" si el botón ya no existe (SPEC §7). */
@@ -262,8 +314,14 @@ export function NewMatch() {
   const presetFits =
     presetVenue !== null && team !== null && !presetVenue.archived && presetVenue.sports.includes(team.sport)
   const venue = venueChoice ?? (presetFits ? presetVenue : null)
+  // SCRUM-237: el paso de convocatoria existe solo si la app conoce el plantel y hay a quién convocar.
+  const roster = rosterOf(useRoster(accessToken, team?.id ?? null))
+  const hasCallupStep = roster.length >= ROSTER_MIN
   const steps = STEP_ORDER.filter(
-    (item) => item !== 'review' && (item !== 'venue' || !presetFits || venueChoice !== null || forceVenueStep),
+    (item) =>
+      item !== 'review' &&
+      (item !== 'venue' || !presetFits || venueChoice !== null || forceVenueStep) &&
+      (item !== 'callup' || hasCallupStep),
   )
 
   // SCRUM-165: recorrer la tira de días con las flechas no dispara una petición por día.
@@ -323,6 +381,12 @@ export function NewMatch() {
   const sharePlayers =
     crew === null ? null : selectedMinutes !== null ? crewAt(crew, dayKey, selectedMinutes) : (dayCrew(crew, dayKey)?.count ?? null)
   const shareDay = weekdayName(dayKey)
+  // SCRUM-237 · Convocatoria: la sugerida sale de quién marcó que puede a la hora elegida.
+  const needed = team ? playersNeeded(team) : null
+  const available = availableIds(crew, dayKey, selectedMinutes)
+  const effectivePicks = picks ?? preselect(roster, available, needed)
+  const callupCounts = pickCounts(roster, effectivePicks)
+  const callupReady = hasCallupStep && callupChoice === 'ready' && callupCounts.convened > 0
 
   /** SCRUM-236 · Costo de una cancha para este partido; `null` si no tiene precio. */
   function costOf(option: VenueSummary): ReactNode {
@@ -337,9 +401,23 @@ export function NewMatch() {
       </>
     )
   }
+  // SCRUM-238 · Cuota del plan: entre los convocados si la convocatoria está lista; si no, entre
+  // los que pueden a esa hora. Con uno solo (o sin dato) va el total.
+  const planPlayers = callupReady ? callupCounts.convened : sharePlayers
+  const planBasis =
+    planPlayers === null || planPlayers < 2
+      ? null
+      : callupReady
+        ? `entre los ${planPlayers} convocados`
+        : shareDay === null
+          ? null
+          : `entre los ${planPlayers} del ${shareDay}`
+  const planCost = planCostText(venue ? venueCost(toVenuePrice(venue.price), duration, planPlayers) : null, planBasis)
   const sportLabel = team ? SPORT_LABELS[team.sport] : ''
   const venueName = venue?.name ?? null
   const stepIndex = steps.indexOf(step)
+  // SCRUM-237: la convocatoria necesita el alto de la pantalla para las fichas, igual que el horario.
+  const compactCartel = step === 'slot' || step === 'callup'
 
   function clearError(key: FieldKey): void {
     setFieldErrors((current) => {
@@ -370,6 +448,9 @@ export function NewMatch() {
     // Otro equipo → otro deporte y otras comunas: el rival y la cancha elegidos ya no valen.
     setRival(null)
     setVenue(null)
+    // Otro plantel: la convocatoria armada era del equipo anterior.
+    setPicks(null)
+    setCallupChoice('unseen')
     setComunasOpen(false)
     setFieldErrors({})
     setGeneralError(null)
@@ -476,14 +557,26 @@ export function NewMatch() {
       return
     }
     setFieldErrors({})
-    goTo(step === 'slot' ? 'review' : steps[stepIndex + 1])
+    if (step === 'callup') {
+      // Lo que el capitán vio queda fijo: ya no sigue a la sugerida si después cambia el horario.
+      setPicks(effectivePicks)
+      setCallupChoice(callupCounts.convened > 0 ? 'ready' : 'later')
+    }
+    goTo(steps[stepIndex + 1] ?? 'review')
+  }
+
+  /** SCRUM-237 · "Convocar después": el desafío sale sin convocatoria (se arma en la página del partido). */
+  function skipCallup(): void {
+    setCallupChoice('later')
+    setGeneralError(null)
+    goTo('review')
   }
 
   function goBack(): void {
     setFieldErrors({})
     setGeneralError(null)
     setConflict(null)
-    goTo(step === 'review' ? 'slot' : steps[stepIndex - 1])
+    goTo(step === 'review' ? steps[steps.length - 1] : steps[stepIndex - 1])
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
@@ -512,6 +605,8 @@ export function NewMatch() {
     setFlightDone(false)
     setFlying(true)
     const start = new Date(startIso)
+    const text = messageToSend(message)
+    const selection = callupReady ? selectionOf(roster, effectivePicks) : []
     try {
       const match = await createMatch(token, {
         sport: team.sport,
@@ -520,9 +615,24 @@ export function NewMatch() {
         endAt: slotEnd(start, duration).toISOString(),
         proposerTeamId: team.id,
         rivalTeamId: rival.id,
+        ...(text === undefined ? {} : { message: text }),
       })
       track({ name: 'propose_match', params: { sport: team.sport } })
-      setCreated({ id: match.id, rivalName: rival.name })
+      // SCRUM-237: la convocatoria se guarda con el partido recién creado. Si falla, el desafío ya
+      // salió: se avisa en "Enviado" y se ofrece armarla en la página del partido.
+      let callup: SentCallup = hasCallupStep ? 'later' : 'none'
+      if (selection.length > 0) {
+        try {
+          await saveCallup(token, match.id, selection, team.id)
+          callup = 'saved'
+        } catch (error) {
+          if (logoutOn401(error)) {
+            return
+          }
+          callup = 'failed'
+        }
+      }
+      setCreated({ id: match.id, rivalName: rival.name, callup, convened: selection.length })
     } catch (error) {
       setFlying(false)
       setSubmitting(false)
@@ -537,6 +647,16 @@ export function NewMatch() {
       }
       if (error instanceof ApiError && error.status === 400 && error.errors.length > 0) {
         applyServerErrors(error)
+        return
+      }
+      // SCRUM-233: el mensaje al rival pasa por la moderación del muro; el borrador se conserva.
+      if (
+        error instanceof ApiError &&
+        error.status === 422 &&
+        error.errors.some((item) => item.code === OFFENSIVE_CODE)
+      ) {
+        setFieldErrors({ message: MESSAGE_OFFENSIVE_ERROR })
+        goTo('review', MESSAGE_ID)
         return
       }
       // 409 horario tomado: vuelve al horario, recarga la ocupación y sugiere la siguiente hora libre.
@@ -607,6 +727,7 @@ export function NewMatch() {
         )
       }
       if (item.field === 'endAt') return technical ? END_BEFORE_START_ERROR : BLOCK_ERROR
+      if (item.field === 'message') return MESSAGE_LENGTH_ERROR
       return item.message
     }
     for (const item of error.errors) {
@@ -681,6 +802,25 @@ export function NewMatch() {
             {retired ? RETIRED_TEXT : sentTitle(created.rivalName)}
           </h1>
           {retired ? null : <p className="pzc-muted pzc-detail__lead">{SENT_NOTE}</p>}
+          {/* SCRUM-237: qué pasó con la convocatoria (nada si el flujo no tuvo ese paso). */}
+          {!retired && created.callup === 'saved' ? (
+            <p className="pzg-sent__callup">{callupSavedText(created.convened, created.rivalName)}</p>
+          ) : null}
+          {!retired && created.callup === 'failed' ? (
+            <div role="alert" className="pzl-alert pzg-sent__callup">
+              <p className="pzl-alert__text">{CALLUP_FAILED_TEXT}</p>
+              <Link to={matchCallupPath(created.id)} className="pzg-sent__link">
+                {CALLUP_LINK_LABEL}
+              </Link>
+            </div>
+          ) : null}
+          {!retired && created.callup === 'later' ? (
+            <p className="pzg-sent__callup">
+              <Link to={matchCallupPath(created.id)} className="pzg-sent__link">
+                {CALLUP_LINK_LABEL}
+              </Link>
+            </p>
+          ) : null}
           {retireError ? (
             <div role="alert" className="pzl-alert pzc-detail__lead">
               <p className="pzl-alert__text">{retireError}</p>
@@ -788,7 +928,7 @@ export function NewMatch() {
       <section className="pzc-detail">
         {backLink}
         <div className="pzl-layout">
-          {step === 'slot' ? (
+          {compactCartel ? (
             <CartelMini
               team={team}
               rival={rival}
@@ -798,9 +938,10 @@ export function NewMatch() {
               duration={duration}
             />
           ) : null}
-          {/* En el paso de horario, bajo 1024 px el cartel grande cede su lugar al compacto (cuando.css).
-              El contenedor es `display: contents` fuera de ese caso: el cartel sigue siendo fijo y no se remonta. */}
-          <div className={step === 'slot' ? 'pzl-cartel-box pzl-cartel-desk' : 'pzl-cartel-box'}>
+          {/* En el horario y la convocatoria, bajo 1024 px el cartel grande cede su lugar al compacto
+              (cuando.css). El contenedor es `display: contents` fuera de ese caso: el cartel sigue
+              siendo fijo y no se remonta. */}
+          <div className={compactCartel ? 'pzl-cartel-box pzl-cartel-desk' : 'pzl-cartel-box'}>
             <CartelEnVivo
               team={team}
               rival={rival}
@@ -826,7 +967,7 @@ export function NewMatch() {
                 ))}
               </div>
               <h1 id={STEP_HEADING_ID} tabIndex={-1} className="pzl-title">
-                {STEP_TITLES[step]}
+                {step === 'callup' ? callupTitle(dayKey) : STEP_TITLES[step]}
               </h1>
               {/* Línea reservada: el contexto llega con la disponibilidad y no empuja el paso. */}
               {step === 'rival' || step === 'venue' ? (
@@ -978,6 +1119,19 @@ export function NewMatch() {
               </>
             ) : null}
 
+            {step === 'callup' ? (
+              <ConvocarPaso
+                roster={roster}
+                picks={effectivePicks}
+                onToggle={(userId) => setPicks(cyclePick(roster, effectivePicks, userId))}
+                needed={needed}
+                hasAvailability={available !== null}
+                missing={missingLine(roster, available, dayKey)}
+                onLater={skipCallup}
+                disabled={submitting}
+              />
+            ) : null}
+
             {step === 'review' && rival !== null && venue !== null ? (
               <>
                 <p className="pzc-muted">{REVIEW_NOTE}</p>
@@ -1001,6 +1155,60 @@ export function NewMatch() {
                     <dd>{formatSantiagoRange(new Date(startIso), slotEnd(new Date(startIso), duration))}</dd>
                   </div>
                 </dl>
+                {/* SCRUM-238 · Plan del partido: solo las filas con dato. */}
+                <h2 className="pzg-plan__title">{PLAN_TITLE}</h2>
+                <dl className="pzl-review">
+                  {hasCallupStep ? (
+                    <div>
+                      <dt>Convocatoria</dt>
+                      <dd>{callupReady ? planCallupText(callupCounts) : PLAN_LATER_TEXT}</dd>
+                    </div>
+                  ) : null}
+                  <div>
+                    <dt>Reserva</dt>
+                    <dd>{PLAN_BOOKING_TEXT}</dd>
+                  </div>
+                  {planCost !== null ? (
+                    <div>
+                      <dt>Cuota</dt>
+                      <dd>{planCost}</dd>
+                    </div>
+                  ) : null}
+                  {callupReady ? (
+                    <div>
+                      <dt>Aviso al equipo</dt>
+                      <dd>{planNoticeText(callupCounts.convened)}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <div className="pzg-message">
+                  <label htmlFor={MESSAGE_ID} className="pzc-label">
+                    {MESSAGE_LABEL}
+                  </label>
+                  <textarea
+                    id={MESSAGE_ID}
+                    className="pzl-input pzg-message__input"
+                    value={message}
+                    maxLength={MESSAGE_MAX}
+                    rows={3}
+                    onChange={(event) => {
+                      setMessage(event.target.value)
+                      clearError('message')
+                    }}
+                    aria-invalid={fieldErrors.message ? true : undefined}
+                    aria-describedby={fieldErrors.message ? `${MESSAGE_ERROR_ID} ${MESSAGE_COUNT_ID}` : MESSAGE_COUNT_ID}
+                    disabled={submitting}
+                  />
+                  {fieldErrors.message ? (
+                    <p id={MESSAGE_ERROR_ID} role="alert" className="pzl-error">
+                      {fieldErrors.message}
+                    </p>
+                  ) : null}
+                  <p id={MESSAGE_COUNT_ID} className="pzg-message__count">
+                    {messageLength(message)} de {MESSAGE_MAX}
+                  </p>
+                </div>
+                <p className="pzg-plan__note">{PLAN_NOTE}</p>
               </>
             ) : null}
 
@@ -1021,11 +1229,15 @@ export function NewMatch() {
                     disabled={submitting || savingComunas}
                     className="pzc-cta pzc-dock__primary"
                   >
-                    {step === 'rival' && rival !== null ? `Seguir con ${rival.name}` : 'Siguiente'}
+                    {step === 'callup'
+                      ? CALLUP_NEXT_LABEL
+                      : step === 'rival' && rival !== null
+                        ? `Seguir con ${rival.name}`
+                        : 'Siguiente'}
                   </button>
                 ) : (
                   <button key="launch" type="submit" disabled={submitting} className="pzc-cta pzc-dock__primary">
-                    {submitting ? 'Lanzando…' : 'Lanzar desafío'}
+                    {submitting ? SENDING_LABEL : SEND_LABEL}
                   </button>
                 )}
               </div>

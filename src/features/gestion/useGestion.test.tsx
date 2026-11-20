@@ -6,15 +6,21 @@ import type { AuthContextValue } from '../../context/auth-context'
 import { ApiError } from '../../services/api'
 import { getTeamAvailability } from '../../services/availability'
 import { getHeadToHead, listMatches } from '../../services/matches'
+import { getTeam } from '../../services/teams'
 import { makeTeamAvailability } from '../../test/availability-fixtures'
 import { makeMatch } from '../../test/matches-fixtures'
-import { useHeadToHead, useReceivedChallenges, useTeamAvailability } from './useGestion'
+import { makeTeamDetail } from '../../test/teams-fixtures'
+import { useHeadToHead, useReceivedChallenges, useRoster, useTeamAvailability } from './useGestion'
 
 vi.mock('../../services/availability', () => ({ getTeamAvailability: vi.fn() }))
 vi.mock('../../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/matches')>()),
   listMatches: vi.fn(),
   getHeadToHead: vi.fn(),
+}))
+vi.mock('../../services/teams', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/teams')>()),
+  getTeam: vi.fn(),
 }))
 
 const logout = vi.fn().mockResolvedValue(undefined)
@@ -48,6 +54,7 @@ beforeEach(() => {
   vi.mocked(getTeamAvailability).mockReset()
   vi.mocked(listMatches).mockReset()
   vi.mocked(getHeadToHead).mockReset()
+  vi.mocked(getTeam).mockReset()
   logout.mockClear()
 })
 
@@ -191,6 +198,55 @@ describe('useHeadToHead (SCRUM-235)', () => {
     const gone = renderHook(() => useHeadToHead('at-1', 'team-1', 'team-5'), { wrapper })
     gone.unmount()
     pending.resolve(H2H)
+    await Promise.resolve()
+    expect(gone.result.current).toBeNull()
+  })
+})
+
+describe('useRoster (SCRUM-237)', () => {
+  it('sin equipo no pide nada', () => {
+    const { result } = renderHook(() => useRoster('at-1', null), { wrapper })
+    expect(result.current).toBeNull()
+    expect(getTeam).not.toHaveBeenCalled()
+  })
+
+  it('plantel del equipo; al cambiar de equipo no muestra el del anterior', async () => {
+    const pumas = makeTeamDetail()
+    vi.mocked(getTeam).mockResolvedValue(pumas)
+    const { result, rerender } = renderHook(({ teamId }: { teamId: string }) => useRoster('at-1', teamId), {
+      wrapper,
+      initialProps: { teamId: 'team-1' },
+    })
+    expect(result.current).toBeNull()
+    await waitFor(() => expect(result.current).toBe(pumas))
+    expect(getTeam).toHaveBeenCalledWith('at-1', 'team-1', expect.any(AbortSignal))
+
+    const next = deferred<typeof pumas>()
+    vi.mocked(getTeam).mockReturnValue(next.promise)
+    rerender({ teamId: 'team-9' })
+    expect(result.current).toBeNull()
+    const other = makeTeamDetail({ id: 'team-9', name: 'Tigres' })
+    next.resolve(other)
+    await waitFor(() => expect(result.current).toBe(other))
+  })
+
+  it('si falla no hay plantel; un 401 cierra la sesión; al desmontar se descarta', async () => {
+    vi.mocked(getTeam).mockRejectedValueOnce(new ApiError('Prohibido', 403))
+    const failed = renderHook(() => useRoster('at-1', 'team-1'), { wrapper })
+    await waitFor(() => expect(getTeam).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    expect(failed.result.current).toBeNull()
+    expect(logout).not.toHaveBeenCalled()
+
+    vi.mocked(getTeam).mockRejectedValueOnce(new ApiError('No autenticado', 401))
+    renderHook(() => useRoster('at-1', 'team-4'), { wrapper })
+    await waitFor(() => expect(logout).toHaveBeenCalledTimes(1))
+
+    const pending = deferred<ReturnType<typeof makeTeamDetail>>()
+    vi.mocked(getTeam).mockReturnValue(pending.promise)
+    const gone = renderHook(() => useRoster('at-1', 'team-5'), { wrapper })
+    gone.unmount()
+    pending.resolve(makeTeamDetail())
     await Promise.resolve()
     expect(gone.result.current).toBeNull()
   })
