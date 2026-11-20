@@ -46,9 +46,13 @@ vi.mock('../services/venues', async (importOriginal) => ({
 vi.mock('../services/matches', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/matches')>()),
   listMatches: vi.fn(() => new Promise(() => {})),
+  // Épica SCRUM-213: los datos de gestión se prueban en NewMatch.gestion.test.tsx; aquí no llegan
+  // (el flujo se pinta como la vista normal).
+  getHeadToHead: vi.fn(() => new Promise(() => {})),
   createMatch: vi.fn(),
   cancelMatch: vi.fn(),
 }))
+vi.mock('../services/availability', () => ({ getTeamAvailability: vi.fn(() => new Promise(() => {})) }))
 
 const anaUser = { id: 'usr-1', email: 'ana@example.com', nombre: 'Ana', createdAt: '2026-10-20T00:00:00.000Z' }
 // SCRUM-63: el horario se elige en Chile (marzo 2031 = UTC−3) y viaja en ISO UTC.
@@ -91,8 +95,9 @@ function renderNew(path = '/partidos/nuevo', state?: unknown) {
 
 type User = ReturnType<typeof userEvent.setup>
 
+/** Avanza un paso. SCRUM-235: con rival elegido, el botón del primer paso dice "Seguir con {rival}". */
 async function next(user: User) {
-  await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+  await user.click(screen.getByRole('button', { name: /^(Siguiente|Seguir con .+)$/ }))
 }
 
 function heading(title: string) {

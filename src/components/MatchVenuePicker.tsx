@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../constants/routes'
 import type { SportToken } from '../constants/sports'
@@ -23,6 +24,8 @@ export interface MatchVenuePickerProps {
   onSelect: (venue: VenueSummary) => void
   error?: string
   disabled?: boolean
+  /** SCRUM-236: costo de la cancha para este partido (total y cuota); `null` si no tiene precio. */
+  costOf?: (venue: VenueSummary) => ReactNode
 }
 
 interface VenuesResult {
@@ -55,6 +58,7 @@ export function MatchVenuePicker({
   onSelect,
   error,
   disabled = false,
+  costOf,
 }: MatchVenuePickerProps) {
   const logoutOn401 = useLogoutOn401()
   const [retryKey, setRetryKey] = useState(0)
@@ -190,6 +194,8 @@ export function MatchVenuePicker({
             {visible.map((venue) => {
               const inputId = `venue-option-${venue.id}`
               const detailId = `venue-detail-${venue.id}`
+              const costId = `venue-cost-${venue.id}`
+              const cost = costOf ? costOf(venue) : null
               return (
                 <li key={venue.id} className="pzl-option">
                   <input
@@ -200,7 +206,7 @@ export function MatchVenuePicker({
                     checked={selectedId === venue.id}
                     onChange={() => onSelect(venue)}
                     disabled={disabled}
-                    aria-describedby={detailId}
+                    aria-describedby={cost ? `${detailId} ${costId}` : detailId}
                     className="pzc-sr"
                   />
                   <div className="pzl-option__body">
@@ -212,6 +218,11 @@ export function MatchVenuePicker({
                       {venue.inTeamComunas === true ? <span className="pzl-option__shared">En tus comunas · </span> : null}
                       {venue.comuna ? `${venue.comuna.nombre} · ${venue.city}` : venue.city} · {venue.address}
                     </p>
+                    {cost ? (
+                      <p id={costId} className="pzg-cost">
+                        {cost}
+                      </p>
+                    ) : null}
                   </div>
                 </li>
               )

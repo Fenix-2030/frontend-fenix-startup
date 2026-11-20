@@ -1,0 +1,180 @@
+/*
+ * Épica SCRUM-213 · "Lanzar desafío" con datos de gestión (lienzo "Fénix · Lanzar desafío",
+ * artboards Gestion-2-Rival y Gestion-3-Fecha). Solo tokens --pz-*; el único azul de la vista
+ * sigue siendo el botón de avanzar.
+ */
+
+/* ---------- Progreso del flujo ---------- */
+
+.pzg-progress {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.pzg-progress__step {
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pz-gris);
+}
+
+.pzg-progress__step[data-done] {
+  background: var(--pz-amarillo);
+}
+
+/* Contexto bajo el título ("Los Pumas · 9 disponibles el sábado"): una línea reservada. */
+.pzg-context {
+  min-height: calc(1.4 * 15px);
+  margin: 6px 0 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* ---------- Ficha del rival (SCRUM-235) ---------- */
+
+/* Dentro de la tarjeta elegida: ocupa la fila completa y queda sobre el ::after que elige. */
+.pzg-ficha {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pz-gris);
+  pointer-events: none;
+}
+
+.pzg-ficha__stats {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.pzg-ficha__stat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--pz-carbon);
+}
+
+.pzg-ficha__stat dd {
+  margin: 0;
+  font: 900 20px/1 var(--pz-display);
+  font-stretch: 108%;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzg-ficha__stat dt {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.pzg-ficha__notice {
+  margin: 0;
+  color: var(--pz-texto);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.pzg-ficha__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pz-amarillo);
+  font-weight: 700;
+  text-underline-offset: 3px;
+  pointer-events: auto;
+}
+
+.pzl-option:has(.pzg-ficha) {
+  flex-wrap: wrap;
+}
+
+/* ---------- Día y hora con disponibles (SCRUM-236) ---------- */
+
+.pzl-day[data-crew] {
+  height: 76px;
+}
+
+.pzl-day__crew {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No alcanza para el formato: borde punteado (el número sigue a la vista). */
+.pzl-day[data-crew='falta']:not(:has(input:checked)) {
+  border-style: dashed;
+}
+
+.pzl-day[data-crew='falta']:not(:has(input:checked)) .pzl-day__crew {
+  color: var(--pz-texto-2);
+}
+
+.pzl-chip__crew {
+  color: var(--pz-texto-2);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzl-chip:has(input:checked) .pzl-chip__crew {
+  color: inherit;
+}
+
+/* En el resumen de la elección: los que pueden a la hora elegida, en su propia línea. */
+.pzl-pick__crew {
+  flex: 1 0 100%;
+  color: var(--pz-texto-2);
+  font-size: 14px;
+}
+
+.pzg-crew {
+  min-height: calc(1.4 * 15px);
+  margin: 0;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* ---------- Costo de la cancha (SCRUM-236) ---------- */
+
+.pzg-cost {
+  margin: 2px 0 0;
+  color: var(--pz-texto);
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.pzg-cost__share {
+  color: var(--pz-amarillo);
+  font-weight: 700;
+}
+
+@media (min-width: 1024px) {
+  .pzl-day[data-crew] {
+    height: 78px;
+  }
+}
+
+@media (forced-colors: active) {
+  .pzg-progress__step {
+    border: 1px solid CanvasText;
+  }
+
+  .pzg-progress__step[data-done] {
+    background: CanvasText;
+  }
+}
