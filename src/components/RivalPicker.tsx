@@ -29,6 +29,8 @@ export interface RivalPickerProps {
   disabled?: boolean
   /** SCRUM-235: ficha del rival elegido (historial, aviso); va dentro de su tarjeta. */
   ficha?: ReactNode
+  /** SCRUM-240: la primera carga terminó (con rivales o con error). */
+  onSettled?: () => void
 }
 
 interface RivalsResult {
@@ -60,6 +62,7 @@ export function RivalPicker({
   error,
   disabled = false,
   ficha,
+  onSettled,
 }: RivalPickerProps) {
   const logoutOn401 = useLogoutOn401()
   const [query, setQuery] = useState('')
@@ -123,6 +126,12 @@ export function RivalPicker({
   }, [accessToken, teamId, search, key, logoutOn401])
 
   const current = result !== null && result.key === key ? result : null
+  // SCRUM-240: la página única espera a que la lista esté resuelta (con datos o con error) para
+  // pintar lo que va debajo, así nada se corre al llegar la respuesta.
+  const settled = current !== null
+  useEffect(() => {
+    if (settled) onSettled?.()
+  }, [settled, onSettled])
 
   async function loadMore(): Promise<void> {
     if (current === null || loadingMore) {

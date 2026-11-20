@@ -5,7 +5,7 @@ import '../features/desafios/lanzar.css'
 import '../features/desafios/cuando.css'
 import '../features/gestion/gestion.css'
 import { track } from '../analytics/events'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Spinner } from '../components/Spinner'
@@ -25,11 +25,16 @@ import {
   CALLUP_FAILED_TEXT,
   CALLUP_LINK_LABEL,
   CALLUP_NEXT_LABEL,
+  CALLUP_NOW_LABEL,
+  CALLUP_PICK_HOUR_TEXT,
+  DESK_MESSAGE_TITLE,
+  DESK_TITLE,
   MESSAGE_LABEL,
   MESSAGE_LENGTH_ERROR,
   MESSAGE_MAX,
   MESSAGE_OFFENSIVE_ERROR,
   PLAN_BOOKING_TEXT,
+  PLAN_EMPTY_TEXT,
   PLAN_LATER_TEXT,
   PLAN_NOTE,
   PLAN_TITLE,
@@ -53,7 +58,12 @@ import {
 } from '../features/gestion/convocar'
 import type { Picks } from '../features/gestion/convocar'
 import { crewAt, crewContext, dayCrew, pendingFrom, toCrew, venueCost, weekdayName } from '../features/gestion/gestion'
-import { useHeadToHead, useReceivedChallenges, useRoster, useTeamAvailability } from '../features/gestion/useGestion'
+import {
+  useHeadToHead,
+  useReceivedChallenges,
+  useRosterState,
+  useTeamAvailabilityState,
+} from '../features/gestion/useGestion'
 import { bestDay, playersNeeded, weekAhead } from '../features/panel/panel'
 import { CartelEnVivo } from '../features/desafios/CartelEnVivo'
 import { CartelMini } from '../features/desafios/CartelMini'
@@ -86,6 +96,7 @@ import {
 } from '../features/desafios/lanzar'
 import type { DaySlot, SlotGroupId } from '../utils/matchSlots'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useMediaQuery } from '../landing/pizarra/useMediaQuery'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
 import { useVenueOccupancy } from '../hooks/useVenueOccupancy'
 import { ApiError } from '../services/api'
@@ -127,6 +138,25 @@ const RETIRE_CONFLICT_ERROR = 'Este desafío ya cambió de estado. Revísalo en 
 export const FLIGHT_MS = 560
 
 const STEP_HEADING_ID = 'new-match-step-heading'
+/** SCRUM-240 · Desde este ancho el flujo es una sola página: los pasos como secciones y el plan al costado. */
+export const WIDE_QUERY = '(min-width: 1024px)'
+/** Título de la sección de un paso en la página única (ahí recibe el foco al volver con un error). */
+function sectionHeadingId(step: Step): string {
+  return `new-match-section-${step}`
+}
+
+/** En la página única cada paso es una sección con su título; en el flujo por pasos, solo su contenido. */
+function StepSection({ wide, id, title, children }: { wide: boolean; id: string; title: string; children: ReactNode }) {
+  if (!wide) return <>{children}</>
+  return (
+    <section className="pzg-desk__section" aria-labelledby={id}>
+      <h2 id={id} tabIndex={-1} className="pzg-desk__title">
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
 const SENT_HEADING_ID = 'new-match-sent-heading'
 /** SCRUM-157: "Reintentar" del aviso general (sin red); recibe el foco tras el error. */
 const RETRY_BUTTON_ID = 'new-match-retry'
@@ -169,6 +199,7 @@ export function NewMatch() {
   const { accessToken } = useAuth()
   const logoutOn401 = useLogoutOn401()
   const mode = useMotionMode()
+  const wide = useMediaQuery(WIDE_QUERY)
   const [searchParams] = useSearchParams()
   const presetTeamId = searchParams.get('teamId')
   const presetVenueId = searchParams.get('venueId')
@@ -210,6 +241,12 @@ export function NewMatch() {
   /** Solo se guarda una convocatoria que el capitán vio y confirmó en su paso. */
   const [callupChoice, setCallupChoice] = useState<'unseen' | 'ready' | 'later'>('unseen')
   const [message, setMessage] = useState('')
+  // SCRUM-240 · Página única: cada sección se pinta cuando lo de arriba ya tiene su alto final
+  // (rivales, disponibilidad, plantel y canchas resueltos), para que nada se corra al cargar.
+  const [rivalsSettled, setRivalsSettled] = useState(false)
+  const [venuesSettled, setVenuesSettled] = useState(false)
+  const markRivalsSettled = useCallback(() => setRivalsSettled(true), [])
+  const markVenuesSettled = useCallback(() => setVenuesSettled(true), [])
   const [step, setStep] = useState<Step>('rival')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState<{ text: string; retry?: boolean } | null>(null)
@@ -320,7 +357,8 @@ export function NewMatch() {
     presetVenue !== null && team !== null && !presetVenue.archived && presetVenue.sports.includes(team.sport)
   const venue = venueChoice ?? (presetFits ? presetVenue : null)
   // SCRUM-237: el paso de convocatoria existe solo si la app conoce el plantel y hay a quién convocar.
-  const roster = rosterOf(useRoster(accessToken, team?.id ?? null))
+  const rosterState = useRosterState(accessToken, team?.id ?? null)
+  const roster = rosterOf(rosterState.value)
   const hasCallupStep = roster.length >= ROSTER_MIN
   const steps = STEP_ORDER.filter(
     (item) =>
@@ -333,14 +371,15 @@ export function NewMatch() {
   const occupancyDay = useDebouncedValue(dayKey, DAY_DEBOUNCE_MS)
   const { state: loadedOccupancy, reload: reloadOccupancy } = useVenueOccupancy(
     accessToken,
-    (step === 'slot' || step === 'review') && venue !== null ? venue.id : null,
+    (wide || step === 'slot' || step === 'review') && venue !== null ? venue.id : null,
     occupancyDay,
   )
   const occupancy = occupancyDay === dayKey ? loadedOccupancy : ({ status: 'loading' } as const)
 
   // Épica SCRUM-213 · datos de gestión. Cada uno es `null`/vacío mientras carga o si falla, y el
   // paso que lo usa se pinta entonces como la vista normal (SCRUM-212).
-  const teamAvailability = useTeamAvailability(accessToken, team?.id ?? null)
+  const availabilityState = useTeamAvailabilityState(accessToken, team?.id ?? null)
+  const teamAvailability = availabilityState.value
   const receivedChallenges = useReceivedChallenges(accessToken)
   const headToHead = useHeadToHead(accessToken, team?.id ?? null, rival?.id ?? null)
 
@@ -391,7 +430,10 @@ export function NewMatch() {
   const available = availableIds(crew, dayKey, selectedMinutes)
   const effectivePicks = picks ?? preselect(roster, available, needed)
   const callupCounts = pickCounts(roster, effectivePicks)
-  const callupReady = hasCallupStep && callupChoice === 'ready' && callupCounts.convened > 0
+  // En el flujo por pasos solo cuenta la convocatoria que el capitán confirmó en su paso; en la
+  // página única está siempre a la vista, así que cuenta salvo que la deje para después.
+  const callupReady =
+    hasCallupStep && (wide ? callupChoice !== 'later' : callupChoice === 'ready') && callupCounts.convened > 0
 
   /** SCRUM-236 · Costo de una cancha para este partido; `null` si no tiene precio. */
   function costOf(option: VenueSummary): ReactNode {
@@ -423,7 +465,7 @@ export function NewMatch() {
   const stepIndex = steps.indexOf(step)
   // SCRUM-237/238: la convocatoria y la revisión (con el plan y el mensaje) necesitan el alto de la
   // pantalla, igual que el horario: bajo 1024 px va el cartel compacto.
-  const compactCartel = step === 'slot' || step === 'callup' || step === 'review'
+  const compactCartel = !wide && (step === 'slot' || step === 'callup' || step === 'review')
 
   function clearError(key: FieldKey): void {
     setFieldErrors((current) => {
@@ -438,7 +480,8 @@ export function NewMatch() {
 
   function goTo(next: Step, focus: string = STEP_HEADING_ID): void {
     setStep(next)
-    setFocusRequest({ target: focus })
+    // En la página única el "paso" es una sección: el foco va a su título.
+    setFocusRequest({ target: wide && focus === STEP_HEADING_ID ? sectionHeadingId(next) : focus })
   }
 
   function openComunas(): void {
@@ -457,6 +500,9 @@ export function NewMatch() {
     // Otro plantel: la convocatoria armada era del equipo anterior.
     setPicks(null)
     setCallupChoice('unseen')
+    // Otros rivales y otras canchas: la página única vuelve a armarse sección por sección.
+    setRivalsSettled(false)
+    setVenuesSettled(false)
     setComunasOpen(false)
     setFieldErrors({})
     setGeneralError(null)
@@ -540,22 +586,36 @@ export function NewMatch() {
     return { errors, focus }
   }
 
-  /** Errores del paso actual (validación del cliente). */
-  function stepErrors(): { errors: FieldErrors; focus: string | null } {
-    if (step === 'rival' && rival === null) {
+  /** Errores de un paso (validación del cliente). */
+  function stepErrors(target: Step): { errors: FieldErrors; focus: string | null } {
+    if (target === 'rival' && rival === null) {
       return { errors: { rivalTeamId: RIVAL_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
     }
-    if (step === 'venue' && venue === null) {
+    if (target === 'venue' && venue === null) {
       return { errors: { venueId: VENUE_REQUIRED_ERROR }, focus: STEP_HEADING_ID }
     }
-    if (step === 'slot') {
+    if (target === 'slot') {
       return scheduleCheck()
     }
     return { errors: {}, focus: null }
   }
 
+  /** SCRUM-240 · Página única: valida todo en orden y lleva a la primera sección que falta. */
+  function sendWide(): void {
+    setGeneralError(null)
+    for (const target of STEP_ORDER) {
+      const { errors, focus } = stepErrors(target)
+      if (focus !== null) {
+        setFieldErrors(errors)
+        goTo(target, focus)
+        return
+      }
+    }
+    void launch()
+  }
+
   function goNext(): void {
-    const { errors, focus } = stepErrors()
+    const { errors, focus } = stepErrors(step)
     setGeneralError(null)
     if (focus !== null) {
       setFieldErrors(errors)
@@ -587,8 +647,9 @@ export function NewMatch() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
-    // Enter en un input dispara el submit implícito del form: solo la revisión lanza.
-    if (step === 'review') {
+    // Enter en un input dispara el submit implícito del form: solo la revisión lanza. En la página
+    // única (SCRUM-240) nunca: ahí se envía con su botón, que no es de tipo submit.
+    if (!wide && step === 'review') {
       void launch()
     }
   }
@@ -895,7 +956,11 @@ export function NewMatch() {
   if (teamsState.status !== 'ready' || team === null) {
     return (
       <main className="pz-app pzc pzl" data-mode={mode}>
-        <section className="pzc-detail pzc-detail--narrow">
+        {/* SCRUM-240: en escritorio, mientras carga, la sección ya tiene el ancho de la página única
+            (si no, al llegar los equipos todo se corre hacia el costado). */}
+        <section
+          className={wide && teamsState.status === 'loading' ? 'pzc-detail' : 'pzc-detail pzc-detail--narrow'}
+        >
           {backLink}
           {teamsState.status === 'loading' ? (
             <>
@@ -951,11 +1016,98 @@ export function NewMatch() {
       ? undefined
       : nextFreeSlot(dayKey, conflict.takenIso, duration, blocks, now)
 
+  // Página única: la cancha espera a los rivales, la disponibilidad y el plantel; lo demás, además,
+  // a las canchas (si esa sección existe). Así cada sección se agrega al final, sin mover las de arriba.
+  const upperSettled = rivalsSettled && availabilityState.settled && rosterState.settled
+  const lowerSettled = upperSettled && (venuesSettled || !steps.includes('venue'))
+  /** El paso se pinta: el actual en el flujo por pasos; en la página única, todos los que ya pueden. */
+  const show = (target: Step): boolean => {
+    if (!wide) return step === target
+    if (target === 'rival') return true
+    if (target === 'venue') return steps.includes('venue') && upperSettled
+    return lowerSettled && (target === 'review' || steps.includes(target))
+  }
+  const cartel = (
+    <CartelEnVivo
+      team={team}
+      rival={rival}
+      venueName={venueName}
+      startIso={selectedStart || null}
+      duration={duration}
+      flying={flying}
+    />
+  )
+  // SCRUM-238 · Plan del partido: solo las filas con dato.
+  const planBlock = (
+    <>
+      <h2 className="pzg-plan__title">{PLAN_TITLE}</h2>
+      <dl className="pzl-review">
+        {hasCallupStep ? (
+          <div>
+            <dt>Convocatoria</dt>
+            <dd>
+              {callupReady
+                ? planCallupText(callupCounts)
+                : wide && callupChoice !== 'later'
+                  ? PLAN_EMPTY_TEXT
+                  : PLAN_LATER_TEXT}
+            </dd>
+          </div>
+        ) : null}
+        <div>
+          <dt>Reserva</dt>
+          <dd>{PLAN_BOOKING_TEXT}</dd>
+        </div>
+        {planCost !== null ? (
+          <div>
+            <dt>Cuota</dt>
+            <dd>{planCost}</dd>
+          </div>
+        ) : null}
+        {callupReady ? (
+          <div>
+            <dt>Aviso al equipo</dt>
+            <dd>{planNoticeText(callupCounts.convened)}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </>
+  )
+  const messageBlock = (
+    <div className="pzg-message">
+      <label htmlFor={MESSAGE_ID} className="pzc-label">
+        {MESSAGE_LABEL}
+      </label>
+      <textarea
+        id={MESSAGE_ID}
+        className="pzl-input pzg-message__input"
+        value={message}
+        maxLength={MESSAGE_MAX}
+        rows={3}
+        onChange={(event) => {
+          setMessage(event.target.value)
+          clearError('message')
+        }}
+        aria-invalid={fieldErrors.message ? true : undefined}
+        aria-describedby={fieldErrors.message ? `${MESSAGE_ERROR_ID} ${MESSAGE_COUNT_ID}` : MESSAGE_COUNT_ID}
+        disabled={submitting}
+      />
+      {fieldErrors.message ? (
+        <p id={MESSAGE_ERROR_ID} role="alert" className="pzl-error">
+          {fieldErrors.message}
+        </p>
+      ) : null}
+      <p id={MESSAGE_COUNT_ID} className="pzg-message__count">
+        {messageLength(message)} de {MESSAGE_MAX}
+      </p>
+    </div>
+  )
+
   return (
     <main className="pz-app pzc pzl" data-mode={mode}>
       <section className="pzc-detail">
         {backLink}
-        <div className="pzl-layout">
+        <div className={wide ? 'pzl-layout pzg-desk' : 'pzl-layout'}>
           {compactCartel ? (
             <CartelMini
               team={team}
@@ -969,39 +1121,47 @@ export function NewMatch() {
           {/* En el horario, la convocatoria y la revisión, bajo 1024 px el cartel grande cede su lugar
               al compacto (cuando.css). El contenedor es `display: contents` fuera de ese caso: el
               cartel sigue siendo fijo y no se remonta. En escritorio el grande sigue ahí y vuela al enviar. */}
-          <div className={compactCartel ? 'pzl-cartel-box pzl-cartel-desk' : 'pzl-cartel-box'}>
-            <CartelEnVivo
-              team={team}
-              rival={rival}
-              venueName={venueName}
-              startIso={selectedStart || null}
-              duration={duration}
-              flying={flying}
-            />
-          </div>
-          <form onSubmit={handleSubmit} noValidate className={step === 'slot' ? 'pzl-panel pzl-step' : 'pzl-panel'}>
-            <div>
-              <p className="pzc-eyebrow" aria-live="polite">
-                {step === 'review' ? 'Revisión' : `Paso ${stepIndex + 1} de ${steps.length}`}
-              </p>
-              {/* SCRUM-235: barra de progreso del flujo, un tramo por paso (completa en la revisión). */}
-              <div className="pzg-progress" aria-hidden="true">
-                {steps.map((item, index) => (
-                  <span
-                    key={item}
-                    className="pzg-progress__step"
-                    data-done={step === 'review' || index <= stepIndex ? '' : undefined}
-                  />
-                ))}
-              </div>
-              <h1 id={STEP_HEADING_ID} tabIndex={-1} className="pzl-title">
-                {step === 'callup' ? callupTitle(dayKey) : STEP_TITLES[step]}
-              </h1>
-              {/* Línea reservada: el contexto llega con la disponibilidad y no empuja el paso. */}
-              {step === 'rival' || step === 'venue' ? (
+          {/* En la página única (SCRUM-240) el cartel va en la columna del plan, a la derecha. */}
+          {wide ? null : (
+            <div className={compactCartel ? 'pzl-cartel-box pzl-cartel-desk' : 'pzl-cartel-box'}>{cartel}</div>
+          )}
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className={wide ? 'pzl-panel pzg-desk__steps' : step === 'slot' ? 'pzl-panel pzl-step' : 'pzl-panel'}
+          >
+            {wide ? (
+              <div>
+                <p className="pzc-eyebrow">El desafío</p>
+                <h1 id={STEP_HEADING_ID} tabIndex={-1} className="pzl-title">
+                  {DESK_TITLE}
+                </h1>
                 <p className="pzg-context">{crew ? crewContext(team.name, crew, dayKey) : null}</p>
-              ) : null}
-            </div>
+              </div>
+            ) : (
+              <div>
+                <p className="pzc-eyebrow" aria-live="polite">
+                  {step === 'review' ? 'Revisión' : `Paso ${stepIndex + 1} de ${steps.length}`}
+                </p>
+                {/* SCRUM-235: barra de progreso del flujo, un tramo por paso (completa en la revisión). */}
+                <div className="pzg-progress" aria-hidden="true">
+                  {steps.map((item, index) => (
+                    <span
+                      key={item}
+                      className="pzg-progress__step"
+                      data-done={step === 'review' || index <= stepIndex ? '' : undefined}
+                    />
+                  ))}
+                </div>
+                <h1 id={STEP_HEADING_ID} tabIndex={-1} className="pzl-title">
+                  {step === 'callup' ? callupTitle(dayKey) : STEP_TITLES[step]}
+                </h1>
+                {/* Línea reservada: el contexto llega con la disponibilidad y no empuja el paso. */}
+                {step === 'rival' || step === 'venue' ? (
+                  <p className="pzg-context">{crew ? crewContext(team.name, crew, dayKey) : null}</p>
+                ) : null}
+              </div>
+            )}
 
             {generalError ? (
               <div role="alert" className="pzl-alert">
@@ -1014,8 +1174,8 @@ export function NewMatch() {
               </div>
             ) : null}
 
-            {step === 'rival' ? (
-              <>
+            {show('rival') ? (
+              <StepSection wide={wide} id={sectionHeadingId('rival')} title={STEP_TITLES.rival}>
                 {teams.length > 1 ? (
                   <div className="pzl-field">
                     <label htmlFor="challenge-team" className="pzc-label">
@@ -1081,6 +1241,7 @@ export function NewMatch() {
                     clearError('rivalTeamId')
                   }}
                   onAddComunas={openComunas}
+                  onSettled={markRivalsSettled}
                   error={fieldErrors.rivalTeamId}
                   disabled={submitting}
                   ficha={
@@ -1093,28 +1254,31 @@ export function NewMatch() {
                     ) : null
                   }
                 />
-              </>
+              </StepSection>
             ) : null}
 
-            {step === 'venue' ? (
-              <MatchVenuePicker
-                accessToken={token}
-                teamId={team.id}
-                sport={team.sport}
-                sportLabel={sportLabel}
-                selected={venue}
-                onSelect={(selected) => {
-                  setVenue(selected)
-                  clearError('venueId')
-                }}
-                error={fieldErrors.venueId}
-                disabled={submitting}
-                costOf={costOf}
-              />
+            {show('venue') ? (
+              <StepSection wide={wide} id={sectionHeadingId('venue')} title={STEP_TITLES.venue}>
+                <MatchVenuePicker
+                  accessToken={token}
+                  teamId={team.id}
+                  sport={team.sport}
+                  sportLabel={sportLabel}
+                  selected={venue}
+                  onSelect={(selected) => {
+                    setVenue(selected)
+                    clearError('venueId')
+                  }}
+                  error={fieldErrors.venueId}
+                  disabled={submitting}
+                  costOf={costOf}
+                  onSettled={markVenuesSettled}
+                />
+              </StepSection>
             ) : null}
 
-            {step === 'slot' ? (
-              <>
+            {show('slot') ? (
+              <StepSection wide={wide} id={sectionHeadingId('slot')} title={STEP_TITLES.slot}>
                 {conflict ? (
                   <div role="alert" className="pzl-alert">
                     <p className="pzl-alert__text">{takenText(conflict.venueName, suggestion)}</p>
@@ -1144,23 +1308,42 @@ export function NewMatch() {
                   now={now}
                   crew={crew}
                 />
-              </>
+              </StepSection>
             ) : null}
 
-            {step === 'callup' ? (
-              <ConvocarPaso
-                roster={roster}
-                picks={effectivePicks}
-                onToggle={(userId) => setPicks(cyclePick(roster, effectivePicks, userId))}
-                needed={needed}
-                hasAvailability={available !== null}
-                missing={missingLine(roster, available, dayKey)}
-                onLater={skipCallup}
-                disabled={submitting}
-              />
+            {show('callup') ? (
+              <StepSection wide={wide} id={sectionHeadingId('callup')} title={callupTitle(dayKey)}>
+                {wide && callupChoice === 'later' ? (
+                  // Página única: "Convocar después" pliega la sección y se puede retomar ahí mismo.
+                  <div className="pzg-squad">
+                    <p className="pzg-squad__note">{PLAN_LATER_TEXT}.</p>
+                    <button
+                      type="button"
+                      className="pzl-link pzg-squad__later"
+                      onClick={() => setCallupChoice('unseen')}
+                      disabled={submitting}
+                    >
+                      {CALLUP_NOW_LABEL}
+                    </button>
+                  </div>
+                ) : (
+                  <ConvocarPaso
+                    roster={roster}
+                    picks={effectivePicks}
+                    onToggle={(userId) => setPicks(cyclePick(roster, effectivePicks, userId))}
+                    needed={needed}
+                    hasAvailability={available !== null}
+                    // Sin hora elegida todavía no se sabe quién puede: se dice eso, no que nadie marcó.
+                    hint={crew !== null && selectedStart === '' ? CALLUP_PICK_HOUR_TEXT : undefined}
+                    missing={missingLine(roster, available, dayKey)}
+                    onLater={wide ? () => setCallupChoice('later') : skipCallup}
+                    disabled={submitting}
+                  />
+                )}
+              </StepSection>
             ) : null}
 
-            {step === 'review' && rival !== null && venue !== null ? (
+            {!wide && step === 'review' && rival !== null && venue !== null ? (
               <>
                 <p className="pzc-muted">{REVIEW_NOTE}</p>
                 <dl className="pzl-review">
@@ -1183,94 +1366,62 @@ export function NewMatch() {
                     <dd>{formatSantiagoRange(new Date(startIso), slotEnd(new Date(startIso), duration))}</dd>
                   </div>
                 </dl>
-                {/* SCRUM-238 · Plan del partido: solo las filas con dato. */}
-                <h2 className="pzg-plan__title">{PLAN_TITLE}</h2>
-                <dl className="pzl-review">
-                  {hasCallupStep ? (
-                    <div>
-                      <dt>Convocatoria</dt>
-                      <dd>{callupReady ? planCallupText(callupCounts) : PLAN_LATER_TEXT}</dd>
-                    </div>
-                  ) : null}
-                  <div>
-                    <dt>Reserva</dt>
-                    <dd>{PLAN_BOOKING_TEXT}</dd>
-                  </div>
-                  {planCost !== null ? (
-                    <div>
-                      <dt>Cuota</dt>
-                      <dd>{planCost}</dd>
-                    </div>
-                  ) : null}
-                  {callupReady ? (
-                    <div>
-                      <dt>Aviso al equipo</dt>
-                      <dd>{planNoticeText(callupCounts.convened)}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-                <div className="pzg-message">
-                  <label htmlFor={MESSAGE_ID} className="pzc-label">
-                    {MESSAGE_LABEL}
-                  </label>
-                  <textarea
-                    id={MESSAGE_ID}
-                    className="pzl-input pzg-message__input"
-                    value={message}
-                    maxLength={MESSAGE_MAX}
-                    rows={3}
-                    onChange={(event) => {
-                      setMessage(event.target.value)
-                      clearError('message')
-                    }}
-                    aria-invalid={fieldErrors.message ? true : undefined}
-                    aria-describedby={fieldErrors.message ? `${MESSAGE_ERROR_ID} ${MESSAGE_COUNT_ID}` : MESSAGE_COUNT_ID}
-                    disabled={submitting}
-                  />
-                  {fieldErrors.message ? (
-                    <p id={MESSAGE_ERROR_ID} role="alert" className="pzl-error">
-                      {fieldErrors.message}
-                    </p>
-                  ) : null}
-                  <p id={MESSAGE_COUNT_ID} className="pzg-message__count">
-                    {messageLength(message)} de {MESSAGE_MAX}
-                  </p>
-                </div>
+                {planBlock}
+                {messageBlock}
                 <p className="pzg-plan__note">{PLAN_NOTE}</p>
               </>
             ) : null}
 
-            <div className="pzc-dock">
-              <div className="pzc-dock__inner">
-                {stepIndex > 0 || step === 'review' ? (
-                  <button key="back" type="button" className="pzc-secondary" onClick={goBack} disabled={submitting}>
-                    Atrás
-                  </button>
-                ) : null}
-                {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
-                    dentro del mismo clic (eso dispararía el envío al llegar a la revisión). */}
-                {step !== 'review' ? (
-                  <button
-                    key="next"
-                    type="button"
-                    onClick={goNext}
-                    disabled={submitting || savingComunas}
-                    className="pzc-cta pzc-dock__primary"
-                  >
-                    {step === 'callup'
-                      ? CALLUP_NEXT_LABEL
-                      : step === 'rival' && rival !== null
-                        ? `Seguir con ${rival.name}`
-                        : 'Siguiente'}
-                  </button>
-                ) : (
-                  <button key="launch" type="submit" disabled={submitting} className="pzc-cta pzc-dock__primary">
-                    {submitting ? SENDING_LABEL : SEND_LABEL}
-                  </button>
-                )}
+            {show('review') && wide ? (
+              <StepSection wide id={sectionHeadingId('review')} title={DESK_MESSAGE_TITLE}>
+                {messageBlock}
+              </StepSection>
+            ) : null}
+
+            {wide ? null : (
+              <div className="pzc-dock">
+                <div className="pzc-dock__inner">
+                  {stepIndex > 0 || step === 'review' ? (
+                    <button key="back" type="button" className="pzc-secondary" onClick={goBack} disabled={submitting}>
+                      Atrás
+                    </button>
+                  ) : null}
+                  {/* keys distintas: React no debe reusar el nodo y cambiarle type button→submit
+                      dentro del mismo clic (eso dispararía el envío al llegar a la revisión). */}
+                  {step !== 'review' ? (
+                    <button
+                      key="next"
+                      type="button"
+                      onClick={goNext}
+                      disabled={submitting || savingComunas}
+                      className="pzc-cta pzc-dock__primary"
+                    >
+                      {step === 'callup'
+                        ? CALLUP_NEXT_LABEL
+                        : step === 'rival' && rival !== null
+                          ? `Seguir con ${rival.name}`
+                          : 'Siguiente'}
+                    </button>
+                  ) : (
+                    <button key="launch" type="submit" disabled={submitting} className="pzc-cta pzc-dock__primary">
+                      {submitting ? SENDING_LABEL : SEND_LABEL}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </form>
+          {wide ? (
+            // SCRUM-240 · Columna fija: el cartel, el plan del partido y el único botón azul.
+            <aside className="pzg-desk__aside" aria-label={PLAN_TITLE}>
+              <div className="pzl-cartel-box">{cartel}</div>
+              {planBlock}
+              <p className="pzg-plan__note">{PLAN_NOTE}</p>
+              <button type="button" className="pzc-cta pzg-desk__send" onClick={sendWide} disabled={submitting || savingComunas}>
+                {submitting ? SENDING_LABEL : SEND_LABEL}
+              </button>
+            </aside>
+          ) : null}
         </div>
       </section>
     </main>

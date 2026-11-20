@@ -74,6 +74,12 @@ describe('ConvocarPaso (SCRUM-237)', () => {
     expect(document.querySelector('.pzg-squad__notice')).toBeEmptyDOMElement()
   })
 
+  it('si el motivo de no preelegir es otro (falta la hora), dice ese y no culpa al plantel', () => {
+    renderStep({ picks: {}, hasAvailability: false, hint: 'Elige la hora para ver quiénes pueden.' })
+    expect(screen.getByText(`Elige la hora para ver quiénes pueden. ${CALLUP_HINT}`)).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(NO_PRESELECTION_TEXT))).not.toBeInTheDocument()
+  })
+
   it('muestra quiénes no marcaron que pueden', () => {
     renderStep({ missing: 'No marcó que puede el martes: Caro.' })
     expect(screen.getByText('No marcó que puede el martes: Caro.')).toBeInTheDocument()
