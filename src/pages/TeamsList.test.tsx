@@ -7,7 +7,7 @@ import { teamInitials } from '../features/desafios/bandeja'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { logout, refresh } from '../services/auth'
-import { getTeam, listTeams } from '../services/teams'
+import { getTeam, listTeams, archiveTeam } from '../services/teams'
 import { makeAccessToken, makeTeamDetail, secondTeamSummary, teamSummary } from '../test/teams-fixtures'
 
 vi.mock('../services/auth', () => ({
@@ -193,5 +193,82 @@ describe('TeamsList (Mis equipos)', () => {
     for (const el of [main, ...Array.from(main.querySelectorAll('[class]'))]) {
       expect(el.getAttribute('class')).not.toMatch(legacy)
     }
+  })
+})
+
+describe('TeamsList · eliminar equipo desde la tarjeta', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(refresh).mockResolvedValue({ accessToken: makeAccessToken() })
+  })
+
+  it('el kebab solo aparece en las tarjetas donde soy capitán', async () => {
+    vi.mocked(listTeams).mockResolvedValue([teamSummary, secondTeamSummary])
+    renderTeamsList()
+
+    await screen.findByText('Los Pumas')
+    expect(screen.getByRole('button', { name: 'Opciones de Los Pumas' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Opciones de Rápidos' })).not.toBeInTheDocument()
+  })
+
+  it('confirmar elimina la tarjeta, anuncia el resultado y llama a la API', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams).mockResolvedValue([teamSummary, secondTeamSummary])
+    vi.mocked(archiveTeam).mockResolvedValue(undefined)
+    renderTeamsList()
+
+    await screen.findByText('Los Pumas')
+    await user.click(screen.getByRole('button', { name: 'Opciones de Los Pumas' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Eliminar equipo' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Se cancelan los partidos propuestos/)).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar equipo' }))
+
+    expect(archiveTeam).toHaveBeenCalledWith(makeAccessToken(), 'team-1')
+    expect(await screen.findByText(/Eliminaste el equipo Los Pumas\./)).toBeInTheDocument()
+    expect(screen.queryByText('Los Pumas')).not.toBeInTheDocument()
+    // La tarjeta (y su kebab) desaparecen: el foco no debe caer en <body>.
+    expect(document.body).not.toHaveFocus()
+    expect(screen.getByText('Rápidos')).toBeInTheDocument()
+  })
+
+  it('409 con partido confirmado: banner accionable del backend y la tarjeta sigue', async () => {
+    const user = userEvent.setup()
+    const message =
+      'El equipo tiene partidos confirmados próximos. Cancélalos (o pídele al organizador que los cancele) antes de archivarlo.'
+    vi.mocked(listTeams).mockResolvedValue([teamSummary])
+    vi.mocked(archiveTeam).mockRejectedValue(
+      new ApiError(message, 409, [], 'http', 'TEAM_HAS_UPCOMING_MATCHES'),
+    )
+    renderTeamsList()
+
+    await screen.findByText('Los Pumas')
+    await user.click(screen.getByRole('button', { name: 'Opciones de Los Pumas' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Eliminar equipo' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Eliminar equipo' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByText('Los Pumas')).toBeInTheDocument()
+  })
+
+  it('cancelar no llama a la API y deja la tarjeta', async () => {
+    const user = userEvent.setup()
+    vi.mocked(listTeams).mockResolvedValue([teamSummary])
+    renderTeamsList()
+
+    await screen.findByText('Los Pumas')
+    await user.click(screen.getByRole('button', { name: 'Opciones de Los Pumas' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Eliminar equipo' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancelar' }),
+    )
+
+    expect(archiveTeam).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Los Pumas')).toBeInTheDocument()
   })
 })
