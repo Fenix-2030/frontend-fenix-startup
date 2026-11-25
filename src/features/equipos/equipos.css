@@ -239,3 +239,140 @@
     padding-top: 40px;
   }
 }
+
+/*
+ * Borrar un equipo desde su tarjeta. El kebab vive FUERA del `<Link>` de la tarjeta (un botón
+ * dentro de un enlace es marcado inválido y rompe Enter/foco), así que la tarjeta reserva el
+ * aire a la derecha. Objetivo táctil de 44 px y foco visible de 3 px, como el resto de Pizarra.
+ */
+.pze-item {
+  position: relative;
+  height: 100%;
+}
+
+.pze-item:has(.pze-kebab) .pze-card {
+  padding-right: 58px;
+}
+
+.pze-kebab-wrap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+}
+
+.pze-kebab {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pz-texto-2);
+  cursor: pointer;
+}
+
+.pze-kebab:hover,
+.pze-kebab[aria-expanded='true'] {
+  border-color: var(--pz-tile);
+  background: var(--pz-carbon);
+  color: var(--pz-texto);
+}
+
+.pze-kebab:focus-visible {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: 2px;
+}
+
+.pze-kebab__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.pze-menu {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  min-width: 208px;
+  margin-top: 4px;
+  padding: 6px;
+  border: 1.5px solid var(--pz-tile);
+  border-radius: 14px;
+  background: var(--pz-carbon-claro);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 50%);
+}
+
+/* El foco del teclado va a los menuitems (patrón menu); el contenedor no dibuja anillo. */
+.pze-menu:focus {
+  outline: none;
+}
+
+.pze-menu__item {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pz-texto);
+  font: 700 15px var(--pz-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pze-menu__item:hover {
+  background: var(--pz-carbon);
+}
+
+.pze-menu__item:focus-visible {
+  outline: 3px solid var(--pz-amarillo);
+  outline-offset: -3px;
+}
+
+/* Peligro sobre carbón: el `--pz-peligro` (#b3261e) no llega a 4,5:1 de texto, así que el ítem
+   usa un rojo claro (10:1 sobre `--pz-carbon-claro`). */
+.pze-menu__item--danger {
+  color: #ffb4ab;
+}
+
+.pze-menu__item--danger:hover {
+  background: rgb(179 38 30 / 22%);
+  color: #ffd7d2;
+}
+
+.pze-alert {
+  margin: 20px 0 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--pz-peligro);
+  border-radius: 12px;
+  background: rgb(179 38 30 / 22%);
+  color: var(--pz-texto);
+}
+
+/* Aviso de consecuencias dentro del ConfirmModal (que es Multicancha: superficie clara). */
+.pze-confirm__note {
+  margin: 0 0 20px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--pz-peligro);
+  color: var(--pz-tinta);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* Anuncio de "equipo eliminado" para lectores de pantalla. */
+.pze-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

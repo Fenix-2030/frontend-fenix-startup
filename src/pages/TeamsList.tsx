@@ -1,15 +1,17 @@
 import '@fontsource/instrument-sans/latin-400.css'
 import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { Spinner } from '../components/Spinner'
+import { TeamCardActions } from '../components/TeamCardActions'
 import { ROLE_LABELS, teamSportLabel } from '../constants/teams'
 import { ROUTES, teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { Escudo } from '../features/desafios/Escudo'
 import { useLogoutOn401 } from '../hooks/useLogoutOn401'
-import { listTeams } from '../services/teams'
+import { archiveTeam, listTeams } from '../services/teams'
 import type { TeamSummary } from '../services/teams'
 import { errorMessage } from '../utils/errors'
 import '../styles/pizarraTokens.css'
@@ -23,6 +25,7 @@ type ListState =
   | { status: 'ready'; teams: TeamSummary[] }
 
 const GENERIC_ERROR = 'No pudimos cargar tus equipos. Intenta de nuevo en unos minutos.'
+const GENERIC_DELETE_ERROR = 'No pudimos eliminar el equipo. Intenta de nuevo en unos minutos.'
 
 /** Pantalla 1: "Mis equipos" — listado de equipos donde soy miembro. */
 export function TeamsList() {
@@ -30,6 +33,12 @@ export function TeamsList() {
   const logoutOn401 = useLogoutOn401()
   const [state, setState] = useState<ListState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
+  const [pendingDelete, setPendingDelete] = useState<TeamSummary | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  // Destino de foco cuando la tarjeta eliminada (y su kebab) ya no existen al cerrar el confirm.
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     if (accessToken === null) {
@@ -57,6 +66,35 @@ export function TeamsList() {
 
   const isEmpty = state.status === 'ready' && state.teams.length === 0
 
+  async function handleConfirmDelete(): Promise<void> {
+    const token = accessToken
+    const target = pendingDelete
+    if (target === null || token === null) {
+      return
+    }
+    setDeleteError(null)
+    setDeleteBusy(true)
+    try {
+      await archiveTeam(token, target.id)
+      setPendingDelete(null)
+      setState((current) =>
+        current.status === 'ready'
+          ? { status: 'ready', teams: current.teams.filter((team) => team.id !== target.id) }
+          : current,
+      )
+      setAnnouncement(`Eliminaste el equipo ${target.name}.`)
+    } catch (error) {
+      // S1 (heredado de TeamDetail): el confirm se cierra en fallo; si quedara abierto,
+      // el banner de error viviría detrás del overlay y la acción parecería un no-op.
+      setPendingDelete(null)
+      if (!logoutOn401(error)) {
+        setDeleteError(errorMessage(error, GENERIC_DELETE_ERROR))
+      }
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
   return (
     <main className="pz-app pzc">
       <section className="pzc-section pze-section" aria-labelledby="equipos-title">
@@ -66,7 +104,7 @@ export function TeamsList() {
         <header className="pze-head">
           <div>
             <p className="pzc-eyebrow">Tu club</p>
-            <h1 id="equipos-title" className="pzc-h1">
+            <h1 id="equipos-title" ref={headingRef} tabIndex={-1} className="pzc-h1">
               Mis equipos
             </h1>
             <p className="pze-lead">Los equipos donde juegas o eres capitán.</p>
@@ -77,6 +115,10 @@ export function TeamsList() {
             </Link>
           )}
         </header>
+
+        <p role="status" className="pze-sr-only">
+          {announcement}
+        </p>
 
         {state.status === 'loading' ? <Spinner label="Cargando tus equipos" tone="pizarra" /> : null}
 
@@ -97,6 +139,12 @@ export function TeamsList() {
           </div>
         ) : null}
 
+        {deleteError ? (
+          <p role="alert" className="pze-alert">
+            {deleteError}
+          </p>
+        ) : null}
+
         {isEmpty ? (
           <section aria-label="Sin equipos" className="pzc-box pze-status">
             <h2 className="pzc-h2">Todavía no formas parte de ningún equipo</h2>
@@ -110,7 +158,7 @@ export function TeamsList() {
         {state.status === 'ready' && state.teams.length > 0 ? (
           <ul className="pze-list">
             {state.teams.map((team) => (
-              <li key={team.id}>
+              <li key={team.id} className="pze-item">
                 <Link to={teamDetailPath(team.id)} className="pze-card">
                   <Escudo name={team.name} logoUrl={team.logoUrl} />
                   <div className="pze-card__info">
@@ -126,11 +174,32 @@ export function TeamsList() {
                     ) : null}
                   </div>
                 </Link>
+                {team.myRole === 'capitan' ? (
+                  <TeamCardActions teamName={team.name} onDelete={() => setPendingDelete(team)} />
+                ) : null}
               </li>
             ))}
           </ul>
         ) : null}
       </section>
+
+      {pendingDelete ? (
+        <ConfirmModal
+          title="Eliminar equipo"
+          message={`¿Eliminar «${pendingDelete.name}»? El equipo se archiva y no vuelve a aparecer en tu lista.`}
+          confirmLabel="Eliminar equipo"
+          danger
+          busy={deleteBusy}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setPendingDelete(null)}
+          returnFocusFallbackRef={headingRef}
+        >
+          <p className="pze-confirm__note">
+            Se cancelan los partidos propuestos que tenga. Si tiene un partido confirmado próximo,
+            primero hay que cancelarlo. No se puede deshacer desde la app.
+          </p>
+        </ConfirmModal>
+      ) : null}
     </main>
   )
 }
