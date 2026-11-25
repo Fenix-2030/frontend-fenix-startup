@@ -301,7 +301,6 @@
   border: 1.5px solid var(--pz-tile);
   border-radius: 14px;
   background: var(--pz-carbon-claro);
-  box-shadow: 0 14px 34px rgb(0 0 0 / 50%);
 }
 
 /* El foco del teclado va a los menuitems (patrón menu); el contenedor no dibuja anillo. */
@@ -334,23 +333,25 @@
   outline-offset: -3px;
 }
 
-/* Peligro sobre carbón: el `--pz-peligro` (#b3261e) no llega a 4,5:1 de texto, así que el ítem
-   usa un rojo claro (10:1 sobre `--pz-carbon-claro`). */
+/* Peligro: bloque rojo con tinta blanca (6,5:1). No existe un token de rojo claro y la hoja no
+   admite colores sueltos (D6), así que el contraste se resuelve con `--pz-blanco` sobre
+   `--pz-peligro`; el hover suma un anillo blanco por dentro. */
 .pze-menu__item--danger {
-  color: #ffb4ab;
+  background: var(--pz-peligro);
+  color: var(--pz-blanco);
 }
 
 .pze-menu__item--danger:hover {
-  background: rgb(179 38 30 / 22%);
-  color: #ffd7d2;
+  background: var(--pz-peligro);
+  box-shadow: inset 0 0 0 2px var(--pz-blanco);
 }
 
 .pze-alert {
   margin: 20px 0 0;
   padding: 12px 14px;
-  border: 1.5px solid var(--pz-peligro);
+  border: 2px solid var(--pz-peligro);
   border-radius: 12px;
-  background: rgb(179 38 30 / 22%);
+  background: var(--pz-carbon);
   color: var(--pz-texto);
 }
 

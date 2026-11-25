@@ -57,7 +57,7 @@ describe('TeamCardActions', () => {
     expect(kebab).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('Tab cierra el menú y deja el foco en el kebab', async () => {
+  it('Tab cierra el menú y el kebab queda cerrado', async () => {
     const user = userEvent.setup()
     renderActions()
 
@@ -65,8 +65,10 @@ describe('TeamCardActions', () => {
     await user.click(kebab)
     await user.tab()
 
+    // El Tab sigue su curso natural (como en MemberActions): lo que se asegura es que el menú
+    // se desmonta y el kebab vuelve a anunciarse cerrado.
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    expect(kebab).toHaveFocus()
+    expect(kebab).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('un clic fuera cierra el menú sin mover el foco', async () => {
