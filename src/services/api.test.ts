@@ -10,6 +10,12 @@ import {
   getApiBaseUrl,
   httpErrorMessage,
 } from './api'
+import {
+  expireSession,
+  registerSessionRefresh,
+  setSessionAccessToken,
+  subscribeSessionExpired,
+} from './session'
 
 describe('getApiBaseUrl', () => {
   afterEach(() => {
@@ -539,6 +545,157 @@ describe('apiDelete', () => {
       name: 'ApiError',
       status: 409,
       message: 'Transfiere la capitanía o elimina el equipo',
+    })
+  })
+
+  describe('renovación automática de sesión', () => {
+    const baseUrl = 'https://api.fenix.example'
+    let unregisterRefresh: (() => void) | undefined
+    let unsubscribeExpired: (() => void) | undefined
+
+    beforeEach(() => {
+      vi.stubEnv('VITE_API_URL', baseUrl)
+      setSessionAccessToken('at-expired')
+    })
+
+    afterEach(() => {
+      unregisterRefresh?.()
+      unsubscribeExpired?.()
+      unregisterRefresh = undefined
+      unsubscribeExpired = undefined
+      expireSession()
+      setSessionAccessToken(null)
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+    })
+
+    it('renueva y reintenta una mutación una sola vez; refresh usa cookie y no entra en recursión', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 401,
+          json: async () => ({ message: 'Sesión inválida o expirada' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ status: 'success', data: { accessToken: 'at-renewed' } }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 201,
+          text: async () => JSON.stringify({ status: 'success', data: { id: 'match-1' } }),
+        })
+      vi.stubGlobal('fetch', fetchMock)
+      unregisterRefresh = registerSessionRefresh(async () => {
+        const envelope = await apiPost<{ data: { accessToken: string } }>(
+          '/api/auth/refresh',
+          undefined,
+          { credentials: 'include' },
+        )
+        return envelope.data.accessToken
+      })
+
+      await expect(
+        apiPost<{ data: { id: string } }>('/api/matches', { name: 'Partido' }, { authToken: 'at-expired' }),
+      ).resolves.toEqual({ status: 'success', data: { id: 'match-1' } })
+
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        1,
+        `${baseUrl}/api/matches`,
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer at-expired' }) }),
+      )
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        `${baseUrl}/api/auth/refresh`,
+        expect.objectContaining({ credentials: 'include', headers: { Accept: 'application/json' } }),
+      )
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        3,
+        `${baseUrl}/api/matches`,
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ Authorization: 'Bearer at-renewed' }),
+          body: JSON.stringify({ name: 'Partido' }),
+        }),
+      )
+    })
+
+    it('comparte una única renovación cuando varias peticiones reciben 401 al mismo tiempo', async () => {
+      const unauthorized = {
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Sesión inválida o expirada' }),
+      }
+      const success = {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ status: 'success', data: [] }),
+      }
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unauthorized)
+        .mockResolvedValueOnce(unauthorized)
+        .mockResolvedValueOnce(success)
+        .mockResolvedValueOnce(success)
+      vi.stubGlobal('fetch', fetchMock)
+      const refresh = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        return 'at-renewed'
+      })
+      unregisterRefresh = registerSessionRefresh(refresh)
+
+      await Promise.all([
+        apiGet('/api/teams', { authToken: 'at-expired' }),
+        apiGet('/api/matches', { authToken: 'at-expired' }),
+      ])
+
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+    })
+
+    it('limpia la sesión y no repite el request si el refresh falla', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Sesión inválida o expirada' }),
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const refresh = vi.fn().mockRejectedValue(new Error('refresh rechazado'))
+      unregisterRefresh = registerSessionRefresh(refresh)
+      const onExpired = vi.fn()
+      unsubscribeExpired = subscribeSessionExpired(onExpired)
+
+      await expect(apiGet('/api/teams', { authToken: 'at-expired' })).rejects.toMatchObject({ status: 401 })
+
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(onExpired).toHaveBeenCalledTimes(1)
+    })
+
+    it('no hace una segunda renovación si la petición repetida también devuelve 401', async () => {
+      const unauthorized = {
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Sesión inválida o expirada' }),
+      }
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unauthorized)
+        .mockResolvedValueOnce(unauthorized)
+      vi.stubGlobal('fetch', fetchMock)
+      const refresh = vi.fn().mockResolvedValue('at-renewed')
+      unregisterRefresh = registerSessionRefresh(refresh)
+      const onExpired = vi.fn()
+      unsubscribeExpired = subscribeSessionExpired(onExpired)
+
+      await expect(apiGet('/api/teams', { authToken: 'at-expired' })).rejects.toMatchObject({ status: 401 })
+
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(onExpired).toHaveBeenCalledTimes(1)
     })
   })
 })

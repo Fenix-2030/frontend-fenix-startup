@@ -7,6 +7,7 @@ import type { AuthContextValue } from './auth-context'
 import { login, logout, refresh } from '../services/auth'
 import { getMe } from '../services/users'
 import { getSelectorMemory, rememberSelector } from '../features/canchas/selectorMemory'
+import { expireSession } from '../services/session'
 
 vi.mock('../services/auth', () => ({
   login: vi.fn(),
@@ -180,6 +181,21 @@ describe('AuthProvider', () => {
 
     expect(captured?.user).toBeNull()
     expect(captured?.accessToken).toBeNull()
+  })
+
+  it('limpia el usuario y el token cuando el cliente invalida la sesión', async () => {
+    vi.mocked(refresh).mockRejectedValue(new Error('sin cookie'))
+    vi.mocked(login).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
+    renderProvider()
+    await waitFor(() => expect(captured?.status).toBe('ready'))
+    await act(async () => {
+      await captured?.login('ana@example.com', 'password123')
+    })
+
+    act(() => expireSession('at-1'))
+
+    expect(captured?.accessToken).toBeNull()
+    expect(captured?.user).toBeNull()
   })
 
   it('lanza si useAuth se usa fuera del provider', () => {
