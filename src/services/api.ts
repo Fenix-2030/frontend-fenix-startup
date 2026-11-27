@@ -1,3 +1,5 @@
+import { expireSession, refreshSessionAccessToken } from './session'
+
 /** Error de validación por campo, tal como lo serializa el BE (envelope de error). */
 export interface ApiFieldError {
   field: string
@@ -129,11 +131,17 @@ export interface ApiRequestOptions {
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
+function isAuthEndpoint(path: string): boolean {
+  const pathname = `/${path}`.replace(/^\/+/, '/').split(/[?#]/, 1)[0]
+  return pathname === '/api/auth' || pathname.startsWith('/api/auth/')
+}
+
 async function apiRequest<T>(
   method: HttpMethod,
   path: string,
   body: unknown,
   options: ApiRequestOptions,
+  retriedAfterRefresh = false,
 ): Promise<T> {
   const baseUrl = getApiBaseUrl()
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`
@@ -163,6 +171,17 @@ async function apiRequest<T>(
     // Cualquier otro rechazo de fetch (TypeError "Failed to fetch", "NetworkError when attempting
     // to fetch resource.", "Load failed" en Safari) es un fallo de red: mensaje fijo en español.
     throw new ApiError(NETWORK_ERROR_MESSAGE, 0, [], 'network')
+  }
+
+  if (response.status === 401 && options.authToken && !isAuthEndpoint(path)) {
+    if (retriedAfterRefresh) {
+      expireSession(options.authToken)
+    } else {
+      const nextToken = await refreshSessionAccessToken(options.authToken).catch(() => null)
+      if (nextToken !== null) {
+        return apiRequest(method, path, body, { ...options, authToken: nextToken }, true)
+      }
+    }
   }
 
   if (!response.ok) {
