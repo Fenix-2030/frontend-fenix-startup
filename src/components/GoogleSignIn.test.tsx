@@ -171,7 +171,7 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     })
     installFakeGsi()
     act(() => {
-      retryScript.onload?.()
+      retryScript.onload?.(new Event('load'))
     })
 
     expect(await screen.findByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument()
