@@ -3,7 +3,7 @@ import '@fontsource/instrument-sans/latin-600.css'
 import '@fontsource/instrument-sans/latin-700.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useToast } from '../context/toast-context'
@@ -149,7 +149,7 @@ function InviteScreen({ token }: { token: string }) {
       <div className="pzv-col">
         <p className="pzv-brand">Fénix</p>
 
-        {state.status === 'loading' ? <Spinner label="Cargando invitación" tone="pizarra" /> : null}
+        {state.status === 'loading' ? <LoadingSkeleton label="Cargando invitación" layout="detail" /> : null}
 
         {state.status === 'error' ? (
           <div className="pzv-state">

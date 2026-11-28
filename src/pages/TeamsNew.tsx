@@ -4,7 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { track } from '../analytics/events'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { TeamForm } from '../components/TeamForm'
 import type { TeamFormValues } from '../components/TeamForm'
 import { DEFAULT_TEAM_FORMAT } from '../constants/formats'
@@ -105,7 +105,7 @@ export function TeamsNew() {
           Arma tu <span className="pze-accent">equipo</span>
         </h1>
         {prefill === null ? (
-          <Spinner label="Cargando formulario" tone="pizarra" />
+          <LoadingSkeleton label="Cargando formulario" layout="form" />
         ) : (
           <TeamForm
             variant="pizarra"

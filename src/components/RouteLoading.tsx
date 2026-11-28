@@ -1,6 +1,7 @@
-import { Spinner, type SpinnerTone } from './Spinner'
-// SCRUM-190: el anillo Pizarra usa variables `--pz-*` que solo declara `.pz-app`. Con las páginas en
-// chunks diferidos, sus CSS ya no viajan en la entrada: la carga las trae consigo.
+import { LoadingSkeleton } from './LoadingSkeleton'
+import type { SpinnerTone } from './Spinner'
+// SCRUM-190: Pizarra uses `--pz-*` variables declared by `.pz-app`; the loading state needs them
+// even before the deferred route's stylesheet has loaded.
 import '../styles/pizarraTokens.css'
 
 /**
@@ -11,20 +12,19 @@ import '../styles/pizarraTokens.css'
 export type RouteTone = SpinnerTone
 
 const ROUTE_BG: Record<RouteTone, string> = {
-  pizarra: 'bg-pizarra',
+  pizarra: 'pz-app bg-pizarra',
   losa: 'bg-losa',
 }
 
 /**
  * Pantalla completa de carga (SCRUM-137/151). La usan `RequireAuth` (sesión) y, desde SCRUM-190, el
  * `Suspense` de cada ruta mientras baja su chunk: la misma caja y el mismo fondo, así que pasar de
- * una a otra no cambia nada en pantalla (sin destello ni CLS). Sin animación propia: el giro del
- * anillo se detiene con `prefers-reduced-motion` (index.css).
+ * una a otra no cambia nada en pantalla (sin destello ni CLS).
  */
 export function RouteLoading({ tone, label }: { tone: RouteTone; label: string }) {
   return (
     <main className={`flex min-h-screen items-center justify-center ${ROUTE_BG[tone]} p-4`} data-tone={tone}>
-      <Spinner label={label} tone={tone} />
+      <LoadingSkeleton label={label} layout="feed" className="max-w-3xl" />
     </main>
   )
 }

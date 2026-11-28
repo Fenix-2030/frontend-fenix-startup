@@ -87,17 +87,15 @@ describe('RequireAuth', () => {
     expect(main).toHaveClass(tone === 'pizarra' ? 'bg-pizarra' : 'bg-losa')
     expect(main).not.toHaveClass(tone === 'pizarra' ? 'bg-losa' : 'bg-pizarra')
 
-    // SCRUM-151: el anillo usa la paleta del tono; role y aria-label no cambian (AC-1..3).
+    // The accessible loading state stays stable while its visual placeholder changes.
     const status = screen.getByRole('status', { name: 'Cargando sesión' })
-    const ring = status.querySelector('span[aria-hidden="true"]')
+    expect(status).toHaveClass('app-loading')
+    expect(status).toHaveAttribute('aria-busy', 'true')
+    expect(status.querySelector('.app-skeleton')).toBeInTheDocument()
     if (tone === 'pizarra') {
-      expect(status).toHaveClass('pz-app')
-      expect(ring).toHaveClass('border-(--pz-gris)', 'border-t-(--pz-texto)')
-      expect(ring).not.toHaveClass('border-borde')
+      expect(status.closest('main')).toHaveClass('pz-app')
     } else {
-      expect(status).not.toHaveClass('pz-app')
-      expect(ring).toHaveClass('border-borde', 'border-t-cancha')
-      expect(ring).not.toHaveClass('border-(--pz-gris)')
+      expect(status.closest('main')).not.toHaveClass('pz-app')
     }
   })
 })

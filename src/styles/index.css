@@ -89,6 +89,189 @@
     min-width: 320px;
   }
 
+  a[href],
+  button,
+  [role='button'] {
+    transition:
+      color 140ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease,
+      opacity 140ms ease,
+      transform 140ms ease;
+  }
+
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active {
+    transform: translateY(1px);
+  }
+
+  a[href]:active {
+    opacity: 0.82;
+  }
+
+  main.pz-app {
+    animation: fenix-screen-enter 180ms ease-out both;
+  }
+
+  @keyframes fenix-screen-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .app-loading {
+    --app-skeleton-base: color-mix(in srgb, var(--color-borde) 65%, white);
+    --app-skeleton-highlight: color-mix(in srgb, var(--color-borde) 25%, white);
+    display: grid;
+    width: 100%;
+    gap: 12px;
+    padding-block: 12px;
+  }
+
+  .pz-app {
+    --app-skeleton-base: color-mix(in srgb, var(--pz-texto) 11%, var(--pz-carbon-claro));
+    --app-skeleton-highlight: color-mix(in srgb, var(--pz-texto) 20%, var(--pz-carbon-claro));
+  }
+
+  .pz-app .app-loading {
+    --app-skeleton-base: color-mix(in srgb, var(--pz-texto) 11%, var(--pz-carbon-claro));
+    --app-skeleton-highlight: color-mix(in srgb, var(--pz-texto) 20%, var(--pz-carbon-claro));
+  }
+
+  .app-loading__content {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .app-loading__card {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+    border-radius: 12px;
+  }
+
+  .app-loading__lines,
+  .app-loading__form,
+  .app-loading__field,
+  .app-loading__feed-head {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .app-loading__feed-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .app-loading__feed-head {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .app-loading__form {
+    width: 100%;
+    gap: 18px;
+  }
+
+  .app-loading__field {
+    gap: 8px;
+  }
+
+  .app-loading__calendar {
+    display: grid;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .app-loading__calendar-row {
+    display: grid;
+    grid-template-columns: minmax(64px, 1fr) repeat(3, 44px);
+    align-items: center;
+    gap: 10px;
+  }
+
+  .app-skeleton {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    flex: none;
+    border-radius: 7px;
+    background-color: var(--app-skeleton-base);
+  }
+
+  .app-skeleton::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--app-skeleton-highlight), transparent);
+    content: '';
+    transform: translateX(-100%);
+    animation: app-skeleton-shimmer 1.5s ease-in-out infinite;
+  }
+
+  @keyframes app-skeleton-shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  .app-skeleton--line {
+    width: 100%;
+    height: 14px;
+  }
+
+  .app-skeleton--line-short {
+    width: 62%;
+  }
+
+  .app-skeleton--avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+
+  .app-skeleton--title {
+    width: min(68%, 280px);
+    height: 28px;
+  }
+
+  .app-skeleton--label {
+    width: 32%;
+    height: 12px;
+  }
+
+  .app-skeleton--input {
+    width: 100%;
+    height: 46px;
+    border-radius: 8px;
+  }
+
+  .app-skeleton--button {
+    width: 42%;
+    height: 44px;
+    border-radius: 8px;
+  }
+
+  .app-skeleton--slot {
+    width: 44px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
   /* Foco visible en todo control: 3px cancha con offset 2px; sobre asfalto, línea amarilla. */
   :focus-visible {
     outline: 3px solid var(--color-cancha);
@@ -107,6 +290,12 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+
+    a[href]:active,
+    button:not(:disabled):active,
+    [role='button']:not([aria-disabled='true']):active {
+      transform: none;
     }
   }
 }

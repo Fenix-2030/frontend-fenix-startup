@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import '../styles/pizarraTokens.css'
 import '../features/canchas/canchas.css'
 
@@ -7,13 +7,15 @@ import '../features/canchas/canchas.css'
 // como la landing en Home.tsx: no hace crecer el chunk principal (umbral de Lighthouse en /muro).
 const TeamDetail = lazy(() => import('./TeamDetail').then((m) => ({ default: m.TeamDetail })))
 
-/** Ruta `/teams/:teamId`: mientras baja el chunk, fondo carbón con el spinner (tono Pizarra). */
+/** Ruta `/teams/:teamId`: mientras baja el chunk, muestra el placeholder del detalle. */
 export function TeamDetailRoute() {
   return (
     <Suspense
       fallback={
         <main className="pz-app pzc">
-          <Spinner label="Cargando equipo" tone="pizarra" />
+          <div className="pz-app pzc">
+            <LoadingSkeleton label="Cargando equipo" layout="detail" />
+          </div>
         </main>
       }
     >

@@ -4,7 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import {
@@ -200,7 +200,7 @@ function AvailabilityScreen({ accessToken }: { accessToken: string }) {
           proponer el mejor horario.
         </p>
 
-        {state.status === 'loading' ? <Spinner label="Cargando tu disponibilidad" tone="pizarra" /> : null}
+        {state.status === 'loading' ? <LoadingSkeleton label="Cargando tu disponibilidad" layout="calendar" /> : null}
 
         {state.status === 'error' ? (
           <div role="alert" className="pzl-alert">

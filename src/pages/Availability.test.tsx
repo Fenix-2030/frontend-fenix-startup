@@ -100,7 +100,7 @@ describe('Availability (/disponibilidad) · SCRUM-225', () => {
       expect(getMyAvailability).not.toHaveBeenCalled()
     })
 
-    it('mientras carga muestra el Spinner con su label y todavía no hay grilla ni botón de guardar', async () => {
+    it('mientras carga muestra skeletons con su label y todavía no hay grilla ni botón de guardar', async () => {
       vi.mocked(getMyAvailability).mockImplementation(() => new Promise<MyAvailability>(() => {}))
       renderAt()
       expect(await screen.findByRole('status', { name: 'Cargando tu disponibilidad' })).toBeInTheDocument()

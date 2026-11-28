@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { Spinner } from '../../components/Spinner'
+import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { matchDetailPath, teamFormationPath } from '../../constants/routes'
 import type { TeamDetail } from '../../services/teams'
 import { teamInitials } from '../desafios/bandeja'
@@ -67,7 +67,9 @@ function ProximoPartido({ detail, data }: { detail: TeamDetail; data: TeamPanelD
   return (
     <section aria-labelledby="pzt-proximo" className="pzt-card">
       <SectionTitle id="pzt-proximo">Tu próximo partido</SectionTitle>
-      {matches.status === 'loading' ? <Spinner label="Cargando tu próximo partido" tone="pizarra" /> : null}
+      {matches.status === 'loading' ? (
+        <LoadingSkeleton label="Cargando tu próximo partido" layout="compact" />
+      ) : null}
       {matches.status === 'error' ? <ErrorRetry text="No pudimos cargar tus partidos." onRetry={data.retryMatches} /> : null}
       {matches.status === 'ready' && next === null ? (
         <p className="pzt-empty">Tu equipo todavía no tiene partidos por jugar.</p>

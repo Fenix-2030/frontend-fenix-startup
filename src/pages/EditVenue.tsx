@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { CourtHeader, Page } from '../components/ui/CourtHeader'
 import { CARD_CLASS, buttonClass } from '../components/ui/styles'
 import { ROUTES, venueDetailPath } from '../constants/routes'
@@ -66,7 +66,7 @@ export function EditVenue() {
   if (loading) {
     return (
       <Page width="form" header={<CourtHeader width="form" back={{ to: ROUTES.venues, label: 'Canchas' }} />}>
-        <Spinner label="Cargando cancha" />
+        <LoadingSkeleton label="Cargando cancha" layout="form" />
       </Page>
     )
   }

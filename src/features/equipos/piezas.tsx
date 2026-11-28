@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { Spinner } from '../../components/Spinner'
+import { LoadingSkeleton } from '../../components/LoadingSkeleton'
 import { matchDetailPath, teamFormationPath, teamInvitePath } from '../../constants/routes'
 import type { MatchSummary } from '../../services/matches'
 import type { Comuna } from '../../services/comunas'
@@ -227,7 +227,7 @@ export function ProximosPartidos({
   return (
     <section aria-labelledby="pzt-partidos" className="pzt-card">
       <SectionTitle id="pzt-partidos">Próximos partidos</SectionTitle>
-      {matches.status === 'loading' ? <Spinner label="Cargando partidos" tone="pizarra" /> : null}
+      {matches.status === 'loading' ? <LoadingSkeleton label="Cargando partidos" layout="list" /> : null}
       {matches.status === 'error' ? <ErrorRetry text="No pudimos cargar los partidos." onRetry={onRetry} /> : null}
       {matches.status === 'ready' && matches.value.upcoming.length === 0 ? (
         <p className="pzt-empty">Aún no hay partidos. Desafía a un equipo de tu comuna.</p>

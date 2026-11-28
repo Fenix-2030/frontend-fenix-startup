@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { FormField } from '../components/FormField'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { FOOTBALL_FORMATS, FORMAT_NAMES } from '../constants/formats'
 import type { FootballFormat } from '../constants/formats'
 import { ROUTES, venueDetailPath } from '../constants/routes'
@@ -173,7 +173,7 @@ function VenuePriceScreen({ accessToken, venueId }: { accessToken: string; venue
         </h1>
         <p className="pzq-lead">Con el precio, los capitanes ven cuánto pone cada jugador antes de desafiar.</p>
 
-        {state.status === 'loading' ? <Spinner label="Cargando cancha" tone="pizarra" /> : null}
+        {state.status === 'loading' ? <LoadingSkeleton label="Cargando cancha" layout="detail" /> : null}
 
         {state.status === 'notfound' ? (
           <div role="alert" className="pzl-alert pzq-state">

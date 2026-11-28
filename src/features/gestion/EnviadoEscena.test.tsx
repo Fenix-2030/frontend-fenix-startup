@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { EnviadoEscena, EnviadoEstado } from './Enviado'
+import { EnviadoEscena, EnviadoEstado } from './EnviadoEscena'
 import { SENT_STEPS_LABEL } from './enviado'
 
 describe('EnviadoEscena (SCRUM-239)', () => {

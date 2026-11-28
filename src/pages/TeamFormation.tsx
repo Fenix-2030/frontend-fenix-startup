@@ -4,7 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { roleOf } from '../features/equipos/panel'
@@ -128,7 +128,7 @@ function FormationScreen({ accessToken, teamId, myUserId }: { accessToken: strin
           <h1 id={TITLE_ID} ref={titleRef} tabIndex={-1} className="pzf-title">
             Táctica y formación
           </h1>
-          {state.status === 'loading' ? <Spinner label="Cargando la pizarra" tone="pizarra" /> : null}
+          {state.status === 'loading' ? <LoadingSkeleton label="Cargando la pizarra" layout="detail" /> : null}
           {state.status === 'error' ? (
             <div role="alert" className="pzl-alert">
               <p className="pzl-alert__text">{state.message}</p>

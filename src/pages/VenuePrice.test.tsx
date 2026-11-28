@@ -155,7 +155,9 @@ describe('VenuePrice · "¿Cuánto cuesta jugar aquí?" (SCRUM-223)', () => {
       renderPrice()
 
       const status = await screen.findByRole('status', { name: 'Cargando cancha' })
-      expect(status).toHaveClass('pz-app')
+      expect(status).toHaveClass('app-loading')
+      expect(status).toHaveAttribute('aria-busy', 'true')
+      expect(status.closest('.pz-app')).not.toBeNull()
       expect(screen.getByRole('heading', { level: 1, name: '¿Cuánto cuesta jugar aquí?' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Guardar precio' })).not.toBeInTheDocument()
     })
