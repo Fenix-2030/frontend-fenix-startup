@@ -163,8 +163,8 @@ function NotificationsScreen({ accessToken }: { accessToken: string }) {
               </p>
               {[0, 1, 2].map((index) => (
                 <div key={index} className="pzn-skeleton" aria-hidden="true" data-testid="notif-skeleton">
-                  <span />
-                  <span />
+                  <span className="app-skeleton" />
+                  <span className="app-skeleton" />
                 </div>
               ))}
             </>

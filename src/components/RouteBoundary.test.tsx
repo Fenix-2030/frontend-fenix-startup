@@ -81,18 +81,18 @@ describe('RouteBoundary · chunk de la ruta (SCRUM-190)', () => {
     },
   )
 
-  it('AC-8 · el fallback no añade animación propia: solo el anillo del Spinner (se detiene con reduced-motion)', () => {
+  it('muestra skeletons decorativos mientras carga la ruta', () => {
     const Page = lazyPage(controlledImport().load)
-    const { container } = render(
+    render(
       <RouteBoundary tone="pizarra">
         <Page />
       </RouteBoundary>,
     )
 
-    const animated = [...container.querySelectorAll('*')].filter((el) => /\b(animate-|transition)/.test(el.className))
-    expect(animated).toHaveLength(1)
-    expect(animated[0]).toHaveClass('animate-spin')
-    expect(animated[0]).toHaveAttribute('aria-hidden', 'true')
+    const status = screen.getByRole('status', { name: 'Cargando pantalla' })
+    expect(status).toHaveAttribute('aria-busy', 'true')
+    expect(status.querySelectorAll('.app-skeleton').length).toBeGreaterThan(0)
+    expect(status.querySelector('.app-loading__content')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it.each(['pizarra', 'losa'] as const)(

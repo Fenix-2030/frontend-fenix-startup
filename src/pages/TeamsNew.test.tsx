@@ -390,7 +390,9 @@ describe('TeamsNew (Crear equipo)', () => {
     )
 
     const status = await screen.findByRole('status', { name: 'Cargando formulario' })
-    expect(status).toHaveClass('pz-app')
+    expect(status).toHaveClass('app-loading')
+    expect(status).toHaveAttribute('aria-busy', 'true')
+    expect(status.closest('.pz-app')).not.toBeNull()
     expect(screen.getByRole('heading', { name: 'Arma tu equipo' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Crear equipo' })).not.toBeInTheDocument()
   })

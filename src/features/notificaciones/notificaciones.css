@@ -392,6 +392,10 @@
   background: var(--pz-carbon-claro);
 }
 
+.pzn-skeleton span.app-skeleton {
+  background-color: var(--app-skeleton-base);
+}
+
 .pzn-skeleton span + span {
   width: 60%;
 }

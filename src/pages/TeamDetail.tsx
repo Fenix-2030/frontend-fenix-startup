@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AddMemberModal } from '../components/AddMemberModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { EditTeamModal } from '../components/EditTeamModal'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { teamSportLabel } from '../constants/teams'
 import { ROUTES, newMatchPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
@@ -218,7 +218,7 @@ export function TeamDetail() {
           <span aria-hidden="true">←</span> Mis equipos
         </Link>
 
-        {state.status === 'loading' ? <Spinner label="Cargando equipo" tone="pizarra" /> : null}
+        {state.status === 'loading' ? <LoadingSkeleton label="Cargando equipo" layout="detail" /> : null}
 
         {state.status === 'error' ? (
           <section aria-label="Error al cargar el equipo" className="pzc-box pzt-status">

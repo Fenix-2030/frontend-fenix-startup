@@ -4,7 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { teamDetailPath } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import {
@@ -159,7 +159,9 @@ function TeamInviteScreen({ accessToken, teamId }: { accessToken: string; teamId
           <p className="pzv-lead">Comparte el enlace. Quien lo abra entra directo a tu equipo.</p>
         </header>
 
-        {state.status === 'loading' ? <Spinner label="Cargando enlace de invitación" tone="pizarra" /> : null}
+        {state.status === 'loading' ? (
+          <LoadingSkeleton label="Cargando enlace de invitación" layout="detail" />
+        ) : null}
 
         {state.status === 'error' ? (
           <div className="pzv-state">

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ComunaPicker } from '../components/ComunaPicker'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { ROUTES } from '../constants/routes'
 import { useAuth } from '../context/auth-context'
 import { useMotionMode } from '../features/canchas/useMotionMode'
@@ -132,7 +132,7 @@ export function Profile() {
           </h1>
         </div>
 
-        {state.status === 'loading' ? <Spinner label="Cargando tu perfil" tone="pizarra" /> : null}
+        {state.status === 'loading' ? <LoadingSkeleton label="Cargando tu perfil" layout="profile" /> : null}
 
         {state.status === 'error' ? (
           <div role="alert" className="pzl-alert">

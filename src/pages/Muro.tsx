@@ -374,8 +374,8 @@ function MuroScreen({ accessToken }: { accessToken: string }) {
                   </p>
                   {[0, 1, 2].map((index) => (
                     <div key={index} className="pzm-card pzm-skeleton" aria-hidden="true" data-testid="muro-skeleton">
-                      <span className="pzm-skeleton__line" />
-                      <span className="pzm-skeleton__line pzm-skeleton__line--short" />
+                      <span className="pzm-skeleton__line app-skeleton" />
+                      <span className="pzm-skeleton__line pzm-skeleton__line--short app-skeleton" />
                     </div>
                   ))}
                 </>

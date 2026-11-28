@@ -13,7 +13,7 @@ import tokensCss from './pizarraTokens.css?raw'
 
 /** Cuerpo de la regla cuyo selector es exactamente `selector` (sin comentarios). */
 function ruleBody(css: string, selector: string): string | null {
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const clean = css.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '')
   const at = clean.indexOf(`${selector} {`)
   if (at === -1) return null
   return clean.slice(at + selector.length + 2, clean.indexOf('}', at)).trim()

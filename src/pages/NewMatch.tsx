@@ -8,7 +8,7 @@ import { track } from '../analytics/events'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { MATCH_DAY_ID, MATCH_DURATION_ID, MATCH_START_ID, MatchSlotPicker } from '../components/MatchSlotPicker'
 import { MatchVenuePicker } from '../components/MatchVenuePicker'
 import { RivalPicker } from '../components/RivalPicker'
@@ -18,7 +18,7 @@ import { useAuth } from '../context/auth-context'
 import { formatCLP, toVenuePrice } from '../features/canchas/precio'
 import { useMotionMode } from '../features/canchas/useMotionMode'
 import { ConvocarPaso } from '../features/gestion/ConvocarPaso'
-import { EnviadoEscena, EnviadoEstado } from '../features/gestion/Enviado'
+import { EnviadoEscena, EnviadoEstado } from '../features/gestion/EnviadoEscena'
 import { MURO_LINK_LABEL } from '../features/gestion/enviado'
 import { RivalFicha } from '../features/gestion/RivalFicha'
 import {
@@ -1237,7 +1237,7 @@ export function NewMatch() {
                     {/* SCRUM-208: si el chunk falla, error local con "Reintentar"; el formulario sigue. */}
                     <PieceBoundary
                       piece={LazyComunaPicker}
-                      fallback={<Spinner label="Cargando comunas" tone="pizarra" />}
+                      fallback={<LoadingSkeleton label="Cargando comunas" layout="compact" />}
                       errorText={COMUNAS_CHUNK_ERROR}
                     >
                       <LazyComunaPicker

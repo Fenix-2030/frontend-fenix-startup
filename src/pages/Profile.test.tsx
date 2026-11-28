@@ -267,7 +267,7 @@ describe('Profile (/profile)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Error interno del servidor')
   })
 
-  it('SCRUM-134 AC5: mientras carga muestra el Spinner con su label', async () => {
+  it('SCRUM-134 AC5: mientras carga muestra skeletons con su label', async () => {
     vi.mocked(getMe).mockResolvedValueOnce(me).mockImplementationOnce(() => new Promise<Me>(() => {}))
     renderAt()
     expect(await screen.findByRole('status', { name: 'Cargando tu perfil' })).toBeInTheDocument()

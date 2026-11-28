@@ -684,6 +684,10 @@
   background: var(--pz-carbon);
 }
 
+.pzm-skeleton__line.app-skeleton {
+  background-color: var(--app-skeleton-base);
+}
+
 .pzm-skeleton__line--short {
   width: 60%;
 }

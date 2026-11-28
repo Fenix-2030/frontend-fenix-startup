@@ -4,7 +4,7 @@ import '@fontsource/instrument-sans/latin-700.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ConfirmModal } from '../components/ConfirmModal'
-import { Spinner } from '../components/Spinner'
+import { LoadingSkeleton } from '../components/LoadingSkeleton'
 import { TeamCardActions } from '../components/TeamCardActions'
 import { ROLE_LABELS, teamSportLabel } from '../constants/teams'
 import { ROUTES, teamDetailPath } from '../constants/routes'
@@ -120,7 +120,7 @@ export function TeamsList() {
           {announcement}
         </p>
 
-        {state.status === 'loading' ? <Spinner label="Cargando tus equipos" tone="pizarra" /> : null}
+        {state.status === 'loading' ? <LoadingSkeleton label="Cargando tus equipos" layout="list" /> : null}
 
         {state.status === 'error' ? (
           <div role="alert" className="pzc-box pze-status">
