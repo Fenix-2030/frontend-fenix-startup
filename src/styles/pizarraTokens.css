@@ -84,6 +84,7 @@
   --pz-amarillo: #f2c230;
   --pz-azul: #1f5fae;
   --pz-azul-hover: #2569be;
+  --pz-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --pz-texto: #f4f1ea;
   --pz-texto-2: #d5d0c6;
   --pz-tile: #bdb8ae;

@@ -1,7 +1,7 @@
 /*
  * SCRUM-132 · Entrar y crear cuenta en Pizarra (mini-spec del triage, §1–§10).
  * Se monta en `.pz-app.pzc.pzl` sobre canchas.css + lanzar.css; aquí solo va lo que falta,
- * con tokens `--pz-*`. Sin animaciones nuevas.
+ * con tokens `--pz-*`.
  */
 
 /* §1 · Columna única de 440 px. Sin dock: no hace falta el padding inferior de 132 px. */
@@ -9,6 +9,26 @@
   max-width: 440px;
   margin: 0 auto;
   padding-bottom: 48px;
+  animation: pza-auth-enter 220ms var(--pz-ease-out) both;
+}
+
+@keyframes pza-auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pza-col {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .pza-head {
@@ -45,12 +65,25 @@
   display: flex;
   justify-content: center;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
 }
 
 .pza-google__button[aria-busy='true'] {
   opacity: 0.6;
   pointer-events: none;
+}
+
+.pza-google__loading {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--pz-texto) 32%, transparent);
+  border-radius: 4px;
+  color: var(--pz-texto-2);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .pza-divider {

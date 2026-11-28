@@ -82,7 +82,12 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(gsi.initialize).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT_ID, context: 'signin', ux_mode: 'popup' }))
     expect(gsi.renderButton).toHaveBeenCalledWith(
       expect.any(HTMLElement),
-      expect.objectContaining({ text: 'continue_with', locale: 'es' }),
+      expect.objectContaining({
+        text: 'continue_with',
+        locale: 'es',
+        theme: 'filled_blue',
+        logo_alignment: 'left',
+      }),
     )
     expect(screen.getByText('o con tu email')).toBeInTheDocument()
   })
@@ -138,10 +143,12 @@ describe('GoogleSignIn (SCRUM-14)', () => {
     expect(screen.queryByText('Inicio')).not.toBeInTheDocument()
   })
 
-  it('si el script de Google no carga (bloqueador), explica qué pasó', async () => {
+  it('si Google no carga muestra alternativa, permite reintentar y recupera el botón', async () => {
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', CLIENT_ID)
+    const user = userEvent.setup()
     renderAt()
 
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando Google…')
     const script = await waitFor(() => {
       const el = document.head.querySelector<HTMLScriptElement>(`script[src="${GOOGLE_GSI_SRC}"]`)
       expect(el).not.toBeNull()
@@ -151,7 +158,24 @@ describe('GoogleSignIn (SCRUM-14)', () => {
       script.onerror?.(new Event('error'))
     })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el botón de Google')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar Google')
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(screen.getByText('o con tu email')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    const retryScript = await waitFor(() => {
+      const element = document.head.querySelector<HTMLScriptElement>(`script[src="${GOOGLE_GSI_SRC}"]`)
+      expect(element).not.toBeNull()
+      expect(element).not.toBe(script)
+      return element as HTMLScriptElement
+    })
+    installFakeGsi()
+    act(() => {
+      retryScript.onload?.(new Event('load'))
+    })
+
+    expect(await screen.findByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('SCRUM-132: el error se muestra en la alerta Pizarra y el botón queda en su contenedor con el separador', async () => {
