@@ -7,9 +7,10 @@ import { errorMessage } from '../utils/errors'
 import { loadGoogleScript } from './googleScript'
 
 const GOOGLE_FALLBACK_ERROR = 'No pudimos entrar con Google. Intenta de nuevo o usa tu email.'
-const SCRIPT_ERROR = 'No pudimos cargar el botón de Google. Revisa tu conexión o desactiva el bloqueador de anuncios.'
+const SCRIPT_ERROR = 'No pudimos cargar Google. Revisa tu conexión y vuelve a intentarlo, o continúa con tu email.'
 
 export type GoogleSignInMode = 'signin' | 'signup'
+type GoogleLoadState = 'loading' | 'ready' | 'error'
 
 interface GoogleSignInProps {
   mode: GoogleSignInMode
@@ -33,6 +34,8 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
   const containerRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [loadState, setLoadState] = useState<GoogleLoadState>('loading')
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   const handleCredential = useCallback(
     async (response: GoogleCredentialResponse) => {
@@ -62,9 +65,14 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
     let cancelled = false
     loadGoogleScript()
       .then(() => {
+        if (cancelled) return
         const container = containerRef.current
-        const gsi = window.google?.accounts.id
-        if (cancelled || !container || !gsi) return
+        const gsi = window.google?.accounts?.id
+        if (!container || !gsi) {
+          throw new Error('Google Identity Services no está disponible')
+        }
+
+        container.replaceChildren()
         gsi.initialize({
           client_id: clientId,
           callback: (response) => {
@@ -76,32 +84,58 @@ function GoogleSignInButton({ clientId, mode, onSuccess }: GoogleSignInProps & {
         })
         gsi.renderButton(container, {
           type: 'standard',
-          theme: 'outline',
+          theme: 'filled_blue',
           size: 'large',
           shape: 'rectangular',
-          logo_alignment: 'center',
+          logo_alignment: 'left',
           text: mode === 'signup' ? 'signup_with' : 'continue_with',
           // Google acepta 200..400 px: se ajusta al ancho de la tarjeta.
           width: Math.max(200, Math.min(400, Math.floor(container.getBoundingClientRect().width) || 320)),
           locale: 'es',
         })
+        setError(null)
+        setLoadState('ready')
       })
       .catch(() => {
-        if (!cancelled) setError(SCRIPT_ERROR)
+        if (!cancelled) {
+          setError(SCRIPT_ERROR)
+          setLoadState('error')
+        }
       })
     return () => {
       cancelled = true
     }
-  }, [clientId, mode])
+  }, [clientId, mode, loadAttempt])
+
+  function retryGoogleLoad() {
+    setError(null)
+    setLoadState('loading')
+    setLoadAttempt((attempt) => attempt + 1)
+  }
 
   return (
     <div className="pza-google">
       {error ? (
         <div role="alert" className="pzl-alert">
           <p className="pzl-alert__text">{error}</p>
+          {loadState === 'error' ? (
+            <button type="button" className="pzl-alert__action" onClick={retryGoogleLoad}>
+              Reintentar
+            </button>
+          ) : null}
         </div>
       ) : null}
-      <div ref={containerRef} aria-busy={busy} className="pza-google__button" data-testid="google-signin" />
+      {loadState === 'loading' ? (
+        <div className="pza-google__loading" role="status">
+          Cargando Google…
+        </div>
+      ) : null}
+      <div
+        ref={containerRef}
+        aria-busy={busy || loadState === 'loading'}
+        className="pza-google__button"
+        data-testid="google-signin"
+      />
       <div className="pza-divider" aria-hidden="true">
         <span className="pza-divider__line" />o con tu email
         <span className="pza-divider__line" />

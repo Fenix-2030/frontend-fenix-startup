@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
+import { GOOGLE_GSI_SRC } from '../components/googleScript'
 import { routes } from '../router'
 import { ApiError } from '../services/api'
 import { login } from '../services/auth'
@@ -43,6 +44,12 @@ describe('Login', () => {
     vi.clearAllMocks()
   })
 
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    delete window.google
+    document.head.querySelectorAll(`script[src="${GOOGLE_GSI_SRC}"]`).forEach((script) => script.remove())
+  })
+
   it('valida email y contraseña en el cliente sin llamar a la API', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -79,6 +86,29 @@ describe('Login', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
+  })
+
+  it('mantiene disponible el login por email si el servicio de Google no carga', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '123-abc.apps.googleusercontent.com')
+    vi.mocked(login).mockResolvedValue({ user: anaUser, accessToken: 'at-1' })
+    const user = userEvent.setup()
+    renderPage()
+
+    const script = await waitFor(() => {
+      const element = document.head.querySelector<HTMLScriptElement>(`script[src="${GOOGLE_GSI_SRC}"]`)
+      expect(element).not.toBeNull()
+      return element as HTMLScriptElement
+    })
+    act(() => {
+      script.onerror?.(new Event('error'))
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar Google')
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hola, Ana\./ })).toBeInTheDocument()
+    expect(login).toHaveBeenCalledWith({ email: 'ana@example.com', password: 'password123' })
   })
 
   it('401 muestra "Credenciales inválidas" y permanece en /login (FE-03)', async () => {

@@ -16,8 +16,18 @@ export function loadGoogleScript(): Promise<void> {
     script.src = GOOGLE_GSI_SRC
     script.async = true
     script.defer = true
-    script.onload = () => (window.google?.accounts?.id ? resolve() : reject(new Error('GSI sin API')))
-    script.onerror = () => reject(new Error('No se pudo cargar Google Identity Services'))
+    script.onload = () => {
+      if (window.google?.accounts?.id) {
+        resolve()
+      } else {
+        script.remove()
+        reject(new Error('GSI sin API'))
+      }
+    }
+    script.onerror = () => {
+      script.remove()
+      reject(new Error('No se pudo cargar Google Identity Services'))
+    }
     document.head.appendChild(script)
   }).catch((error: unknown) => {
     loading = null
