@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#202529"/>
+      <stop offset="1" stop-color="#343A3E"/>
+    </linearGradient>
+    <linearGradient id="court" x1="630" y1="95" x2="1120" y2="540" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#284E3B"/>
+      <stop offset="1" stop-color="#1D382C"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1200v630H0z"/>
+  <path fill="#F4D34F" d="M0 0h18v630H0z"/>
+  <g fill="#F4D34F">
+    <path d="M80 107h12v12H80z"/>
+    <path d="M101 107h12v12h-12z" opacity=".65"/>
+    <path d="M122 107h12v12h-12z" opacity=".35"/>
+  </g>
+  <text x="80" y="185" fill="#F4D34F" font-family="Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="5">FÉNIX · CANCHAS</text>
+  <text x="80" y="273" fill="#F7F5EE" font-family="Arial,sans-serif" font-size="58" font-weight="700">Tu próximo</text>
+  <text x="80" y="343" fill="#F7F5EE" font-family="Arial,sans-serif" font-size="58" font-weight="700">partido empieza</text>
+  <text x="80" y="413" fill="#F7F5EE" font-family="Arial,sans-serif" font-size="58" font-weight="700">en una cancha.</text>
+  <text x="80" y="488" fill="#BBC4BF" font-family="Arial,sans-serif" font-size="25">Encuentra el lugar para jugar con tu equipo.</text>
+  <rect x="630" y="82" width="500" height="466" rx="18" fill="url(#court)" stroke="#486A57" stroke-width="2"/>
+  <g stroke="#F4D34F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="670" y="122" width="420" height="386" rx="2"/>
+    <path d="M880 122v386"/>
+    <circle cx="880" cy="315" r="67"/>
+    <rect x="670" y="222" width="82" height="186"/>
+    <rect x="1008" y="222" width="82" height="186"/>
+    <rect x="670" y="272" width="30" height="86"/>
+    <rect x="1060" y="272" width="30" height="86"/>
+  </g>
+  <circle cx="1104" cy="522" r="29" fill="#F4D34F"/>
+  <path d="m1104 503 12 9-5 15h-14l-5-15 12-9Zm-12 9-11 3m30-3 11 3m-21 12-4 14m11-14 4 14" stroke="#202529" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
