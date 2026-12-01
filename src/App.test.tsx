@@ -37,9 +37,10 @@ describe('router (createMemoryRouter por test)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^Hola\./ })).toBeInTheDocument()
   })
 
-  it('redirige rutas desconocidas a la Home', async () => {
+  it('renderiza la página 404 en rutas desconocidas', async () => {
     renderRoutes('/ruta-inexistente')
-    expect(await screen.findByRole('heading', { level: 1, name: /^Hola\./ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Esta página no existe' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/')
   })
 
   it('renderiza la página de login en /login', async () => {

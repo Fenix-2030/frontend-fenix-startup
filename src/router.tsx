@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { AppShell } from './analytics/AppShell'
 import { RequireAuth, type RequireAuthTone } from './components/RequireAuth'
@@ -8,6 +8,7 @@ import { ROUTES } from './constants/routes'
 import { preloadNewMatchPieces } from './features/desafios/lazyPieces'
 import { lazyPage } from './lib/lazyPage'
 import { Home } from './pages/Home'
+import { NotFound } from './pages/NotFound'
 
 /*
  * SCRUM-190 · Code-splitting por ruta: cada página (salvo la raíz) es un chunk aparte que baja al
@@ -161,7 +162,7 @@ const pages = [
     ),
   },
   ...PROTECTED_ROUTES.map(protectedRoute),
-  { path: '*', element: <Navigate to={ROUTES.home} replace /> },
+  { path: '*', element: <RouteBoundary tone="pizarra"><NotFound /></RouteBoundary> },
 ]
 
 /** SCRUM-54: todas las páginas cuelgan de AppShell (page_view + banner de cookies). */
