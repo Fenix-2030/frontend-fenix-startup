@@ -55,6 +55,7 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
   await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
   await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
+  await fillField(user, screen.getByLabelText('Confirmar contraseña'), 'password123')
   await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 }
 
@@ -73,6 +74,43 @@ describe('Register', () => {
     expect(await screen.findByText('Ingresa tu nombre')).toBeInTheDocument()
     expect(screen.getByText('Ingresa tu email')).toBeInTheDocument()
     expect(screen.getByText('Ingresa tu contraseña')).toBeInTheDocument()
+    expect(screen.getByText('Confirma tu contraseña')).toBeInTheDocument()
+    expect(register).not.toHaveBeenCalled()
+  })
+
+  it('rechaza una confirmación diferente y enfoca el campo sin llamar a la API', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await fillValidForm(user)
+    await fillField(user, screen.getByLabelText('Confirmar contraseña'), 'different123')
+
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Las contraseñas no coinciden')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Confirmar contraseña')).toHaveFocus())
+    expect(register).not.toHaveBeenCalled()
+
+    const confirmation = screen.getByLabelText('Confirmar contraseña')
+    await user.clear(confirmation)
+    await fillField(user, confirmation, 'password123')
+    expect(screen.queryByText('Las contraseñas no coinciden')).not.toBeInTheDocument()
+  })
+
+  it('muestra y oculta cada contraseña de forma independiente sin enviar el formulario', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const password = screen.getByLabelText('Contraseña')
+    const confirmation = screen.getByLabelText('Confirmar contraseña')
+
+    expect(password).toHaveAttribute('type', 'password')
+    expect(confirmation).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Mostrar contraseña' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(confirmation).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Mostrar contraseña de confirmación' }))
+    expect(confirmation).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Ocultar contraseña' }))
+    expect(password).toHaveAttribute('type', 'password')
     expect(register).not.toHaveBeenCalled()
   })
 
@@ -162,6 +200,7 @@ describe('Register', () => {
     await fillField(user, screen.getByLabelText('Nombre'), '  Ana  ')
     await fillField(user, screen.getByLabelText('Email'), '  ANA@Example.COM ')
     await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Confirmar contraseña'), 'password123')
     await pickComuna(user, 'Comunas donde juegas', 'nunoa', 'Ñuñoa')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
@@ -213,6 +252,7 @@ describe('Register', () => {
     await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
     await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
     await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Confirmar contraseña'), 'password123')
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
@@ -295,6 +335,7 @@ describe('Register', () => {
     await fillField(user, screen.getByLabelText('Nombre'), 'Ana')
     await fillField(user, screen.getByLabelText('Email'), 'ana@example.com')
     await fillField(user, screen.getByLabelText('Contraseña'), 'password123')
+    await fillField(user, screen.getByLabelText('Confirmar contraseña'), 'password123')
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     expect(await screen.findByText('Elige entre 1 y 5 comunas')).toBeInTheDocument()
