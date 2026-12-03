@@ -16,9 +16,9 @@ import { COMUNAS_COUNT_ERROR, COMUNAS_MAX } from '../services/comunas'
 import { normalizeEmail, toFieldErrors, validateEmail, validateName, validatePassword } from '../utils/validation'
 import { errorMessage } from '../utils/errors'
 
-type FieldErrors = Partial<Record<'nombre' | 'email' | 'password' | 'comunaIds', string>>
+type FieldErrors = Partial<Record<'nombre' | 'email' | 'password' | 'confirmPassword' | 'comunaIds', string>>
 
-const REGISTER_FIELDS = ['nombre', 'email', 'password', 'comunaIds'] as const
+const REGISTER_FIELDS = ['nombre', 'email', 'password', 'confirmPassword', 'comunaIds'] as const
 const REGISTER_FALLBACK_ERROR = 'No pudimos crear tu cuenta. Intenta de nuevo en unos minutos.'
 
 function firstFieldError(errors: FieldErrors): (typeof REGISTER_FIELDS)[number] | undefined {
@@ -32,6 +32,7 @@ export function Register() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [comunaIds, setComunaIds] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -50,6 +51,20 @@ export function Register() {
     const first = firstFieldError(errors)
     if (first) {
       setFocusRequest({ field: first })
+    }
+  }
+
+  function updatePassword(value: string): void {
+    setPassword(value)
+    if (fieldErrors.confirmPassword && value === confirmPassword) {
+      setFieldErrors((current) => ({ ...current, confirmPassword: undefined }))
+    }
+  }
+
+  function updateConfirmPassword(value: string): void {
+    setConfirmPassword(value)
+    if (fieldErrors.confirmPassword && value === password) {
+      setFieldErrors((current) => ({ ...current, confirmPassword: undefined }))
     }
   }
 
@@ -73,10 +88,21 @@ export function Register() {
     if (passwordError) {
       clientErrors.password = passwordError
     }
+    if (!confirmPassword) {
+      clientErrors.confirmPassword = 'Confirma tu contraseña'
+    } else if (confirmPassword !== password) {
+      clientErrors.confirmPassword = 'Las contraseñas no coinciden'
+    }
     if (comunaIds.length < 1 || comunaIds.length > COMUNAS_MAX) {
       clientErrors.comunaIds = COMUNAS_COUNT_ERROR
     }
-    if (clientErrors.nombre || clientErrors.email || clientErrors.password || clientErrors.comunaIds) {
+    if (
+      clientErrors.nombre ||
+      clientErrors.email ||
+      clientErrors.password ||
+      clientErrors.confirmPassword ||
+      clientErrors.comunaIds
+    ) {
       setFieldErrors(clientErrors)
       requestFocus(clientErrors)
       return
@@ -156,11 +182,26 @@ export function Register() {
           label="Contraseña"
           type="password"
           value={password}
-          onChange={setPassword}
+          onChange={updatePassword}
           autoComplete="new-password"
           hint="Mínimo 8 caracteres"
           error={fieldErrors.password}
           disabled={submitting}
+          showPasswordToggle
+          variant="pizarra"
+        />
+        <FormField
+          id="confirmPassword"
+          name="confirmPassword"
+          label="Confirmar contraseña"
+          type="password"
+          value={confirmPassword}
+          onChange={updateConfirmPassword}
+          autoComplete="new-password"
+          error={fieldErrors.confirmPassword}
+          disabled={submitting}
+          showPasswordToggle
+          passwordToggleLabel="contraseña de confirmación"
           variant="pizarra"
         />
         {/* SCRUM-136 · ComunaPicker en variante Pizarra (Combobox de Base UI): sin la tarjeta hueso. */}
