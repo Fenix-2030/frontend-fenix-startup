@@ -16,6 +16,37 @@ describe('Modal', () => {
     expect(screen.getByText('Contenido del modal')).toBeInTheDocument()
   })
 
+  it('adapta el límite del modal al visual viewport cuando aparece el teclado', () => {
+    const visualViewport = new EventTarget()
+    let height = 600
+    let offsetTop = 0
+    Object.defineProperties(visualViewport, {
+      height: { get: () => height },
+      offsetTop: { get: () => offsetTop },
+    })
+    vi.stubGlobal('visualViewport', visualViewport)
+
+    try {
+      render(
+        <Modal title="Editar equipo" onClose={() => undefined} adaptiveViewport>
+          <input aria-label="Nombre del equipo" />
+        </Modal>,
+      )
+
+      const viewport = screen.getByRole('dialog').parentElement as HTMLElement
+      expect(viewport.style.getPropertyValue('--modal-viewport-height')).toBe('600px')
+
+      height = 320
+      offsetTop = 24
+      visualViewport.dispatchEvent(new Event('resize'))
+
+      expect(viewport.style.getPropertyValue('--modal-viewport-height')).toBe('320px')
+      expect(viewport.style.getPropertyValue('--modal-viewport-offset-top')).toBe('24px')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('Escape llama a onClose', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
