@@ -41,7 +41,7 @@ export function EditTeamModal({ accessToken, team, onClose, onSaved }: EditTeamM
   }
 
   return (
-    <Modal title="Editar equipo" onClose={onClose}>
+    <Modal title="Editar equipo" onClose={onClose} adaptiveViewport>
       <TeamForm
         initialValues={{
           name: team.name,

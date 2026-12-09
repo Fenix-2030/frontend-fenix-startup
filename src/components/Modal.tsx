@@ -5,6 +5,8 @@ import { Dialog } from '@base-ui/react/dialog'
 export interface ModalProps {
   title: string
   onClose: () => void
+  /** true = ajusta el espacio disponible cuando cambia el viewport visible, incluido el teclado móvil. */
+  adaptiveViewport?: boolean
   /** true = cierre bloqueado (mutación en curso): ✕ deshabilitado y Escape/overlay no cierran. */
   closeDisabled?: boolean
   /**
@@ -50,11 +52,13 @@ const FOCUSABLE_SELECTOR = [
 export function Modal({
   title,
   onClose,
+  adaptiveViewport = false,
   closeDisabled = false,
   returnFocusFallbackRef,
   children,
 }: ModalProps) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
   const popupRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   // Elemento con foco al abrir, leído en el primer render (antes de que nada mueva el foco).
@@ -116,16 +120,26 @@ export function Modal({
       <Dialog.Root open modal disablePointerDismissal onOpenChange={handleOpenChange}>
         <Dialog.Portal container={hostRef} className="contents">
           <Dialog.Viewport
-            className="fixed inset-0 z-50 flex items-center justify-center bg-asfalto/70 p-4"
+            ref={viewportRef}
+            className={
+              adaptiveViewport
+                ? 'fixed inset-x-0 top-[var(--modal-viewport-offset-top,0px)] z-50 flex h-[var(--modal-viewport-height,100dvh)] items-start justify-center bg-asfalto/70 px-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center'
+                : 'fixed inset-0 z-50 flex items-center justify-center bg-asfalto/70 p-4'
+            }
             onClick={handleOverlayClick}
           >
+            {adaptiveViewport ? <SyncVisualViewport viewportRef={viewportRef} popupRef={popupRef} /> : null}
             <Dialog.Popup
               ref={popupRef}
               tabIndex={-1}
               aria-modal="true"
               initialFocus={false}
               finalFocus={false}
-              className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-cancha bg-superficie p-5 shadow-pintada focus:outline-none sm:p-6"
+              className={
+                adaptiveViewport
+                  ? 'max-h-full w-full max-w-md overflow-y-auto overscroll-contain scroll-py-4 rounded-cancha bg-superficie p-5 shadow-pintada focus:outline-none sm:p-6'
+                  : 'max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-cancha bg-superficie p-5 shadow-pintada focus:outline-none sm:p-6'
+              }
             >
               <div className="mb-4 flex items-start justify-between gap-4">
                 <Dialog.Title className="pt-2 text-t3 titulo text-asfalto">{title}</Dialog.Title>
@@ -153,6 +167,57 @@ export function Modal({
       </Dialog.Root>
     </>
   )
+}
+
+function SyncVisualViewport({
+  viewportRef,
+  popupRef,
+}: {
+  viewportRef: RefObject<HTMLDivElement | null>
+  popupRef: RefObject<HTMLDivElement | null>
+}) {
+  useEffect(() => {
+    const visualViewport = window.visualViewport
+    const viewport = viewportRef.current
+    if (!visualViewport || !viewport) {
+      return
+    }
+    const visualViewportElement = visualViewport
+    const viewportElement = viewport
+    let focusFrame: number | undefined
+
+    function syncBounds() {
+      viewportElement.style.setProperty('--modal-viewport-height', `${visualViewportElement.height}px`)
+      viewportElement.style.setProperty('--modal-viewport-offset-top', `${visualViewportElement.offsetTop}px`)
+    }
+
+    function handleResize() {
+      syncBounds()
+      if (focusFrame !== undefined) {
+        cancelAnimationFrame(focusFrame)
+      }
+      focusFrame = requestAnimationFrame(() => {
+        const popup = popupRef.current
+        const activeElement = document.activeElement
+        if (popup && activeElement instanceof HTMLElement && popup.contains(activeElement)) {
+          activeElement.scrollIntoView({ block: 'nearest' })
+        }
+      })
+    }
+
+    syncBounds()
+    visualViewportElement.addEventListener('resize', handleResize)
+    visualViewportElement.addEventListener('scroll', syncBounds)
+    return () => {
+      visualViewportElement.removeEventListener('resize', handleResize)
+      visualViewportElement.removeEventListener('scroll', syncBounds)
+      if (focusFrame !== undefined) {
+        cancelAnimationFrame(focusFrame)
+      }
+    }
+  }, [viewportRef, popupRef])
+
+  return null
 }
 
 interface FocusOnMountProps {
